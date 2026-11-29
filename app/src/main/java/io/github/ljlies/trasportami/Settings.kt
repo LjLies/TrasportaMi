@@ -73,4 +73,9 @@ class Settings(context: Context) {
     var liveNoticeSeen: Boolean
         get() = prefs.getBoolean("live_notice_seen", false)
         set(v) = prefs.edit().putBoolean("live_notice_seen", v).apply()
+
+    /** A sound when a followed departure is arriving. */
+    var arrivalSound: Boolean
+        get() = prefs.getBoolean("arrival_sound", true)
+        set(v) = prefs.edit().putBoolean("arrival_sound", v).apply()
 }

@@ -210,7 +210,7 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 try {
                     if (isTrain) {
-                        val b = withContext(Dispatchers.IO) { ViaggiaTreno.departures(code) }
+                        val b = ViaggiaTreno.departures(app, code)
                         if (b != null) { boards[s.id] = b; failed.remove(s.id) } else failed.add(s.id)
                     } else {
                         val w = GiroMilano.get(app).waits(code)

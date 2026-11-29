@@ -63,6 +63,10 @@ class TrackingService : Service() {
     private var distance: Double? = null
     /** Arrival only counts after having been away from the stop (not when following from it). */
     private var wasAway = false
+    /** ATM says the vehicle is arriving ("in arrivo"). */
+    private var arrivingNow = false
+    /** The arrival sound has been played for this departure. */
+    private var announced = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -75,6 +79,8 @@ class TrackingService : Service() {
         tracked = t
         wasAway = false
         distance = null
+        arrivingNow = false
+        announced = false
         createChannel(this)
         val hasLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -90,8 +96,11 @@ class TrackingService : Service() {
             while (true) {
                 val tr = tracked ?: break
                 if (Instant.now().isAfter(tr.departure.plusSeconds(120))) { stopSelf(); break }
-                delay(60_000)
+                // More often as the departure gets close, to catch "arriving"
+                val left = java.time.Duration.between(Instant.now(), tr.departure).seconds
+                delay(if (left < 240) 20_000 else 60_000)
                 refreshLive()
+                announceIfArriving()
                 update()
             }
         }
@@ -117,14 +126,41 @@ class TrackingService : Service() {
         val t = tracked ?: return
         val code = t.stopCode ?: return
         if (t.isTrain) {
-            val board = withContext(Dispatchers.IO) { ViaggiaTreno.departures(code) } ?: return
+            val board = ViaggiaTreno.departures(this, code) ?: return
             val e = board.firstOrNull { it.number == t.train } ?: return
             tracked = t.copy(departure = e.scheduled.plusSeconds(e.delayMin * 60L), estimated = false)
         } else {
             val waits = GiroMilano.get(this).waits(code) ?: return
             val w = waits.firstOrNull { it.line.equals(t.line, ignoreCase = true) } ?: return
             val m = w.minutes ?: if (w.arriving) 0 else return
+            arrivingNow = w.arriving || m <= 1
             tracked = t.copy(departure = Instant.now().plusSeconds(m * 60L), estimated = false)
+        }
+    }
+
+    /**
+     * Plays the arrival sound once: when ATM says the vehicle is arriving, or a minute before
+     * a train's expected departure. Not for average-based (metro) estimates.
+     */
+    private fun announceIfArriving() {
+        val t = tracked ?: return
+        if (announced || t.estimated || !Settings(this).arrivalSound) return
+        val soon = java.time.Duration.between(Instant.now(), t.departure).seconds <= 60
+        if (!(arrivingNow || (t.isTrain && soon))) return
+        announced = true
+        val n = NotificationCompat.Builder(this, CHANNEL_ARRIVING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ContextCompat.getColor(this, R.color.notification))
+            .setContentTitle(getString(R.string.arriving_title, t.line, t.headsign))
+            .setContentText(t.stopName)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setTimeoutAfter(180_000)
+            .build()
+        try {
+            getSystemService(NotificationManager::class.java).notify(ARRIVING_ID, n)
+        } catch (e: SecurityException) {
         }
     }
 
@@ -172,6 +208,8 @@ class TrackingService : Service() {
 
     companion object {
         private const val CHANNEL = "tracking"
+        private const val CHANNEL_ARRIVING = "arriving"
+        private const val ARRIVING_ID = 4
         private const val NOTIFICATION_ID = 3
         private const val ACTION_STOP = "io.github.ljlies.trasportami.STOP_TRACKING"
 
@@ -179,6 +217,10 @@ class TrackingService : Service() {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL, context.getString(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW)
                     .apply { description = context.getString(R.string.channel_tracking_desc); setShowBadge(false) },
+            )
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ARRIVING, context.getString(R.string.channel_arriving), NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = context.getString(R.string.channel_arriving_desc) },
             )
         }
 

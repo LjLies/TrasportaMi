@@ -2,6 +2,6 @@ First test release (beta).
 • Nearby stops with compass arrows, by distance or by the first departure you can reach on foot
 • Live bus, tram and train times; average waits for the metro
 • Metro status, and ATM service notices on the lines they concern
-• Tap a line for its next departures and to follow it in a notification
+• Tap a line for its next departures and to follow it, with a sound as it arrives
 • Search stops by name
 • Paper tickets: journey countdown, rides left, expiry reminder

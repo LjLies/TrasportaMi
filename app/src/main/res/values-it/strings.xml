@@ -217,4 +217,15 @@
     <string name="metro_direction_status">%1$s direzione %2$s: %3$s</string>
     <string name="diag_metro">Stato metro, dal sito di ATM</string>
     <string name="metro_line_status">%1$s: %2$s</string>
+    <plurals name="metro_troubled">
+        <item quantity="one">Metro: %1$d linea con disservizi</item>
+        <item quantity="many">Metro: %1$d linee con disservizi</item>
+        <item quantity="other">Metro: %1$d linee con disservizi</item>
+    </plurals>
+    <string name="diag_trains">Treni (ViaggiaTreno), %1$s</string>
+    <string name="arriving_title">%1$s → %2$s in arrivo</string>
+    <string name="channel_arriving">In arrivo</string>
+    <string name="channel_arriving_desc">Un suono quando la partenza che stai seguendo è in arrivo</string>
+    <string name="settings_arrival_sound">Suono quando è in arrivo</string>
+    <string name="settings_arrival_sound_desc">Quando ATM dice che il bus o il tram che segui è in arrivo, o un minuto prima del tuo treno</string>
 </resources>

@@ -47,6 +47,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     var web by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var page by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var metro by remember { mutableStateOf<AtmProbe.Result?>(null) }
+    var trains by remember { mutableStateOf<List<io.github.ljlies.trasportami.realtime.ViaggiaTreno.Attempt>>(emptyList()) }
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.diag_title), onBack) }) { padding ->
         Column(
@@ -67,12 +68,15 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 )
             }
             Button(enabled = !running && stop.isNotEmpty(), onClick = {
-                running = true; plain = null; web = null; page = null; metro = null
+                running = true; plain = null; web = null; page = null; metro = null; trains = emptyList()
                 scope.launch {
                     plain = withContext(Dispatchers.IO) { AtmProbe.run(stop) }
                     web = AtmProbe.runWebView(context, stop)
                     page = AtmProbe.runWebViewPage(context, stop)
                     metro = withContext(Dispatchers.IO) { AtmProbe.runMetro() }
+                    for (m in io.github.ljlies.trasportami.realtime.ViaggiaTreno.Method.entries) {
+                        trains = trains + io.github.ljlies.trasportami.realtime.ViaggiaTreno.attempt(context, m, "S01067")
+                    }
                     running = false
                 }
             }) { Text(stringResource(R.string.diag_run)) }
@@ -81,6 +85,13 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             web?.let { ProbeCard(stringResource(R.string.diag_webview), it) }
             page?.let { ProbeCard(stringResource(R.string.diag_webview_page), it) }
             metro?.let { ProbeCard(stringResource(R.string.diag_metro), it) }
+            for (t in trains) ProbeCard(
+                stringResource(R.string.diag_trains, t.method.name.lowercase()),
+                AtmProbe.Result(t.status ?: if (t.entries != null) 200 else null, null, 0,
+                    t.entries?.let { "Milano Domodossola" },
+                    t.entries.orEmpty().take(4).map { "${it.category} ${it.number} → ${it.destination}" to (if (it.delayMin > 0) "+${it.delayMin}′" else "") },
+                    if (t.entries == null) t.excerpt else "", null),
+            )
         }
     }
 }

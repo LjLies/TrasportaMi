@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- ViaggiaTreno's own website uses plain http; the app tries https first -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">www.viaggiatreno.it</domain>
+    </domain-config>
+</network-security-config>

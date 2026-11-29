@@ -30,23 +30,59 @@ data class TrainBoardEntry(
  * also covers Trenord and Ferrovienord stations), as used by its website.
  */
 object ViaggiaTreno {
-    private const val BASE = "https://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno"
+    private const val PATH = "www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno"
 
     // The service sits behind a CDN that turns away clients without a browser-like User-Agent
     private val USER_AGENT = "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 TrasportaMi/${BuildConfig.VERSION_NAME}"
 
-    fun departures(stationCode: String, at: Date = Date()): List<TrainBoardEntry>? = try {
+    /** Ways of asking, tried in this order until one answers; the one that works is kept. */
+    enum class Method { HTTPS, HTTP, WEBVIEW }
+
+    data class Attempt(val method: Method, val status: Int?, val entries: List<TrainBoardEntry>?, val excerpt: String)
+
+    @Volatile private var working: Method? = null
+    @Volatile private var failedUntil = 0L
+
+    fun url(method: Method, stationCode: String, at: Date = Date()): String {
         val fmt = SimpleDateFormat("EEE MMM dd yyyy HH:mm:ss 'GMT'Z", Locale.US).apply { timeZone = TimeZone.getTimeZone("Europe/Rome") }
         val when_ = URLEncoder.encode(fmt.format(at), "UTF-8").replace("+", "%20")
-        val conn = URL("$BASE/partenze/$stationCode/$when_").openConnection() as HttpURLConnection
-        conn.connectTimeout = 10_000
-        conn.readTimeout = 10_000
-        conn.setRequestProperty("User-Agent", USER_AGENT)
-        conn.setRequestProperty("Accept", "application/json")
-        if (conn.responseCode != 200) null
-        else parse(conn.inputStream.bufferedReader().use { it.readText() })
-    } catch (e: Exception) {
-        null
+        val scheme = if (method == Method.HTTPS) "https" else "http"
+        return "$scheme://$PATH/partenze/$stationCode/$when_"
+    }
+
+    /** One try with one [method]. */
+    suspend fun attempt(context: android.content.Context, method: Method, stationCode: String): Attempt {
+        val u = url(method, stationCode)
+        if (method == Method.WEBVIEW) {
+            val text = io.github.ljlies.trasportami.diag.WebViewFetcher.fetchText(context, u)
+            return Attempt(method, null, text?.let { parse(it) }, text?.take(300) ?: "")
+        }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val conn = URL(u).openConnection() as HttpURLConnection
+                conn.connectTimeout = 10_000
+                conn.readTimeout = 10_000
+                conn.setRequestProperty("User-Agent", USER_AGENT)
+                conn.setRequestProperty("Accept", "application/json")
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+                Attempt(method, code, if (code == 200) parse(body) else null, body.take(300))
+            } catch (e: Exception) {
+                Attempt(method, null, null, e.toString())
+            }
+        }
+    }
+
+    /** Departures from [stationCode], or null if no way of asking works right now. */
+    suspend fun departures(context: android.content.Context, stationCode: String): List<TrainBoardEntry>? {
+        if (System.currentTimeMillis() < failedUntil) return null
+        val order = listOfNotNull(working) + Method.entries.filter { it != working }
+        for (m in order) {
+            attempt(context, m, stationCode).entries?.let { working = m; return it }
+        }
+        // Nothing works: don't keep knocking for a while
+        failedUntil = System.currentTimeMillis() + 5 * 60_000
+        return null
     }
 
     fun parse(text: String): List<TrainBoardEntry>? = try {

@@ -221,4 +221,14 @@
     <string name="metro_direction_status">%1$s towards %2$s: %3$s</string>
     <string name="diag_metro">Metro status, from ATM\'s website</string>
     <string name="metro_line_status">%1$s: %2$s</string>
+    <plurals name="metro_troubled">
+        <item quantity="one">Metro: %1$d line with disruptions</item>
+        <item quantity="other">Metro: %1$d lines with disruptions</item>
+    </plurals>
+    <string name="diag_trains">Trains (ViaggiaTreno), %1$s</string>
+    <string name="arriving_title">%1$s → %2$s is arriving</string>
+    <string name="channel_arriving">Arriving</string>
+    <string name="channel_arriving_desc">A sound when the departure you\'re following is arriving</string>
+    <string name="settings_arrival_sound">Sound when it\'s arriving</string>
+    <string name="settings_arrival_sound_desc">When ATM says the bus or tram you\'re following is arriving, or a minute before your train</string>
 </resources>

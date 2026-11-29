@@ -185,6 +185,15 @@ class ScreenshotTest {
         save(File(System.getProperty("screenshots")!!, "12c-nearby-notice.png"))
     }
 
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun metroAllRegularItalian() = shoot("12d-metro-ok-it", dark = true) {
+        val html = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
+            .replace("Circolazione rallentata", "Regolare").replace(Regex("Messaggio\"> <td colspan=\"2\">.*?</td>", RegexOption.DOT_MATCHES_ALL), "Messaggio\"> <td colspan=\"2\"> </td>")
+        val st = nearbyState(false)
+        io.github.ljlies.trasportami.ui.NearbyScaffold(st.copy(metro = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(html)), true, 40f,
+            androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+    }
+
     @Test fun nearbySoonestDark() = nearby("13-nearby-soonest-dark", true, dark = true)
 
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")

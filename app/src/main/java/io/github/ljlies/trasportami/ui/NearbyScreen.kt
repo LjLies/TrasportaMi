@@ -431,15 +431,19 @@ private fun MetroStrip(report: io.github.ljlies.trasportami.realtime.MetroReport
         modifier = Modifier.clickable { open = !open },
         container = if (troubled.isEmpty()) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer,
     ) {
+        // Title across the whole card, the five lines spread out below it
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Subway, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                stringResource(if (troubled.isEmpty()) R.string.metro_all_ok else R.string.metro_title),
-                style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
+                if (troubled.isEmpty()) stringResource(R.string.metro_all_ok)
+                else pluralStringResource(R.plurals.metro_troubled, troubled.size, troubled.size),
+                style = MaterialTheme.typography.titleSmall,
             )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             for (l in lines) {
-                Box(contentAlignment = Alignment.BottomEnd, modifier = Modifier.padding(start = 4.dp)) {
+                Box(contentAlignment = Alignment.BottomEnd) {
                     LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, l.line, "", Mode.METRO, null))
                     if (l.severity != io.github.ljlies.trasportami.realtime.Severity.OK) Box(
                         Modifier.size(10.dp).background(severityColors(l.severity).second, CircleShape),
@@ -450,7 +454,9 @@ private fun MetroStrip(report: io.github.ljlies.trasportami.realtime.MetroReport
         // Lines with trouble are always spelled out; tapping shows every direction
         for (l in if (open) lines else troubled) for (d in l.directions.filter { open || it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(if (d.label.isEmpty()) l.line else "${l.line} → ${d.label}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+                LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, l.line, "", Mode.METRO, null))
+                Spacer(Modifier.width(10.dp))
+                Text(if (d.label.isEmpty()) "" else "→ ${d.label}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 StatusPill(d.severity, statusText(d.text))
             }
