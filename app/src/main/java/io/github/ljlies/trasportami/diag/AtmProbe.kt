@@ -57,6 +57,41 @@ object AtmProbe {
         )
     }
 
+    private fun metroResult(text: String?, status: Int?, type: String?, started: Long, error: String?): Result {
+        val lines = text?.let { io.github.ljlies.trasportami.realtime.MetroStatus.parse(it) }
+        return Result(
+            status = status ?: if (lines != null) 200 else null, contentType = type,
+            millis = System.currentTimeMillis() - started,
+            stopName = if (lines.isNullOrEmpty()) null else "Metro",
+            lines = lines.orEmpty().flatMap { l -> l.directions.map { "${l.line} ${it.label}".trim() to it.text } },
+            excerpt = text?.take(400) ?: "", error = error ?: if (text == null) "no response" else null,
+        )
+    }
+
+    /** Metro status with Android's standard HTTP stack and an honest User-Agent. */
+    fun runMetro(): Result {
+        val started = System.currentTimeMillis()
+        return try {
+            val conn = URL("https://giromilano.atm.it" + io.github.ljlies.trasportami.realtime.MetroStatus.PATH).openConnection() as HttpURLConnection
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("User-Agent", "TrasportaMi/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.SOURCE_URL})")
+            val status = conn.responseCode
+            val body = (if (status in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            metroResult(body, status, conn.contentType, started, null)
+        } catch (e: Exception) {
+            metroResult(null, null, null, started, e.toString())
+        }
+    }
+
+    /** Metro status through the system WebView, from inside GiroMilano's page. */
+    suspend fun runMetroPage(context: android.content.Context): Result {
+        val started = System.currentTimeMillis()
+        val text = WebViewFetcher.fetchFromPage(context, SITE, io.github.ljlies.trasportami.realtime.MetroStatus.PATH)
+        return metroResult(text, null, null, started, null)
+    }
+
     /** With Android's standard HTTP stack and an honest User-Agent. */
     fun run(stopCode: String): Result {
         val started = System.currentTimeMillis()

@@ -65,6 +65,8 @@ towards each one:
   hour's walk (straight-line distance with a detour allowance, at your walking pace; no routing),
   each ranked by its first departure you'd make in time;
 - **search** for a stop or station by name;
+- **metro status** (ATM's own: regular, slowed, part suspended…) at the top of the list, and as a
+  mark on nearby metro stations when their line or direction isn't running normally;
 - **service notices** ATM attaches to a line (diversions, works…), marked on the line and shown
   when it's unfolded;
 - **live waiting times** for buses and trams (ATM's GiroMilano website) and live departures and

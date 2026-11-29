@@ -135,6 +135,12 @@ class ScreenshotTest {
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
         val now = java.time.ZonedDateTime.of(2026, 11, 25, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
         val lat = 45.4806; val lon = 9.1628
+        val metro = io.github.ljlies.trasportami.realtime.MetroStatus.parse("""[
+            {"descrizioneField":"M1","direzioniField":[{"descrizioneField":"Sesto 1° Maggio FS","statoField":"Regolare"},{"descrizioneField":"Rho Fieramilano / Bisceglie","statoField":"Regolare"}]},
+            {"descrizioneField":"M2","direzioniField":[{"descrizioneField":"Gessate / Cologno Nord","statoField":"Regolare"},{"descrizioneField":"Assago / Abbiategrasso","statoField":"Regolare"}]},
+            {"descrizioneField":"M3","direzioniField":[{"descrizioneField":"Comasina","statoField":"Regolare"},{"descrizioneField":"San Donato","statoField":"Regolare"}]},
+            {"descrizioneField":"M4","direzioniField":[{"descrizioneField":"Linate","statoField":"Regolare"},{"descrizioneField":"San Cristoforo","statoField":"Regolare"}]},
+            {"descrizioneField":"M5","direzioniField":[{"descrizioneField":"Bignami","statoField":"Rallentata"},{"descrizioneField":"San Siro Stadio","statoField":"Regolare"}]}]""")
         val loc = android.location.Location("test").apply { latitude = lat; longitude = lon }
         val views = db.stopsNear(lat, lon, 700.0).filter { it.mode != io.github.ljlies.trasportami.transit.Mode.BUS || it.code in setOf("12110", "12111", "11040") }
             .take(6).map { s ->
@@ -150,10 +156,10 @@ class ScreenshotTest {
                     now.toLocalDate().atStartOfDay(now.zone).plusSeconds(t.departureSec.toLong()).toInstant(), listOf(0, 3, 0, 7)[i % 4], "1", false) }
                 io.github.ljlies.trasportami.nearby.StopView(s, d, io.github.ljlies.trasportami.transit.Geo.bearing(lat, lon, s.lat, s.lon),
                     io.github.ljlies.trasportami.transit.Geo.walkMinutes(d, 4.5),
-                    io.github.ljlies.trasportami.nearby.Departures.rows(s, lines, now, atm, if (sched.isEmpty()) null else board, sched),
+                    io.github.ljlies.trasportami.nearby.Departures.rows(s, lines, now, atm, if (sched.isEmpty()) null else board, sched, metro),
                     io.github.ljlies.trasportami.nearby.Live.OK)
             }.filter { it.rows.isNotEmpty() }
-        return io.github.ljlies.trasportami.nearby.NearbyState(loc, if (soonest) views.sortedBy { it.soonest } else views.sortedBy { it.distanceM }, soonest, 1)
+        return io.github.ljlies.trasportami.nearby.NearbyState(loc, if (soonest) views.sortedBy { it.soonest } else views.sortedBy { it.distanceM }, soonest, 1, metro = metro)
     }
 
     private fun nearby(file: String, soonest: Boolean, dark: Boolean = false) = shoot(file, dark) {

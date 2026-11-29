@@ -262,6 +262,7 @@ fun NearbyScaffold(
                     modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp),
                 )
             }
+            state.metro?.let { m -> if (!searching) item(key = "metro") { MetroStrip(m) } }
             when {
                 searching -> if (state.query!!.isNotBlank() && state.stops.isEmpty()) item { Hint(stringResource(R.string.search_none)) }
                 !hasPermission -> item {
@@ -363,6 +364,10 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
                 r.headsign, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            r.status?.let {
+                Spacer(Modifier.width(6.dp))
+                StatusPill(it.severity, statusText(it.text))
+            }
             if (r.notices.isNotEmpty()) {
                 Spacer(Modifier.width(6.dp))
                 Icon(
@@ -381,6 +386,74 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
                 )
             } else if (first.kind == Kind.TRAIN) r.estimates.getOrNull(1)?.let {
                 Text(waitString(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** ATM's wording of a status, in the app's language where it's a known one. */
+@Composable
+fun statusText(text: String): String {
+    val s = text.trim().lowercase()
+    return when {
+        s.isEmpty() || s == "regolare" -> stringResource(R.string.metro_ok)
+        s == "rallentata" || s == "circolazione rallentata" -> stringResource(R.string.metro_slowed)
+        s == "tratta sospesa" -> stringResource(R.string.metro_part_suspended)
+        s == "sospesa" || s == "linea sospesa" || s == "interrotta" -> stringResource(R.string.metro_suspended)
+        else -> text.trim()
+    }
+}
+
+@Composable
+private fun severityColors(sev: io.github.ljlies.trasportami.realtime.Severity) = when (sev) {
+    io.github.ljlies.trasportami.realtime.Severity.OK -> Color(0xFFCFE9D6) to Color(0xFF1E5631)
+    io.github.ljlies.trasportami.realtime.Severity.WARN -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+    io.github.ljlies.trasportami.realtime.Severity.ALERT -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+}
+
+@Composable
+private fun StatusPill(sev: io.github.ljlies.trasportami.realtime.Severity, text: String) {
+    val (bg, fg) = severityColors(sev)
+    Text(
+        text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1,
+        modifier = Modifier.background(bg, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/**
+ * The metro at a glance: each line's badge with a mark, "all regular" when they are; tap for
+ * every line and direction.
+ */
+@Composable
+private fun MetroStrip(lines: List<io.github.ljlies.trasportami.realtime.MetroLine>) {
+    var open by remember { mutableStateOf(false) }
+    val troubled = lines.filter { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }
+    SoftCard(
+        modifier = Modifier.clickable { open = !open },
+        container = if (troubled.isEmpty()) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Subway, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(if (troubled.isEmpty()) R.string.metro_all_ok else R.string.metro_title),
+                style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
+            )
+            for (l in lines) {
+                Box(contentAlignment = Alignment.BottomEnd, modifier = Modifier.padding(start = 4.dp)) {
+                    LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, l.line, "", Mode.METRO, null))
+                    if (l.severity != io.github.ljlies.trasportami.realtime.Severity.OK) Box(
+                        Modifier.size(10.dp).background(severityColors(l.severity).second, CircleShape),
+                    )
+                }
+            }
+        }
+        // Lines with trouble are always spelled out; tapping shows every direction
+        for (l in if (open) lines else troubled) for (d in l.directions.filter { open || it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("${l.line} → ${d.label}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                StatusPill(d.severity, statusText(d.text))
             }
         }
     }
@@ -413,6 +486,8 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
     ) {
         val small = MaterialTheme.typography.bodySmall
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
+        r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
+            stringResource(R.string.metro_direction_status, r.line.short, it.label.ifEmpty { r.headsign }, statusText(it.text)), "")) }
         for (n in r.notices) Notice(n)
         val trains = r.estimates.filter { it.kind == Kind.TRAIN }
         for (t in trains.take(4)) {

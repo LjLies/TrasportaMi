@@ -208,4 +208,13 @@
     <string name="about_data_title">Dati degli orari</string>
     <string name="about_data">Fermate, linee e orari: © Comune di Milano (servizi ATM, GTFS a cura di AMAT) e © Trenord, dai portali open data dati.comune.milano.it e dati.lombardia.it, con licenza Creative Commons Attribuzione 4.0 (CC BY 4.0); riassunti per l\'app. Tempi d\'attesa in tempo reale: sito GiroMilano di ATM e ViaggiaTreno.</string>
     <string name="notice_icon">Avviso di servizio</string>
+    <string name="diag_metro_plain">Stato metro, connessione normale</string>
+    <string name="diag_metro_page">Stato metro, motore del browser dalla pagina di ATM</string>
+    <string name="metro_title">Metro</string>
+    <string name="metro_all_ok">Metro: tutte le linee regolari</string>
+    <string name="metro_ok">regolare</string>
+    <string name="metro_slowed">rallentata</string>
+    <string name="metro_part_suspended">tratta sospesa</string>
+    <string name="metro_suspended">sospesa</string>
+    <string name="metro_direction_status">%1$s direzione %2$s: %3$s</string>
 </resources>

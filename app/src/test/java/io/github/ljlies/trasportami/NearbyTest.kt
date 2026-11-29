@@ -191,4 +191,28 @@ class NearbyTest {
         // A stop without notices
         assertTrue(GiroMilano.parse("""{"Lines":[{"Line":{"LineCode":"2"},"WaitMessage":"3 min"}]}""")!!.single().bulletins.isEmpty())
     }
+
+    @Test
+    fun metroStatus() {
+        val json = """[{"descrizioneField":"M2","direzioniField":[
+              {"descrizioneField":"Assago Milanofiori Forum / Abbiategrasso","statoField":"Tratta sospesa"},
+              {"descrizioneField":"Gessate / Cologno Nord","statoField":"Regolare"}]},
+            {"DescrizioneField":"M1","DirezioniField":[{"DescrizioneField":"Sesto 1° Maggio FS","StatoField":"Regolare"}]},
+            {"descrizioneField":"M5","direzioniField":[{"descrizioneField":"Bignami","statoField":"Circolazione rallentata"}]}]"""
+        val m = io.github.ljlies.trasportami.realtime.MetroStatus.parse(json)!!
+        assertEquals(listOf("M1", "M2", "M5"), m.map { it.line })
+        assertEquals(io.github.ljlies.trasportami.realtime.Severity.OK, m[0].severity)
+        assertEquals(io.github.ljlies.trasportami.realtime.Severity.ALERT, m[1].severity)
+        assertEquals(io.github.ljlies.trasportami.realtime.Severity.WARN, m[2].severity)
+        // Direction matched by the timetable's destination
+        assertEquals("Tratta sospesa", m[1].towards("Abbiategrasso")!!.text)
+        assertEquals("Regolare", m[1].towards("Cologno Nord")!!.text)
+        assertNull(io.github.ljlies.trasportami.realtime.MetroStatus.parse("<html>Access Denied</html>"))
+        // Nearby metro station: only the troubled direction gets a status
+        val db = TransitDb.get(RuntimeEnvironment.getApplication())
+        val domo = db.stopsNear(45.4799, 9.1617, 500.0).first { it.name == "Domodossola" }
+        val rows = Departures.rows(domo, db.linesAt(domo), wednesday, metro = m)
+        assertEquals("Circolazione rallentata", rows.first { it.headsign == "Bignami" }.status?.text)
+        assertNull(rows.first { it.headsign != "Bignami" }.status)
+    }
 }

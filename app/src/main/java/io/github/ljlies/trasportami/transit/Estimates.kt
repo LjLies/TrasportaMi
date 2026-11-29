@@ -48,6 +48,8 @@ data class DepartureRow(
     val headwayMin: Double?,
     /** ATM's current notices for this line. */
     val notices: List<io.github.ljlies.trasportami.realtime.Bulletin> = emptyList(),
+    /** Metro: this direction's status, when it isn't running normally. */
+    val status: io.github.ljlies.trasportami.realtime.MetroDirection? = null,
 ) {
     /**
      * The first departure someone walking [walkMin] minutes can catch, in minutes from now:

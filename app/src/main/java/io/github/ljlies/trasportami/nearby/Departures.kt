@@ -4,6 +4,8 @@
 package io.github.ljlies.trasportami.nearby
 
 import io.github.ljlies.trasportami.realtime.AtmWait
+import io.github.ljlies.trasportami.realtime.MetroLine
+import io.github.ljlies.trasportami.realtime.Severity
 import io.github.ljlies.trasportami.realtime.TrainBoardEntry
 import io.github.ljlies.trasportami.transit.DepartureRow
 import io.github.ljlies.trasportami.transit.Estimate
@@ -31,10 +33,14 @@ object Departures {
         atm: List<AtmWait>? = null,
         board: List<TrainBoardEntry>? = null,
         schedule: List<TrainDeparture> = emptyList(),
+        metro: List<MetroLine>? = null,
     ): List<DepartureRow> = when {
         stop.mode and Mode.TRAIN != 0 -> trainRows(lines, now, board, schedule)
         stop.mode and Mode.METRO != 0 -> lines.mapNotNull { sl ->
-            Schedules.average(sl, now)?.let { DepartureRow(sl.line, sl.headsign, listOf(it), it.headwayMin) }
+            val others = lines.filter { it.line.short == sl.line.short }.map { it.headsign }
+            val status = metro?.firstOrNull { it.line.equals(sl.line.short, ignoreCase = true) }
+                ?.towards(sl.headsign, others)?.takeIf { it.severity != Severity.OK }
+            Schedules.average(sl, now)?.let { DepartureRow(sl.line, sl.headsign, listOf(it), it.headwayMin, status = status) }
         }
         else -> surfaceRows(lines, now, atm)
     }.sortedWith(compareBy({ it.estimates.firstOrNull()?.inMinutes ?: Double.MAX_VALUE }, { it.line.short }))

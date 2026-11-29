@@ -212,4 +212,13 @@
     <string name="about_data_title">Timetable data</string>
     <string name="about_data">Stops, lines and timetables: © Comune di Milano (ATM services, GTFS by AMAT) and © Trenord, from the open data portals dati.comune.milano.it and dati.lombardia.it, under the Creative Commons Attribution 4.0 licence (CC BY 4.0); summarised for the app. Live waiting times: ATM\'s GiroMilano website and ViaggiaTreno.</string>
     <string name="notice_icon">Service notice</string>
+    <string name="diag_metro_plain">Metro status, ordinary connection</string>
+    <string name="diag_metro_page">Metro status, built-in browser engine from inside ATM\'s page</string>
+    <string name="metro_title">Metro</string>
+    <string name="metro_all_ok">Metro: all lines running normally</string>
+    <string name="metro_ok">regular</string>
+    <string name="metro_slowed">slowed</string>
+    <string name="metro_part_suspended">part suspended</string>
+    <string name="metro_suspended">suspended</string>
+    <string name="metro_direction_status">%1$s towards %2$s: %3$s</string>
 </resources>

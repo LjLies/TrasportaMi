@@ -1,7 +1,7 @@
 Prima versione di prova (beta).
-• Fermate e stazioni vicine con le frecce della bussola, per distanza o per prima partenza raggiungibile a piedi
-• Tempi d'attesa in tempo reale di bus e tram, partenze e ritardi dei treni, attese medie della metro
+• Fermate vicine con le frecce della bussola, per distanza o per prima partenza raggiungibile a piedi
+• Tempi reali di bus, tram e treni; attese medie della metro
+• Stato della metro e avvisi ATM sulle linee interessate
 • Tocca una linea per le prossime partenze e per seguirla in una notifica
-• Cerca fermate e stazioni per nome
-• Avvisi di servizio ATM (deviazioni, lavori…) sulle linee interessate
-• Biglietti cartacei: conto alla rovescia del viaggio, corse rimaste, promemoria di scadenza
+• Cerca le fermate per nome
+• Biglietti cartacei: conto alla rovescia, corse rimaste, promemoria
