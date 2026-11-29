@@ -137,7 +137,7 @@ Lissone-Muggio'
 Locate Triulzi
 Locate Varesino-Carbonate
 Lodi
-Lodi T.I.B.B. M3
+Lodi T.i.b.b. M3
 Lomazzo
 Loreto M1 M2
 Lotto Fieramilanocity M1
@@ -191,8 +191,8 @@ Novate Milanese
 Oggiono
 Olgiate-Calco-Brivio
 Osnago
-P.Ta Genova F.S. M2
-P.Ta Venezia M1
+P.ta Genova F.S. M2
+P.ta Venezia M1
 Paderno Dugnano
 Paderno Robbiate
 Pagano M1

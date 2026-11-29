@@ -21,9 +21,10 @@ Hold a Milan paper ticket to the phone (NFC) to see:
 
 Holding a ticket to the phone opens the app even when it's closed. Scans stay on the phone.
 
-The ticket format isn't public. Decoding comes from the reverse engineering in the
-[`milan-ultralight` branch of LjLies/metrodroid](https://github.com/LjLies/metrodroid/tree/milan-ultralight)
-and is **experimental**. Known limits:
+The ticket format isn't public. The decoding comes from reverse engineering of Milan paper
+tickets done for this project (the layout is also documented in the `milan-ultralight` branch of
+[LjLies/metrodroid](https://github.com/LjLies/metrodroid/tree/milan-ultralight)) and is
+**experimental**. Known limits:
 
 - The ticket stores the time of day of the journey, not (as far as is known) the date. The app
   assumes the last 24 hours, and is certain when an earlier scan of the same ticket (less than a
@@ -39,33 +40,46 @@ GitHub issue (label `station-data`) that you check and submit yourself. It conta
 the tap record (no UID, ticket number or authentication codes), the time of day and the name.
 "Don't ask again" turns the question off (it can be turned back on in Settings).
 
-### Waiting times (in progress)
+### Stops and stations nearby
 
-Nearest stops with compass arrows and waiting times are the next step. ATM's waiting times come
-from the public service behind its GiroMilano website, which is not an official API and only
-answers web browsers. **Settings → Waiting times test** checks, from the phone, which way works:
-Android's ordinary connection, or the system WebView (Android's built-in Chromium engine), on its
-own or from inside GiroMilano's page.
+The stops and stations around you, with a small arrow turning with the phone (GPS and compass)
+towards each one:
 
-> **About access to ATM's services.** TrasportaMi reads waiting times the way a web browser does.
-> ATM's own terms of use for its website and services apply to how you use them (they may limit,
-> for example, non-personal or commercial use), so please be aware of them. ATM may change or
-> block this access at any time.
+- **sorted by distance, or by the earliest departure you can still reach on foot** (straight-line
+  distance with a detour allowance, at your walking pace; no routing);
+- **live waiting times** for buses and trams (ATM's GiroMilano website) and live departures and
+  delays for trains (ViaggiaTreno, which covers Trenord and Ferrovienord too);
+- **average waits** where there's no live time (the metro, or when live data is unavailable),
+  worked out from the official timetables' departures per hour on weekdays, Saturdays and
+  Sundays/holidays; trains fall back to their timetable;
+- tap a line to **follow that departure** in an ongoing notification with a countdown and the
+  distance left, closing by itself when you reach the stop (optional).
+
+The first time, a short screen explains where live waiting times come from, with an
+"Understood" button (or "Continue without live times"). GiroMilano and ViaggiaTreno aren't
+official services for apps: their own terms of use apply, and they may change or stop working at
+any time. ATM's waiting times are requested from inside GiroMilano's page in Android's system
+WebView, which is how they're available to a phone; **Settings → Waiting times test** checks this
+on a given phone.
+
+Everything works without Google Play Services (platform location and sensors only).
 
 ## Building
 
 Standard Gradle build (`./gradlew assembleDebug`), Android 8.0 or newer; compiles against SDK
 platform 37.2. Tests: `./gradlew testDebugUnitTest`. The ticket decoder is tested against the
-anonymised dumps from the Metrodroid fork (`app/src/test/resources/milan/`).
+anonymised research dumps (`app/src/test/resources/milan/`).
 `-Pscreenshots=DIR` renders the screens to PNGs.
 
 GitHub Actions (`.github/workflows/build.yml`) builds as F-Droid's build server does, uploads the
 debug APK, and publishes a release for each new `versionName` on the default branch when the
 signing secrets are set (see the comments in the workflow).
 
-`tools/transitdb/` holds the scripts that turn the open GTFS timetables into app data: the
-station names suggested when naming a station (`stations.py`), and the start of the offline
-stops database for the nearby view (`build.py`). Timetables: ATM/AMAT GTFS from the
+`tools/transitdb/` holds the scripts that turn the open GTFS timetables into the app's data:
+the offline stops database (`build.py` → `app/src/main/assets/transit.db`: stops, lines, departures
+per hour, Trenord timetables around Milan) and the station names suggested when naming a ticket's
+station (`stations.py` → `stations.txt`). Rebuild them when the timetables change:
+`build.py ATM.zip TRENORD.zip app/src/main/assets/transit.db`. Timetables: ATM/AMAT GTFS from the
 [Comune di Milano open data portal](https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs)
 (CC BY 4.0) and Trenord's GTFS from [Regione Lombardia's open data](https://www.dati.lombardia.it/),
 both via the [Mobility Database](https://mobilitydatabase.org/).

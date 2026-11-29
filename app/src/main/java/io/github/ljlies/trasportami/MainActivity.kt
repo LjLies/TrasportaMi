@@ -16,6 +16,7 @@ import io.github.ljlies.trasportami.ui.TrasportaMiTheme
 
 class MainActivity : AppCompatActivity() {
     private val tickets: TicketViewModel by viewModels()
+    private val nearby: io.github.ljlies.trasportami.nearby.NearbyViewModel by viewModels()
 
     /** null: no NFC hardware; false: NFC switched off. */
     private val nfcState = mutableStateOf<Boolean?>(null)
@@ -25,7 +26,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             TrasportaMiTheme {
-                AppRoot(tickets, nfcState.value)
+                AppRoot(tickets, nearby, nfcState.value)
             }
         }
         handleTagIntent(intent)

@@ -36,6 +36,10 @@
     <string name="date_assumed">The ticket stores the time of a journey but not its date (as far as we know), so this assumes it started in the last 24 hours. Scanning before you tap in makes it certain.</string>
     <string name="no_journey">No journey in progress</string>
     <string name="last_journey">Last journey: %1$s – %2$s</string>
+    <string name="last_journey_started">Last journey started at %1$s</string>
+    <string name="day_unknown">The ticket stores times, not dates, so the day of this journey isn\'t known.</string>
+    <string name="journey_start">Start of the journey</string>
+    <string name="journey_start_desc">First tap-in (no longer on the ticket)</string>
     <string name="no_journey_recorded">No journey recorded on this ticket.</string>
 
     <!-- Rides and products -->
@@ -127,7 +131,7 @@
 
     <!-- Diagnostics -->
     <string name="diag_title">Waiting times test</string>
-    <string name="diag_intro">TrasportaMi may show live waiting times for buses and trams. This asks ATM\'s GiroMilano website for one stop\'s waiting times in three ways, to see which works from this phone: Android\'s ordinary connection, and Android\'s built-in browser engine (WebView), opening the address directly or from inside ATM\'s own page.</string>
+    <string name="diag_intro">Checks whether this phone can get ATM waiting times for one stop, trying each of the connection methods the app knows.</string>
     <string name="diag_stop">Stop code</string>
     <string name="diag_run">Test</string>
     <string name="diag_plain">Ordinary connection</string>
@@ -139,16 +143,58 @@
     <!-- About -->
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_summary">A friendly companion for Milan\'s public transport: see what\'s on your paper ticket and how long your journey is still valid.</string>
+    <string name="about_summary">A friendly companion for Milan\'s public transport: the stops and stations around you with their waiting times, and what\'s on your paper ticket and how long your journey is still valid.</string>
     <string name="about_independent_title">Independent project</string>
     <string name="about_independent">TrasportaMi is an independent open-source project. It is not affiliated with, endorsed by or connected to ATM, Trenord, the Comune di Milano, AMAT or any other transport operator or authority. Names of services and products are used only to say what the app works with.</string>
     <string name="about_tickets_title">Reading tickets</string>
     <string name="about_tickets">The ticket format isn\'t public: what the app shows comes from reverse engineering of a handful of tickets and may be incomplete or wrong. It only reads tickets; it never writes to them.</string>
     <string name="about_access_title">Waiting times</string>
-    <string name="atm_notice">Live waiting times come from the public service behind ATM\'s GiroMilano website, which is not an official API for apps. To read it, TrasportaMi uses Android\'s built-in browser engine, as a web browser would. ATM\'s own terms of use for its website and services apply to how you use them (they may limit, for example, non-personal or commercial use), so please be aware of them. ATM may change or block this access at any time.</string>
+    <string name="atm_notice">Waiting times for buses and trams come from ATM\'s GiroMilano website, which isn\'t an official service for apps: ATM\'s terms of use for it apply, and it may change or stop working at any time.</string>
     <string name="about_privacy_title">Privacy</string>
-    <string name="about_privacy">Scanned tickets stay on this phone. Nothing is sent anywhere unless you choose to send a station name, which opens a public GitHub report that you check and submit yourself. The waiting times test contacts ATM\'s website only when you press it.</string>
+    <string name="about_privacy">Scanned tickets and your location stay on this phone. To get waiting times, the app asks ATM\'s and ViaggiaTreno\'s websites about the stops near you (stop codes only, not your position). Nothing else is sent anywhere unless you choose to send a station name, which opens a public GitHub report that you check and submit yourself.</string>
     <string name="about_license_title">Licence</string>
-    <string name="about_license">Free software under the GNU General Public License, version 3 or later. Ticket decoding builds on research done in a fork of Metrodroid.</string>
+    <string name="about_license">Free software under the GNU General Public License, version 3 or later. The ticket format comes from reverse engineering of Milan paper tickets done for this project.</string>
     <string name="about_source">Source code</string>
+
+    <!-- Nearby -->
+    <string name="tab_nearby">Nearby</string>
+    <string name="tab_ticket">Ticket</string>
+    <string name="nearby_title">Nearby</string>
+    <string name="sort_closest">Closest</string>
+    <string name="sort_soonest">Leaving soonest</string>
+    <string name="location_needed">To show the stops and stations around you, TrasportaMi needs your location. It stays on the phone.</string>
+    <string name="location_allow">Allow location</string>
+    <string name="locating">Finding where you are…</string>
+    <string name="no_stops">No stops nearby.</string>
+    <string name="loading">Loading…</string>
+    <string name="distance_walk">%1$s · %2$d min on foot</string>
+    <string name="live_unavailable">live times unavailable</string>
+    <string name="wait_minutes">%1$d min</string>
+    <string name="wait_arriving">arriving</string>
+    <string name="wait_cancelled">cancelled</string>
+    <string name="wait_approx">≈ %1$d min</string>
+    <string name="wait_from">from %1$s</string>
+    <string name="then_catch">you\'d catch %1$s</string>
+    <string name="nearby_legend">Times in bold are live; ≈ is the average wait from the timetable (metro, or when there\'s no live time); trains show the timetable time and the delay (+ minutes). Tap a line to follow it in a notification on your way to the stop.</string>
+    <string name="track_dialog_title">%1$s → %2$s</string>
+    <string name="track_dialog_text">Keep this departure from %1$s in a notification while you walk there, with a countdown and the distance left?</string>
+    <string name="track_start">Follow</string>
+    <string name="track_title">%1$s → %2$s · %3$s</string>
+    <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
+    <string name="track_distance">%1$d m, %2$d min on foot</string>
+    <string name="track_stop">Stop</string>
+    <string name="channel_tracking">Departure you\'re following</string>
+    <string name="channel_tracking_desc">The departure you chose to follow, while you walk to the stop</string>
+    <string name="live_notice_title">Live waiting times</string>
+    <string name="live_notice_body">Nearby stops come with waiting times: live ones for buses, trams and trains where available, otherwise averages worked out from the official timetables.</string>
+    <string name="live_notice_ok">Understood</string>
+    <string name="live_notice_without">Continue without live times</string>
+    <string name="settings_nearby">Nearby stops</string>
+    <string name="settings_live">Live waiting times</string>
+    <string name="settings_walking">Walking pace</string>
+    <string name="walking_slow">Relaxed (3.5 km/h)</string>
+    <string name="walking_normal">Normal (4.5 km/h)</string>
+    <string name="walking_fast">Brisk (5.5 km/h)</string>
+    <string name="settings_arrival">Stop following on arrival</string>
+    <string name="settings_arrival_desc">Close the notification of a departure you\'re following once you reach the stop</string>
 </resources>

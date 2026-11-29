@@ -1,0 +1,150 @@
+package io.github.ljlies.trasportami
+
+import io.github.ljlies.trasportami.nearby.Departures
+import io.github.ljlies.trasportami.realtime.GiroMilano
+import io.github.ljlies.trasportami.realtime.TrainBoardEntry
+import io.github.ljlies.trasportami.realtime.ViaggiaTreno
+import io.github.ljlies.trasportami.transit.DepartureRow
+import io.github.ljlies.trasportami.transit.Estimate
+import io.github.ljlies.trasportami.transit.Geo
+import io.github.ljlies.trasportami.transit.Kind
+import io.github.ljlies.trasportami.transit.Line
+import io.github.ljlies.trasportami.transit.Mode
+import io.github.ljlies.trasportami.transit.Schedules
+import io.github.ljlies.trasportami.transit.Source
+import io.github.ljlies.trasportami.transit.StopLine
+import io.github.ljlies.trasportami.transit.TransitDb
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+@RunWith(RobolectricTestRunner::class)
+class NearbyTest {
+    private val milan = ZoneId.of("Europe/Rome")
+    private val wednesday = ZonedDateTime.of(2026, 11, 25, 18, 30, 0, 0, milan)
+
+    private fun line(short: String, mode: Int = Mode.BUS) = Line(1, Source.ATM, short, "", mode, null)
+
+    private fun hourly(weekday: Int) = ByteArray(72).also { for (h in 6..21) it[h] = weekday.toByte() }
+
+    @Test
+    fun giroMilanoParsing() {
+        val json = """{"Code":"11484","Description":"Via Torino Via S. Maria Valle","Lines":[
+            {"Line":{"LineCode":"2"},"Direction":"P.le Negrelli","WaitMessage":"8 min"},
+            {"Line":{"LineCode":"3"},"Direction":"Gratosoglio","WaitMessage":"in arrivo"},
+            {"Line":{"LineCode":"14"},"Direction":"Lorenteggio","WaitMessage":null},
+            {"Line":{"LineCode":"94"},"Direction":"x","WaitMessage":"Soppressa"}]}"""
+        val w = GiroMilano.parse(json)!!
+        assertEquals(listOf(8, null, null, null), w.map { it.minutes })
+        assertTrue(w[1].arriving)
+        assertTrue(w[3].cancelled)
+        assertNull(GiroMilano.parse("<HTML>Access Denied</HTML>"))
+    }
+
+    @Test
+    fun viaggiaTrenoParsing() {
+        val json = """[{"numeroTreno":765,"categoriaDescrizione":"REG","destinazione":"CAMNAGO-LENTATE",
+            "orarioPartenza":1795969422000,"ritardo":3,"binarioProgrammatoPartenzaDescrizione":"2","provvedimento":0}]"""
+        val b = ViaggiaTreno.parse(json)!!.single()
+        assertEquals("765", b.number)
+        assertEquals(3, b.delayMin)
+        assertEquals("2", b.platform)
+        assertEquals("Camnago-Lentate", Departures.titleCase(b.destination))
+    }
+
+    @Test
+    fun dayTypesAndHolidays() {
+        assertEquals(0, Schedules.dayType(LocalDate.of(2026, 11, 25)))
+        assertEquals(1, Schedules.dayType(LocalDate.of(2026, 11, 28)))
+        assertEquals(2, Schedules.dayType(LocalDate.of(2026, 11, 29)))
+        assertEquals(2, Schedules.dayType(LocalDate.of(2026, 12, 7))) // Sant'Ambrogio, Monday
+        assertEquals(LocalDate.of(2027, 3, 28), Schedules.easter(2027))
+        assertEquals(2, Schedules.dayType(LocalDate.of(2027, 3, 29))) // Easter Monday
+    }
+
+    @Test
+    fun averageWaitIsHalfTheHeadway() {
+        val sl = StopLine(line("M5", Mode.METRO), "Bignami", hourly(12))
+        val e = Schedules.average(sl, wednesday)!!
+        assertEquals(5.0, e.headwayMin!!, 0.01)
+        assertEquals(2.5, e.inMinutes, 0.01)
+        // At 23:30 there's no service: nothing within 3 hours either (until 6:00)
+        assertNull(Schedules.average(sl, wednesday.withHour(23)))
+        // At 5:10 it starts at 6:00
+        val early = Schedules.average(sl, wednesday.withHour(5).withMinute(10))!!
+        assertTrue(early.laterService)
+        assertEquals(50 + 2.5, early.inMinutes, 0.01)
+    }
+
+    @Test
+    fun catchableOnFoot() {
+        // Live in 3 min, but the stop is 6 min away: the next one, about a headway (8 min) later
+        val row = DepartureRow(line("14"), "Lorenteggio", listOf(Estimate(3.0, Kind.LIVE)), 8.0)
+        assertEquals(11.0, row.catchable(6.0)!!.inMinutes, 0.01)
+        assertEquals(3.0, row.catchable(2.0)!!.inMinutes, 0.01)
+        // Average: walk there, then wait half a headway
+        val metro = DepartureRow(line("M1", Mode.METRO), "Bisceglie", listOf(Estimate(2.0, Kind.AVERAGE, headwayMin = 4.0)), 4.0)
+        assertEquals(9.0, metro.catchable(7.0)!!.inMinutes, 0.01)
+        // Trains: the first one still reachable
+        val trains = DepartureRow(line("S5", Mode.TRAIN), "Varese", listOf(Estimate(4.0, Kind.TRAIN), Estimate(19.0, Kind.TRAIN)), null)
+        assertEquals(19.0, trains.catchable(10.0)!!.inMinutes, 0.01)
+    }
+
+    @Test
+    fun walking() {
+        // Duomo to Cordusio is about 300 m as the crow flies
+        val d = Geo.distance(45.4642, 9.1900, 45.4655, 9.1865)
+        assertTrue(d in 250.0..350.0)
+        assertEquals(5.2, Geo.walkMinutes(300.0, 4.5), 0.1)
+        assertEquals(90.0, Geo.bearing(45.0, 9.0, 45.0, 9.1), 0.1)
+    }
+
+    @Test
+    fun databaseAroundDomodossola() {
+        val db = TransitDb.get(RuntimeEnvironment.getApplication())
+        val near = db.stopsNear(45.4799, 9.1617, 500.0)
+        val names = near.map { it.name }
+        assertTrue(names.toString(), names.any { it == "Domodossola" })
+        assertTrue(names.toString(), names.any { it == "Milano Domodossola" })
+        val metro = near.first { it.name == "Domodossola" }
+        val lines = db.linesAt(metro)
+        assertTrue(lines.all { it.line.short == "M5" })
+        val rows = Departures.rows(metro, lines, wednesday)
+        assertTrue(rows.isNotEmpty())
+        assertTrue(rows.all { it.estimates.single().kind == Kind.AVERAGE })
+        // The train station: timetable departures on a weekday evening
+        val station = near.first { it.name == "Milano Domodossola" }
+        val sec = wednesday.toLocalTime().toSecondOfDay()
+        val schedule = db.trainsFrom(station, wednesday.toLocalDate(), sec, sec + 90 * 60)
+        assertTrue(schedule.isNotEmpty())
+        // With a live board, the line name comes from the timetable by train number
+        val first = schedule.first()
+        val board = listOf(TrainBoardEntry(first.train, "REG", "SARONNO", wednesday.toInstant().plusSeconds(600), 4, "1", false))
+        val trainRows = Departures.rows(station, db.linesAt(station), wednesday, board = board, schedule = schedule)
+        assertEquals(first.line.short, trainRows.single().line.short)
+        assertEquals(14.0, trainRows.single().estimates.single().inMinutes, 0.01)
+    }
+
+    @Test
+    fun surfaceStopWithLiveTimes() {
+        val db = TransitDb.get(RuntimeEnvironment.getApplication())
+        val stop = db.stopsNear(45.4608, 9.1832, 100.0).first { it.code == "11484" }
+        val atm = GiroMilano.parse("""{"Lines":[{"Line":{"LineCode":"2"},"Direction":"P.le Negrelli","WaitMessage":"8 min"},
+            {"Line":{"LineCode":"3"},"Direction":"Gratosoglio","WaitMessage":"in arrivo"}]}""")
+        val rows = Departures.rows(stop, db.linesAt(stop), wednesday, atm = atm)
+        // Sorted by expected wait: arriving, then the 14's average, then the live 8 min
+        assertEquals(listOf("3", "14", "2"), rows.map { it.line.short })
+        assertTrue(rows[0].estimates.single().arriving)
+        assertEquals(Kind.AVERAGE, rows[1].estimates.single().kind) // no live time for the 14
+        assertNotNull(rows[1].headwayMin)
+        assertEquals("P.le Negrelli", rows[2].headsign) // ATM's direction text wins
+    }
+}

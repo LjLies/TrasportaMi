@@ -45,4 +45,29 @@ class Settings(context: Context) {
             return o.keys().asSequence().associateWith { o.getString(it) }
         }
         set(v) = prefs.edit().putString("user_names", JSONObject(v).toString()).apply()
+
+    /** Walking speed for "reachable on foot", km/h. */
+    var walkingKmh: Float
+        get() = prefs.getFloat("walking_kmh", 4.5f)
+        set(v) = prefs.edit().putFloat("walking_kmh", v).apply()
+
+    /** Fetch live waiting times (ATM, ViaggiaTreno). */
+    var liveTimes: Boolean
+        get() = prefs.getBoolean("live_times", true)
+        set(v) = prefs.edit().putBoolean("live_times", v).apply()
+
+    /** Close a tracked departure's notification on reaching the stop. */
+    var dismissOnArrival: Boolean
+        get() = prefs.getBoolean("dismiss_on_arrival", true)
+        set(v) = prefs.edit().putBoolean("dismiss_on_arrival", v).apply()
+
+    /** Nearby list order: true = earliest departure reachable on foot, false = closest. */
+    var sortBySoonest: Boolean
+        get() = prefs.getBoolean("sort_soonest", false)
+        set(v) = prefs.edit().putBoolean("sort_soonest", v).apply()
+
+    /** The user has read the note on where live waiting times come from. */
+    var liveNoticeSeen: Boolean
+        get() = prefs.getBoolean("live_notice_seen", false)
+        set(v) = prefs.edit().putBoolean("live_notice_seen", v).apply()
 }

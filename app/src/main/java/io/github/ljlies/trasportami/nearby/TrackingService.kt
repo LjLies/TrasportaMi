@@ -1,0 +1,195 @@
+package io.github.ljlies.trasportami.nearby
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.location.Location
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import io.github.ljlies.trasportami.MainActivity
+import io.github.ljlies.trasportami.R
+import io.github.ljlies.trasportami.Settings
+import io.github.ljlies.trasportami.realtime.GiroMilano
+import io.github.ljlies.trasportami.realtime.ViaggiaTreno
+import io.github.ljlies.trasportami.transit.Geo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+
+/** A departure the user wants to keep an eye on while walking to the stop. */
+data class Tracked(
+    val stopName: String,
+    val stopCode: String?,
+    val isTrain: Boolean,
+    val lat: Double,
+    val lon: Double,
+    val line: String,
+    val headsign: String,
+    val departure: Instant,
+    val train: String?,
+    val estimated: Boolean,
+)
+
+/**
+ * Keeps a tracked departure in an ongoing notification: line, stop, a countdown to the
+ * departure and the distance left, refreshing the live time. Ends when the user reaches the
+ * stop (if so set), when the departure is past, or from the notification.
+ */
+class TrackingService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var tracked: Tracked? = null
+    private var distance: Double? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val t = intent?.let { fromIntent(it) } ?: run { stopSelf(); return START_NOT_STICKY }
+        tracked = t
+        createChannel(this)
+        val hasLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        ServiceCompat.startForeground(
+            this, NOTIFICATION_ID, notification(),
+            if (hasLocation && Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
+        )
+        scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
+        if (hasLocation) scope.launch {
+            Locations.updates(this@TrackingService, 4_000, 3f).collect { onLocation(it) }
+        }
+        scope.launch {
+            while (true) {
+                val tr = tracked ?: break
+                if (Instant.now().isAfter(tr.departure.plusSeconds(120))) { stopSelf(); break }
+                delay(60_000)
+                refreshLive()
+                update()
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun onLocation(loc: Location) {
+        val t = tracked ?: return
+        val d = Geo.distance(loc.latitude, loc.longitude, t.lat, t.lon)
+        distance = d
+        // Within ~35 m (or the fix's own accuracy, up to 60 m) counts as there
+        if (Settings(this).dismissOnArrival && d <= maxOf(35.0, minOf(loc.accuracy.toDouble(), 60.0))) {
+            stopSelf()
+            return
+        }
+        update()
+    }
+
+    /** Updates the departure time from live data, when there is some. */
+    private suspend fun refreshLive() {
+        val t = tracked ?: return
+        val code = t.stopCode ?: return
+        if (t.isTrain) {
+            val board = withContext(Dispatchers.IO) { ViaggiaTreno.departures(code) } ?: return
+            val e = board.firstOrNull { it.number == t.train } ?: return
+            tracked = t.copy(departure = e.scheduled.plusSeconds(e.delayMin * 60L), estimated = false)
+        } else {
+            val waits = GiroMilano.get(this).waits(code) ?: return
+            val w = waits.firstOrNull { it.line.equals(t.line, ignoreCase = true) } ?: return
+            val m = w.minutes ?: if (w.arriving) 0 else return
+            tracked = t.copy(departure = Instant.now().plusSeconds(m * 60L), estimated = false)
+        }
+    }
+
+    private fun update() {
+        val n = notification()
+        try {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, n)
+        } catch (e: SecurityException) {
+        }
+    }
+
+    private fun notification(): Notification {
+        val t = tracked!!
+        val time = DateTimeFormatter.ofPattern("HH:mm").format(t.departure.atZone(ZoneId.systemDefault()))
+        val d = distance
+        val walk = d?.let { Geo.walkMinutes(it, Settings(this).walkingKmh.toDouble()).roundToInt().coerceAtLeast(1) }
+        val text = buildString {
+            append(t.stopName)
+            if (d != null && walk != null) append(" · ").append(getString(R.string.track_distance, d.roundToInt(), walk))
+        }
+        val stop = PendingIntent.getService(this, 2, Intent(this, TrackingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 3, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ContextCompat.getColor(this, R.color.notification))
+            .setContentTitle(getString(if (t.estimated) R.string.track_title_estimated else R.string.track_title, t.line, t.headsign, time))
+            .setContentText(text)
+            .setWhen(t.departure.toEpochMilli())
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+            .setContentIntent(open)
+            .addAction(0, getString(R.string.track_stop), stop)
+            .build()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL = "tracking"
+        private const val NOTIFICATION_ID = 3
+        private const val ACTION_STOP = "io.github.ljlies.trasportami.STOP_TRACKING"
+
+        fun createChannel(context: Context) {
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL, context.getString(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW)
+                    .apply { description = context.getString(R.string.channel_tracking_desc); setShowBadge(false) },
+            )
+        }
+
+        @SuppressLint("InlinedApi")
+        fun start(context: Context, t: Tracked) {
+            val i = Intent(context, TrackingService::class.java)
+                .putExtra("stopName", t.stopName).putExtra("stopCode", t.stopCode).putExtra("isTrain", t.isTrain)
+                .putExtra("lat", t.lat).putExtra("lon", t.lon).putExtra("line", t.line).putExtra("headsign", t.headsign)
+                .putExtra("departure", t.departure.toEpochMilli()).putExtra("train", t.train).putExtra("estimated", t.estimated)
+            ContextCompat.startForegroundService(context, i)
+        }
+
+        private fun fromIntent(i: Intent): Tracked? {
+            if (!i.hasExtra("departure")) return null
+            return Tracked(
+                i.getStringExtra("stopName") ?: "", i.getStringExtra("stopCode"), i.getBooleanExtra("isTrain", false),
+                i.getDoubleExtra("lat", 0.0), i.getDoubleExtra("lon", 0.0), i.getStringExtra("line") ?: "",
+                i.getStringExtra("headsign") ?: "", Instant.ofEpochMilli(i.getLongExtra("departure", 0)),
+                i.getStringExtra("train"), i.getBooleanExtra("estimated", true),
+            )
+        }
+    }
+}

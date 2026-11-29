@@ -1,0 +1,107 @@
+package io.github.ljlies.trasportami.transit
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.cos
+
+/**
+ * The offline stops database built by tools/transitdb/build.py from the open GTFS timetables,
+ * shipped in the app's assets and copied out on first use (or after an update).
+ */
+class TransitDb private constructor(private val db: SQLiteDatabase) {
+    private val lines: Map<Long, Line> by lazy {
+        db.rawQuery("SELECT id, source, short, long, mode, color FROM lines", null).use { c ->
+            buildMap {
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    put(id, Line(id, Source.entries[c.getInt(1)], c.getString(2), c.getString(3), c.getInt(4), c.getString(5)))
+                }
+            }
+        }
+    }
+
+    val meta: Map<String, String> by lazy {
+        db.rawQuery("SELECT key, value FROM meta", null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), c.getString(1)) }
+        }
+    }
+
+    /** Stops within [radiusM] metres of a point, nearest first. */
+    fun stopsNear(lat: Double, lon: Double, radiusM: Double, limit: Int = 200): List<Stop> {
+        val dLat = radiusM / 111_320.0
+        val dLon = radiusM / (111_320.0 * cos(Math.toRadians(lat)))
+        return db.rawQuery(
+            "SELECT id, source, code, name, lat, lon, mode FROM stops WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",
+            arrayOf((lat - dLat).toString(), (lat + dLat).toString(), (lon - dLon).toString(), (lon + dLon).toString()),
+        ).use { c ->
+            buildList {
+                while (c.moveToNext()) add(
+                    Stop(c.getLong(0), Source.entries[c.getInt(1)], c.getString(2), c.getString(3), c.getDouble(4), c.getDouble(5), c.getInt(6)),
+                )
+            }
+        }.map { it to Geo.distance(lat, lon, it.lat, it.lon) }
+            .filter { it.second <= radiusM }
+            .sortedBy { it.second }
+            .take(limit)
+            .map { it.first }
+    }
+
+    fun stop(id: Long): Stop? = db.rawQuery("SELECT id, source, code, name, lat, lon, mode FROM stops WHERE id = ?", arrayOf(id.toString())).use { c ->
+        if (c.moveToNext()) Stop(c.getLong(0), Source.entries[c.getInt(1)], c.getString(2), c.getString(3), c.getDouble(4), c.getDouble(5), c.getInt(6))
+        else null
+    }
+
+    fun linesAt(stop: Stop): List<StopLine> =
+        db.rawQuery("SELECT line, headsign, trips FROM stop_lines WHERE stop = ?", arrayOf(stop.id.toString())).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val line = lines[c.getLong(0)] ?: continue
+                    add(StopLine(line, c.getString(1), if (c.isNull(2)) null else c.getBlob(2)))
+                }
+            }
+        }
+
+    /** Scheduled train departures from [stop] between [fromSec] and [toSec] on [date]. */
+    fun trainsFrom(stop: Stop, date: LocalDate, fromSec: Int, toSec: Int): List<TrainDeparture> {
+        val start = meta["trenord_service_start"]?.let { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) } ?: return emptyList()
+        val day = (date.toEpochDay() - start.toEpochDay()).toInt()
+        if (day < 0) return emptyList()
+        return db.rawQuery(
+            """SELECT d.line, d.dep, d.headsign, d.train, s.days FROM train_deps d JOIN services s ON s.id = d.service
+               WHERE d.stop = ? AND d.dep BETWEEN ? AND ? ORDER BY d.dep""",
+            arrayOf(stop.id.toString(), fromSec.toString(), toSec.toString()),
+        ).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val days = c.getBlob(4)
+                    if (day / 8 >= days.size || (days[day / 8].toInt() shr (day % 8)) and 1 == 0) continue
+                    val line = lines[c.getLong(0)] ?: continue
+                    add(TrainDeparture(line, c.getInt(1), c.getString(2), c.getString(3), 0))
+                }
+            }
+        }.distinctBy { it.train to it.departureSec }
+    }
+
+    companion object {
+        private const val ASSET = "transit.db"
+        @Volatile private var instance: TransitDb? = null
+
+        fun get(context: Context): TransitDb = instance ?: synchronized(this) {
+            instance ?: open(context).also { instance = it }
+        }
+
+        private fun open(context: Context): TransitDb {
+            val file = File(context.noBackupFilesDir, ASSET)
+            val stamp = File(context.noBackupFilesDir, "$ASSET.version")
+            val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
+            if (!file.exists() || !stamp.exists() || stamp.readText() != version) {
+                context.assets.open(ASSET).use { input -> file.outputStream().use { input.copyTo(it) } }
+                stamp.writeText(version)
+            }
+            return TransitDb(SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY))
+        }
+    }
+}

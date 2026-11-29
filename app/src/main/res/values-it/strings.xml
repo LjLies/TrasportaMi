@@ -35,6 +35,10 @@
     <string name="date_assumed">Il biglietto registra l\'ora di un viaggio ma non la data (per quanto ne sappiamo), quindi si suppone che sia iniziato nelle ultime 24 ore. Leggendolo prima di validarlo diventa certo.</string>
     <string name="no_journey">Nessun viaggio in corso</string>
     <string name="last_journey">Ultimo viaggio: %1$s – %2$s</string>
+    <string name="last_journey_started">Ultimo viaggio iniziato alle %1$s</string>
+    <string name="day_unknown">Il biglietto registra gli orari ma non le date, quindi il giorno di questo viaggio non è noto.</string>
+    <string name="journey_start">Inizio del viaggio</string>
+    <string name="journey_start_desc">Primo ingresso (non più sul biglietto)</string>
     <string name="no_journey_recorded">Nessun viaggio registrato su questo biglietto.</string>
 
     <plurals name="rides_left">
@@ -125,7 +129,7 @@
     <string name="settings_about_desc">Avvertenze, privacy, licenza e codice sorgente</string>
 
     <string name="diag_title">Prova tempi d\'attesa</string>
-    <string name="diag_intro">TrasportaMi potrebbe mostrare i tempi d\'attesa in tempo reale di bus e tram. Questa prova chiede al sito GiroMilano di ATM i tempi di una fermata in tre modi, per vedere quale funziona da questo telefono: la normale connessione di Android e il motore del browser integrato in Android (WebView), aprendo direttamente l\'indirizzo o dall\'interno della pagina di ATM.</string>
+    <string name="diag_intro">Verifica se questo telefono riesce a ottenere i tempi d\'attesa ATM di una fermata, provando ognuno dei modi di collegamento che l\'app conosce.</string>
     <string name="diag_stop">Codice fermata</string>
     <string name="diag_run">Prova</string>
     <string name="diag_plain">Connessione normale</string>
@@ -136,16 +140,57 @@
 
     <string name="about_title">Informazioni</string>
     <string name="about_version">Versione %1$s</string>
-    <string name="about_summary">Un compagno di viaggio per i mezzi pubblici di Milano: guarda cosa c\'è sul tuo biglietto cartaceo e per quanto è ancora valido il tuo viaggio.</string>
+    <string name="about_summary">Un compagno di viaggio per i mezzi pubblici di Milano: le fermate e le stazioni intorno a te con i tempi d\'attesa, e cosa c\'è sul tuo biglietto cartaceo e per quanto è ancora valido il tuo viaggio.</string>
     <string name="about_independent_title">Progetto indipendente</string>
     <string name="about_independent">TrasportaMi è un progetto open source indipendente. Non è affiliato, approvato o collegato ad ATM, Trenord, al Comune di Milano, ad AMAT o ad altri operatori o enti del trasporto. I nomi di servizi e prodotti sono usati solo per dire con cosa funziona l\'app.</string>
     <string name="about_tickets_title">Lettura dei biglietti</string>
     <string name="about_tickets">Il formato dei biglietti non è pubblico: ciò che l\'app mostra viene dall\'analisi di pochi biglietti e può essere incompleto o sbagliato. L\'app legge soltanto, non scrive mai sui biglietti.</string>
     <string name="about_access_title">Tempi d\'attesa</string>
-    <string name="atm_notice">I tempi d\'attesa in tempo reale provengono dal servizio pubblico alla base del sito GiroMilano di ATM, che non è un\'API ufficiale per le app. Per leggerlo TrasportaMi usa il motore del browser integrato in Android, come farebbe un browser. All\'uso che ne fai si applicano le condizioni d\'uso di ATM per il suo sito e i suoi servizi (che possono limitare, per esempio, l\'uso non personale o commerciale): tienine conto. ATM può modificare o bloccare questo accesso in qualsiasi momento.</string>
+    <string name="atm_notice">I tempi d\'attesa di bus e tram vengono dal sito GiroMilano di ATM, che non è un servizio ufficiale per le app: valgono le condizioni d\'uso di ATM e potrebbe cambiare o smettere di funzionare in qualsiasi momento.</string>
     <string name="about_privacy_title">Privacy</string>
-    <string name="about_privacy">I biglietti letti restano su questo telefono. Non viene inviato nulla, a meno che tu non scelga di mandare il nome di una stazione: si apre una segnalazione pubblica su GitHub che controlli e invii tu. La prova dei tempi d\'attesa contatta il sito di ATM solo quando la avvii.</string>
+    <string name="about_privacy">I biglietti letti e la tua posizione restano su questo telefono. Per i tempi d\'attesa l\'app chiede ai siti di ATM e di ViaggiaTreno le fermate vicine (solo i codici delle fermate, non la tua posizione). Nient\'altro viene inviato, a meno che tu non scelga di mandare il nome di una stazione: si apre una segnalazione pubblica su GitHub che controlli e invii tu.</string>
     <string name="about_license_title">Licenza</string>
-    <string name="about_license">Software libero sotto la GNU General Public License, versione 3 o successiva. La lettura dei biglietti si basa sulle ricerche fatte in un fork di Metrodroid.</string>
+    <string name="about_license">Software libero sotto la GNU General Public License, versione 3 o successiva. Il formato dei biglietti viene dall\'analisi dei biglietti cartacei di Milano fatta per questo progetto.</string>
     <string name="about_source">Codice sorgente</string>
+
+    <string name="tab_nearby">Vicino a te</string>
+    <string name="tab_ticket">Biglietto</string>
+    <string name="nearby_title">Vicino a te</string>
+    <string name="sort_closest">Più vicine</string>
+    <string name="sort_soonest">Partenze prima</string>
+    <string name="location_needed">Per mostrare le fermate e le stazioni intorno a te, TrasportaMi ha bisogno della tua posizione. Resta sul telefono.</string>
+    <string name="location_allow">Consenti la posizione</string>
+    <string name="locating">Sto cercando dove sei…</string>
+    <string name="no_stops">Nessuna fermata qui vicino.</string>
+    <string name="loading">Caricamento…</string>
+    <string name="distance_walk">%1$s · %2$d min a piedi</string>
+    <string name="live_unavailable">tempi in tempo reale non disponibili</string>
+    <string name="wait_minutes">%1$d min</string>
+    <string name="wait_arriving">in arrivo</string>
+    <string name="wait_cancelled">soppressa</string>
+    <string name="wait_approx">≈ %1$d min</string>
+    <string name="wait_from">dalle %1$s</string>
+    <string name="then_catch">prenderesti %1$s</string>
+    <string name="nearby_legend">I tempi in grassetto sono in tempo reale; ≈ è l\'attesa media secondo l\'orario (metro, o quando non c\'è il tempo reale); per i treni l\'orario e il ritardo (+ minuti). Tocca una linea per seguirla in una notifica mentre vai alla fermata.</string>
+    <string name="track_dialog_title">%1$s → %2$s</string>
+    <string name="track_dialog_text">Seguire questa partenza da %1$s in una notifica mentre ci vai, con il conto alla rovescia e la distanza che manca?</string>
+    <string name="track_start">Segui</string>
+    <string name="track_title">%1$s → %2$s · %3$s</string>
+    <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
+    <string name="track_distance">%1$d m, %2$d min a piedi</string>
+    <string name="track_stop">Smetti</string>
+    <string name="channel_tracking">Partenza che stai seguendo</string>
+    <string name="channel_tracking_desc">La partenza che hai scelto di seguire, mentre vai alla fermata</string>
+    <string name="live_notice_title">Tempi d\'attesa in tempo reale</string>
+    <string name="live_notice_body">Le fermate vicine mostrano i tempi d\'attesa: in tempo reale per bus, tram e treni dove disponibili, altrimenti medie calcolate dagli orari ufficiali.</string>
+    <string name="live_notice_ok">Ho capito</string>
+    <string name="live_notice_without">Continua senza tempo reale</string>
+    <string name="settings_nearby">Fermate vicine</string>
+    <string name="settings_live">Tempi d\'attesa in tempo reale</string>
+    <string name="settings_walking">Passo</string>
+    <string name="walking_slow">Tranquillo (3,5 km/h)</string>
+    <string name="walking_normal">Normale (4,5 km/h)</string>
+    <string name="walking_fast">Svelto (5,5 km/h)</string>
+    <string name="settings_arrival">Smetti di seguire all\'arrivo</string>
+    <string name="settings_arrival_desc">Chiudi la notifica della partenza che stai seguendo quando arrivi alla fermata</string>
 </resources>

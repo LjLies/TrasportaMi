@@ -49,10 +49,10 @@ def secs(hms):
 
 
 KEEP_UPPER = {"FS", "FN", "M1", "M2", "M3", "M4", "M5", "MM", "QT8", "S.G.", "RFI", "II", "III", "IV", "XX",
-              "XXV", "XXIV", "XXII", "VI", "VII", "VIII", "IX", "XI", "XII", "ATM", "H", "MXP", "T1", "T2"}
+              "XXV", "XXIV", "XXII", "VI", "VII", "VIII", "IX", "XI", "XII", "ATM", "H", "MXP", "T1", "T2", "F.S.", "F.N."}
 LOWER_WORDS = {"di", "de", "del", "della", "dei", "degli", "delle", "da", "dal", "e", "in", "a", "al", "alla",
-               "per", "su", "lo", "la", "le", "il", "via", "viale", "piazza", "p.za", "p.zza", "v.le", "c.so",
-               "corso", "largo", "l.go", "p.le", "piazzale", "p.ta", "porta", "s.", "san", "santa", "sant'",
+               "per", "su", "lo", "la", "le", "il", "via", "viale", "piazza", "corso", "largo", "piazzale",
+               "porta", "san", "santa", "sant'",
                "str.", "strada", "vicolo", "ponte", "parco", "stazione", "staz."}
 
 
@@ -72,8 +72,10 @@ def nice_name(raw):
                                                                      "vicolo"}:
             out.append(w.lower())
         else:
-            # Capitalise after apostrophes and inside dotted abbreviations too: "dell'arte", "p.ta"
-            out.append(re.sub(r"(^|['(./-])([a-zà-ù])", lambda m: m.group(1) + m.group(2).upper(), w.lower()))
+            # Capitalise the word, and after apostrophes, brackets, slashes and hyphens; after a
+            # dot only when a whole word follows ("S.Leonardo"), not an abbreviation ("P.za")
+            w2 = re.sub(r"(^|['(/-])([a-zà-ù])", lambda m: m.group(1) + m.group(2).upper(), w.lower())
+            out.append(re.sub(r"(\.)([a-zà-ù])(?=[a-zà-ù]{2})", lambda m: m.group(1) + m.group(2).upper(), w2))
     return " ".join(out)
 
 
@@ -162,8 +164,8 @@ def build_atm(z, db):
                 svc_types[sid].append(t)
 
     stops = {r["stop_id"]: r for r in read_csv(z, "stops.txt")}
-    # (stop_id, route_id) -> headsign counter, and 72 hourly counts
-    heads = collections.defaultdict(collections.Counter)
+    # (stop_id, route_id, headsign) -> 72 hourly departure counts (weekday, Saturday, Sunday)
+    heads = set()
     counts = collections.defaultdict(lambda: [0] * 72)
     last_stop = {}
     # Departures only: skip a trip's final stop (nobody boards there). stop_times is sorted by trip
@@ -178,8 +180,8 @@ def build_atm(z, db):
         if int(r["stop_sequence"]) == max_seq[tid]:
             continue
         route_id, sid, head = trips[tid]
-        key = (r["stop_id"], route_id)
-        heads[key][head] += 1
+        key = (r["stop_id"], route_id, head)
+        heads.add(key)
         types = svc_types.get(sid)
         if types:
             h = (secs(r["departure_time"]) // 3600) % 24
@@ -190,7 +192,7 @@ def build_atm(z, db):
     # Metro: merge per-line platforms into stations by name, and interchanges within 400 m
     stop_row = {}  # GTFS stop_id -> db stop id
     cur = db.cursor()
-    metro_ids = {sid for (sid, rid) in heads if routes[rid]["mode"] == MODE_METRO}
+    metro_ids = {sid for (sid, rid, _) in heads if routes[rid]["mode"] == MODE_METRO}
     stations = []  # [name, lat, lon, [gtfs ids]]
     for sid in sorted(metro_ids):
         s = stops[sid]
@@ -207,7 +209,7 @@ def build_atm(z, db):
                     (SRC_ATM, None, name, lat, lon, MODE_METRO))
         for sid in ids:
             stop_row[sid] = cur.lastrowid
-    for sid in sorted({sid for (sid, rid) in heads} - metro_ids):
+    for sid in sorted({sid for (sid, rid, _) in heads} - metro_ids):
         s = stops[sid]
         cur.execute("INSERT INTO stops(source, code, name, lat, lon, mode) VALUES (?,?,?,?,?,?)",
                     (SRC_ATM, sid if sid.isdigit() else None, nice_name(s["stop_name"]),
@@ -220,15 +222,16 @@ def build_atm(z, db):
                     (SRC_ATM, rid, r["short"], r["long"], r["mode"], r["color"]))
         line_row[rid] = cur.lastrowid
 
-    merged = collections.defaultdict(lambda: [collections.Counter(), [0] * 72])
-    for (sid, rid), hc in heads.items():
-        m = merged[(stop_row[sid], line_row[rid], nice_name(hc.most_common(1)[0][0]) if hc else "")]
-        m[0].update(hc)
-        c = counts.get((sid, rid))
+    merged = collections.defaultdict(lambda: [0] * 72)
+    for (sid, rid, head) in heads:
+        key = (stop_row[sid], line_row[rid], nice_name(head))
+        c = counts.get((sid, rid, head))
         if c:
-            m[1] = [a + b for a, b in zip(m[1], c)]
+            merged[key] = [a + b for a, b in zip(merged[key], c)]
+        else:
+            merged[key]
     modes = collections.defaultdict(int)
-    for (srow, lrow, head), (hc, c) in merged.items():
+    for (srow, lrow, head), c in merged.items():
         cur.execute("INSERT INTO stop_lines(stop, line, headsign, trips) VALUES (?,?,?,?)",
                     (srow, lrow, head, bytes(min(v, 255) for v in c)))
         modes[srow] |= next(r["mode"] for rid, r in routes.items() if line_row[rid] == lrow)
@@ -246,7 +249,9 @@ def build_trenord(z, db):
             continue
         routes[r["route_id"]] = r
     stops = {}
+    all_names = {}
     for r in read_csv(z, "stops.txt"):
+        all_names[r["stop_id"]] = r["stop_name"].strip()
         lat, lon = float(r["stop_lat"]), float(r["stop_lon"])
         if TRAIN_BOX[0] <= lat <= TRAIN_BOX[2] and TRAIN_BOX[1] <= lon <= TRAIN_BOX[3]:
             stops[r["stop_id"]] = r
@@ -301,13 +306,14 @@ def build_trenord(z, db):
     for tid, st in by_trip.items():
         st.sort()
         t = trips[tid]
-        dest = st[-1][1]
-        dest_name = stops[dest]["stop_name"].strip() if dest in stops else None
+        dest = all_names.get(st[-1][1], st[-1][1])
+        # trip_short_name is like "S3 - 801": the train number is the last part
+        number = (t.get("trip_short_name", "").split() or [""])[-1]
         for seq, sid, dep in st[:-1]:
             if sid not in stop_row:
                 continue
             cur.execute("INSERT INTO train_deps(stop, line, dep, headsign, train, service) VALUES (?,?,?,?,?,?)",
-                        (stop_row[sid], line_row[t["route_id"]], secs(dep), dest, t.get("trip_short_name", ""),
+                        (stop_row[sid], line_row[t["route_id"]], secs(dep), dest, number,
                          svc_row[t["service_id"]]))
             pairs[(stop_row[sid], line_row[t["route_id"]])][dest] += 1
     for (srow, lrow), dests in pairs.items():
@@ -349,9 +355,6 @@ def main(atm_zip, trenord_zip, out):
             meta[f"atm_typical_{t}"] = d
     with zipfile.ZipFile(trenord_zip) as z:
         meta.update(build_trenord(z, db))
-    # Trenord train_deps headsigns are stop ids: resolve to names
-    db.execute("""UPDATE train_deps SET headsign = COALESCE(
-                    (SELECT name FROM stops WHERE source = 1 AND code = train_deps.headsign), headsign)""")
     db.executemany("INSERT INTO meta VALUES (?,?)", sorted(meta.items()))
     db.executescript(INDEXES)
     db.commit()

@@ -53,9 +53,21 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
     var named by remember { mutableStateOf(s.userNames.size) }
     var dialog by remember { mutableStateOf<String?>(null) }
     val exact = remember { Reminders.canScheduleExact(context) }
+    var walking by remember { mutableStateOf(s.walkingKmh) }
+    var live by remember { mutableStateOf(s.liveTimes) }
+    var arrival by remember { mutableStateOf(s.dismissOnArrival) }
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings), onBack) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+            SectionTitle(stringResource(R.string.settings_nearby))
+            SwitchRow(stringResource(R.string.settings_live), stringResource(R.string.atm_notice), live) {
+                live = it; s.liveTimes = it
+            }
+            Row2(stringResource(R.string.settings_walking), walkingLabel(walking)) { dialog = "walking" }
+            SwitchRow(stringResource(R.string.settings_arrival), stringResource(R.string.settings_arrival_desc), arrival) {
+                arrival = it; s.dismissOnArrival = it
+            }
+
             SectionTitle(stringResource(R.string.settings_reminders))
             SwitchRow(stringResource(R.string.settings_reminder), stringResource(R.string.settings_reminder_desc), reminder) {
                 reminder = it; s.reminderEnabled = it
@@ -101,6 +113,9 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
             stringResource(R.string.settings_reminder_minutes), listOf(5, 10, 15, 20, 30), minutes,
             { pluralStringResource(R.plurals.minutes_before, it, it) },
         ) { minutes = it; s.reminderMinutes = it; dialog = null }
+        "walking" -> ChoiceDialog(
+            stringResource(R.string.settings_walking), listOf(3.5f, 4.5f, 5.5f), walking, { walkingLabel(it) },
+        ) { walking = it; s.walkingKmh = it; dialog = null }
         "validity" -> ChoiceDialog(
             stringResource(R.string.settings_validity), JourneyClock.VALIDITY_CHOICES, validity, { validityLabel(it) },
         ) { validity = it; s.validityMinutes = it; dialog = null }
@@ -126,6 +141,15 @@ fun validityLabel(minutes: Int): String {
     val zones = 3 + (minutes - 90) / 20
     return stringResource(R.string.validity_choice, zones, minutes)
 }
+
+@Composable
+fun walkingLabel(kmh: Float): String = stringResource(
+    when {
+        kmh < 4f -> R.string.walking_slow
+        kmh > 5f -> R.string.walking_fast
+        else -> R.string.walking_normal
+    },
+)
 
 @Composable
 private fun languageName(tag: String): String = when (tag) {

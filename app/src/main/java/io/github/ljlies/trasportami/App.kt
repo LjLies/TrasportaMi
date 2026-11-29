@@ -7,5 +7,6 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Reminders.createChannels(this)
+        io.github.ljlies.trasportami.nearby.TrackingService.createChannel(this)
     }
 }

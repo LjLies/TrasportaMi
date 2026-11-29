@@ -25,8 +25,8 @@ import java.time.LocalDateTime
 import java.time.ZonedDateTime
 
 /**
- * Decoding checked against the anonymised dumps from the Metrodroid fork (fake UIDs, dummy
- * authentication codes, real record data). Robolectric only for the real org.json.
+ * Decoding checked against anonymised research dumps (fake UIDs, dummy authentication codes,
+ * real record data). Robolectric only for the real org.json.
  */
 @RunWith(RobolectricTestRunner::class)
 class StibmTicketTest {

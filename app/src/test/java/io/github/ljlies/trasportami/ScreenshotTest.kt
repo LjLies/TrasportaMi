@@ -94,6 +94,16 @@ class ScreenshotTest {
 
     @Test fun expired() = ticketScreen("06-expired", ticketState("used_after_topup"), 0)
 
+    /** The journey of 27 Nov read again two days later (date unknown, first tap-in overwritten). */
+    @Test fun finishedJourney() {
+        val d = dump("a_after_topup_mid_journey")
+        val later = TicketDump(d.pages, d.counters, d.scannedAt + 2 * 86_400_000L - 3_600_000L)
+        val t = StibmTicket(later)
+        val store = TicketStore(File.createTempFile("scans", ".json").apply { delete() })
+        store.add(later)
+        ticketScreen("06b-finished", TicketState(ticket = t, journey = store.journeyTimes(t, 90), names = names), 0, dark = true)
+    }
+
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
     fun activeItalian() = ticketScreen("07-active-it", ticketState("a_after_tapout", listOf("a_after_topup", "a_after_tapin")), 3)
 
@@ -108,6 +118,42 @@ class ScreenshotTest {
             }
         }
     }
+
+    /** Around Domodossola on a weekday evening, with made-up live times. */
+    private fun nearbyState(soonest: Boolean): io.github.ljlies.trasportami.nearby.NearbyState {
+        val app = RuntimeEnvironment.getApplication()
+        val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
+        val now = java.time.ZonedDateTime.of(2026, 11, 25, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
+        val lat = 45.4806; val lon = 9.1628
+        val loc = android.location.Location("test").apply { latitude = lat; longitude = lon }
+        val views = db.stopsNear(lat, lon, 700.0).filter { it.mode != io.github.ljlies.trasportami.transit.Mode.BUS || it.code in setOf("12110", "12111", "11040") }
+            .take(6).map { s ->
+                val d = io.github.ljlies.trasportami.transit.Geo.distance(lat, lon, s.lat, s.lon)
+                val lines = db.linesAt(s)
+                val atm = lines.mapIndexed { i, l -> io.github.ljlies.trasportami.realtime.AtmWait(l.line.short, l.headsign, listOf(4, 11, 7, 2)[i % 4], false, false) }
+                val sec = now.toLocalTime().toSecondOfDay()
+                val sched = db.trainsFrom(s, now.toLocalDate(), sec, sec + 5400)
+                val board = sched.mapIndexed { i, t -> io.github.ljlies.trasportami.realtime.TrainBoardEntry(t.train, "REG", t.headsign.uppercase(),
+                    now.toLocalDate().atStartOfDay(now.zone).plusSeconds(t.departureSec.toLong()).toInstant(), listOf(0, 3, 0, 7)[i % 4], "1", false) }
+                io.github.ljlies.trasportami.nearby.StopView(s, d, io.github.ljlies.trasportami.transit.Geo.bearing(lat, lon, s.lat, s.lon),
+                    io.github.ljlies.trasportami.transit.Geo.walkMinutes(d, 4.5),
+                    io.github.ljlies.trasportami.nearby.Departures.rows(s, lines, now, atm, if (sched.isEmpty()) null else board, sched),
+                    io.github.ljlies.trasportami.nearby.Live.OK)
+            }.filter { it.rows.isNotEmpty() }
+        return io.github.ljlies.trasportami.nearby.NearbyState(loc, if (soonest) views.sortedBy { it.soonest } else views.sortedBy { it.distanceM }, soonest, 1)
+    }
+
+    private fun nearby(file: String, soonest: Boolean, dark: Boolean = false) = shoot(file, dark) {
+        io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(soonest), true, 40f,
+            androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+    }
+
+    @Test fun nearbyClosest() = nearby("12-nearby", false)
+
+    @Test fun nearbySoonestDark() = nearby("13-nearby-soonest-dark", true, dark = true)
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun liveNotice() = shoot("14-live-notice-it") { io.github.ljlies.trasportami.ui.LiveNotice(androidx.compose.foundation.layout.WindowInsets(0), {}, {}) }
 
     @Test fun settings() = shoot("09-settings") { SettingsScreen({}, {}, {}, {}) }
 

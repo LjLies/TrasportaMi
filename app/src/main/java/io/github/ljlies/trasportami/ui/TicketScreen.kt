@@ -46,6 +46,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -91,7 +93,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun TicketScreen(tickets: TicketViewModel, nfcEnabled: Boolean?, onSettings: () -> Unit) {
+fun TicketScreen(tickets: TicketViewModel, nfcEnabled: Boolean?, onSettings: () -> Unit, insets: WindowInsets = ScaffoldDefaults.contentWindowInsets) {
     val state by tickets.state.collectAsState()
     val context = LocalContext.current
     val settings = remember { Settings(context) }
@@ -138,11 +140,11 @@ fun TicketScreen(tickets: TicketViewModel, nfcEnabled: Boolean?, onSettings: () 
         )
     }
 
-    TicketScaffold(state, nfcEnabled, now, reminderOn, snackbar, onSettings) {
+    TicketScaffold(state, nfcEnabled, now, reminderOn, snackbar, onSettings, insets = insets, onReminder = {
         reminderOn = it
         settings.reminderEnabled = it
         tickets.refresh()
-    }
+    })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -155,9 +157,11 @@ fun TicketScaffold(
     snackbar: SnackbarHostState,
     onSettings: () -> Unit,
     onReminder: (Boolean) -> Unit,
+    insets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
 ) {
     val context = LocalContext.current
     Scaffold(
+        contentWindowInsets = insets,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
@@ -167,6 +171,7 @@ fun TicketScaffold(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                windowInsets = insets,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -325,11 +330,19 @@ private fun JourneyCard(
                 Text(stringResource(R.string.no_journey), style = MaterialTheme.typography.titleMedium)
             }
             if (journey != null) {
+                // Over: show what happened (first tap-in to last tap-out), not the validity window,
+                // and the day only when it's known
+                val end = journey.lastTapAt.takeIf { journey.lastTapType == TapType.OUT && it.isAfter(journey.start) }
+                fun t(z: ZonedDateTime) = if (journey.certain) whenText(z, now) else TIME.format(z.withZoneSameInstant(ZoneId.systemDefault()))
                 Text(
-                    stringResource(R.string.last_journey, whenText(journey.start, now), whenText(journey.end, now)),
+                    if (end != null) stringResource(R.string.last_journey, t(journey.start), TIME.format(end.withZoneSameInstant(ZoneId.systemDefault())))
+                    else stringResource(R.string.last_journey_started, t(journey.start)),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (!journey.certain) AssumptionNote()
+                if (!journey.certain) Text(
+                    stringResource(R.string.day_unknown), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             } else {
                 Text(
                     stringResource(R.string.no_journey_recorded), style = MaterialTheme.typography.bodyMedium,
@@ -432,7 +445,28 @@ private fun RidesCard(ticket: StibmTicket, names: StationNames?) {
 private fun TapsCard(ticket: StibmTicket, journey: JourneyTimes?, names: StationNames?) {
     SoftCard {
         Text(stringResource(R.string.taps_title), style = MaterialTheme.typography.titleMedium)
-        for (tap in ticket.lastJourneyTaps) {
+        val taps = ticket.lastJourneyTaps
+        if (taps.none { it.minutesIntoJourney == 0 && it.type == TapType.IN }) {
+            // Only the last two taps fit on the ticket, but each one records when the journey began
+            val start = taps.first().journeyStartMinute
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.AutoMirrored.Filled.Login, null, tint = MaterialTheme.colorScheme.secondary)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.journey_start), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.journey_start_desc), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    journey?.start?.let { TIME.format(it.withZoneSameInstant(ZoneId.systemDefault())) }
+                        ?: "%02d:%02d".format(start / 60, start % 60),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+        for (tap in taps) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     if (tap.type == TapType.OUT) Icons.AutoMirrored.Filled.Logout else Icons.AutoMirrored.Filled.Login,

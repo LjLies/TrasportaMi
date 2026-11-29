@@ -2,9 +2,9 @@ package io.github.ljlies.trasportami.ticket
 
 /*
  * Milan (STIBM) paper tickets on MIFARE Ultralight EV1 (MF0UL21), as sold and reloaded at the
- * machines. Layout from the reverse engineering in the LjLies/metrodroid "milan-ultralight"
- * branch, from before/after dumps of purchases, tap-ins and tap-outs. Partly decoded: in
- * particular the date of a tap is not known, only its time of day.
+ * machines. Layout reverse engineered from before/after dumps of purchases, tap-ins and
+ * tap-outs (also documented in the "milan-ultralight" branch of LjLies/metrodroid). Partly
+ * decoded: in particular the date of a tap is not known, only its time of day.
  *
  *   0-1    UID; printed on the ticket as "01-" + UID bytes reversed, in decimal
  *   4      86 08 00 00 on every sample: used for detection (page 5 all zero)
@@ -99,7 +99,7 @@ class StibmTicket(val dump: TicketDump) {
         }
 
     companion object {
-        /** True for a STIBM paper ticket (checked on page 4/5, as the Metrodroid decoder does). */
+        /** True for a STIBM paper ticket: page 4 is 86 08 00 00 and page 5 empty on every sample. */
         fun isStibm(dump: TicketDump): Boolean =
             dump.pages.size >= 36 &&
                 dump.page(4).contentEquals(byteArrayOf(0x86.toByte(), 0x08, 0, 0)) &&

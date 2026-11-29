@@ -1,0 +1,354 @@
+package io.github.ljlies.trasportami.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Subway
+import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.Tram
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import io.github.ljlies.trasportami.R
+import io.github.ljlies.trasportami.Settings
+import io.github.ljlies.trasportami.nearby.Compass
+import io.github.ljlies.trasportami.nearby.Live
+import io.github.ljlies.trasportami.nearby.NearbyState
+import io.github.ljlies.trasportami.nearby.NearbyViewModel
+import io.github.ljlies.trasportami.nearby.StopView
+import io.github.ljlies.trasportami.nearby.Tracked
+import io.github.ljlies.trasportami.nearby.TrackingService
+import io.github.ljlies.trasportami.transit.DepartureRow
+import io.github.ljlies.trasportami.transit.Estimate
+import io.github.ljlies.trasportami.transit.Kind
+import io.github.ljlies.trasportami.transit.Line
+import io.github.ljlies.trasportami.transit.Mode
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+
+@Composable
+fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInsets) {
+    val context = LocalContext.current
+    val settings = remember { Settings(context) }
+    var noticeSeen by remember { mutableStateOf(settings.liveNoticeSeen) }
+    fun granted() = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    var hasPermission by remember { mutableStateOf(granted()) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { hasPermission = granted() }
+
+    if (!noticeSeen) {
+        LiveNotice(insets, onUnderstood = {
+            settings.liveNoticeSeen = true
+            noticeSeen = true
+        }, onWithout = {
+            settings.liveNoticeSeen = true
+            settings.liveTimes = false
+            noticeSeen = true
+        })
+        return
+    }
+
+    DisposableEffect(hasPermission) {
+        if (hasPermission) vm.start()
+        onDispose { vm.stop() }
+    }
+    val state by vm.state.collectAsState()
+    val heading by remember { Compass.headings(context) }.collectAsState(initial = null)
+    val declination = remember(state.location?.latitude?.roundToInt(), state.location?.longitude?.roundToInt()) {
+        state.location?.let { Compass.declination(it) } ?: 0f
+    }
+    var confirm by remember { mutableStateOf<Pair<StopView, DepartureRow>?>(null) }
+
+    NearbyScaffold(
+        state = state, hasPermission = hasPermission, heading = heading?.let { it + declination },
+        insets = insets, onSettings = onSettings,
+        onAskPermission = { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
+        onSort = vm::setSort, onRow = { s, r -> confirm = s to r },
+    )
+
+    confirm?.let { (stop, row) ->
+        val est = row.catchable(stop.walkMin) ?: row.estimates.firstOrNull()
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.track_dialog_title, row.line.short.ifEmpty { "🚆" }, row.headsign)) },
+            text = { Text(stringResource(R.string.track_dialog_text, stop.stop.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    if (est != null) TrackingService.start(context, Tracked(
+                        stopName = stop.stop.name, stopCode = stop.stop.code, isTrain = stop.stop.mode and Mode.TRAIN != 0,
+                        lat = stop.stop.lat, lon = stop.stop.lon, line = row.line.short, headsign = row.headsign,
+                        departure = Instant.now().plusSeconds((est.inMinutes * 60).toLong()), train = est.train,
+                        estimated = est.kind == Kind.AVERAGE,
+                    ))
+                }) { Text(stringResource(R.string.track_start)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** First visit: where live waiting times come from. */
+@Composable
+fun LiveNotice(insets: WindowInsets, onUnderstood: () -> Unit, onWithout: () -> Unit) {
+    Scaffold(contentWindowInsets = insets) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(96.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.DirectionsBus, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Text(stringResource(R.string.live_notice_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.live_notice_body), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.atm_notice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FilledTonalButton(onClick = onUnderstood, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.live_notice_ok)) }
+            TextButton(onClick = onWithout) { Text(stringResource(R.string.live_notice_without)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NearbyScaffold(
+    state: NearbyState,
+    hasPermission: Boolean,
+    heading: Float?,
+    insets: WindowInsets,
+    onSettings: () -> Unit,
+    onAskPermission: () -> Unit,
+    onSort: (Boolean) -> Unit,
+    onRow: (StopView, DepartureRow) -> Unit,
+) {
+    Scaffold(
+        contentWindowInsets = insets,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nearby_title)) },
+                actions = { IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                windowInsets = insets,
+            )
+        },
+    ) { padding ->
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(!state.sortBySoonest, { onSort(false) }, SegmentedButtonDefaults.itemShape(0, 2)) {
+                        Text(stringResource(R.string.sort_closest))
+                    }
+                    SegmentedButton(state.sortBySoonest, { onSort(true) }, SegmentedButtonDefaults.itemShape(1, 2)) {
+                        Text(stringResource(R.string.sort_soonest))
+                    }
+                }
+            }
+            when {
+                !hasPermission -> item {
+                    SoftCard(container = MaterialTheme.colorScheme.primaryContainer) {
+                        Text(stringResource(R.string.location_needed))
+                        FilledTonalButton(onClick = onAskPermission) { Text(stringResource(R.string.location_allow)) }
+                    }
+                }
+                state.location == null -> item { Hint(stringResource(R.string.locating)) }
+                state.stops.isEmpty() && state.updatedAt > 0 -> item { Hint(stringResource(R.string.no_stops)) }
+            }
+            items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest) { onRow(s, it) } }
+            if (state.stops.isNotEmpty()) item {
+                Text(
+                    stringResource(R.string.nearby_legend), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
+        Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(8.dp))
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun modeIcon(mode: Int) = when {
+    mode and Mode.TRAIN != 0 -> Icons.Filled.Train
+    mode and Mode.METRO != 0 -> Icons.Filled.Subway
+    mode and Mode.TRAM != 0 && mode and Mode.BUS == 0 -> Icons.Filled.Tram
+    else -> Icons.Filled.DirectionsBus
+}
+
+@Composable
+private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onRow: (DepartureRow) -> Unit) {
+    SoftCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(modeIcon(s.stop.mode), null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(s.stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    stringResource(R.string.distance_walk, distanceText(s.distanceM), s.walkMin.roundToInt().coerceAtLeast(1)) +
+                        if (s.live == Live.FAILED) " · " + stringResource(R.string.live_unavailable) else "",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (heading != null) {
+                // Subtle arrow towards the stop, turning with the phone
+                val target = (s.bearing - heading).toFloat()
+                val angle by animateFloatAsState(target, label = "arrow")
+                Icon(
+                    Icons.Filled.Navigation, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                    modifier = Modifier.size(26.dp).rotate(angle),
+                )
+            }
+        }
+        val rows = if (soonestFirst) s.rows.sortedBy { it.catchable(s.walkMin)?.inMinutes ?: Double.MAX_VALUE } else s.rows
+        for (r in rows.take(6)) DepartureLine(r, s.walkMin) { onRow(r) }
+        if (s.live == Live.LOADING && s.rows.isEmpty()) Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun distanceText(m: Double): String = if (m < 1000) "${(m / 10).roundToInt() * 10} m" else "%.1f km".format(m / 1000)
+
+private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
+
+@Composable
+private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit) {
+    val first = r.estimates.firstOrNull() ?: return
+    val catchable = r.catchable(walkMin)
+    val reachable = first.kind == Kind.AVERAGE || first.inMinutes >= walkMin
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LineBadge(r.line)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            r.headsign, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            WaitText(first, if (reachable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)
+            if (!reachable && catchable != null) {
+                Text(
+                    stringResource(R.string.then_catch, waitString(catchable)), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (first.kind == Kind.TRAIN) r.estimates.getOrNull(1)?.let {
+                Text(waitString(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun waitString(e: Estimate): String = when {
+    e.cancelled -> stringResource(R.string.wait_cancelled)
+    e.kind == Kind.LIVE && e.arriving -> stringResource(R.string.wait_arriving)
+    e.kind == Kind.LIVE -> stringResource(R.string.wait_minutes, e.inMinutes.roundToInt())
+    e.kind == Kind.TRAIN -> (e.clock?.let { CLOCK.format(it) } ?: "") +
+        (e.delayMin?.takeIf { it > 0 }?.let { " +$it′" } ?: "")
+    e.laterService -> stringResource(R.string.wait_from, e.clock?.let { CLOCK.format(it) } ?: "")
+    else -> stringResource(R.string.wait_approx, e.inMinutes.roundToInt().coerceAtLeast(1))
+}
+
+@Composable
+private fun WaitText(e: Estimate, color: Color) {
+    Text(
+        waitString(e),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = if (e.kind == Kind.AVERAGE) FontWeight.Normal else FontWeight.SemiBold,
+        fontStyle = if (e.kind == Kind.AVERAGE) FontStyle.Italic else FontStyle.Normal,
+        textDecoration = if (e.cancelled) TextDecoration.LineThrough else null,
+        color = if (e.kind == Kind.TRAIN && (e.delayMin ?: 0) >= 5) MaterialTheme.colorScheme.tertiary else color,
+    )
+}
+
+/** Soft line colours: the metro lines' own hues, gentle neutrals for the rest. */
+@Composable
+fun LineBadge(line: Line) {
+    val dark = MaterialTheme.colorScheme.surface.red < 0.5f
+    val (bg, fg) = when {
+        line.mode == Mode.METRO -> when (line.short.uppercase()) {
+            "M1" -> Color(0xFFF2B8B5) to Color(0xFF5C1A16)
+            "M2" -> Color(0xFFBFE3B4) to Color(0xFF173B12)
+            "M3" -> Color(0xFFF6E3A1) to Color(0xFF453500)
+            "M4" -> Color(0xFFB9CCF2) to Color(0xFF13285A)
+            "M5" -> Color(0xFFD9C6EA) to Color(0xFF3A2352)
+            else -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        }
+        line.mode == Mode.TRAIN -> Color(0xFFC6E5D2) to Color(0xFF0F3A22)
+        line.mode == Mode.TRAM -> Color(0xFFF6DDC3) to Color(0xFF4A2A0C)
+        else -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+    }.let { (b, f) -> if (dark && line.mode != Mode.BUS) b.copy(alpha = 0.85f) to f else b to f }
+    Box(
+        Modifier.widthIn(min = 40.dp).background(bg, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(line.short.ifEmpty { "—" }, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
