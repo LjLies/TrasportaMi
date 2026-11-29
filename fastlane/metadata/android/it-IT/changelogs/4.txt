@@ -2,6 +2,6 @@ Prima versione di prova (beta).
 • Fermate vicine con le frecce della bussola, per distanza o per prima partenza raggiungibile a piedi
 • Tempi reali di bus, tram e treni; attese medie della metro
 • Stato della metro e avvisi ATM sulle linee interessate
-• Tocca una linea per le prossime partenze e per seguirla, con un suono quando arriva
+• Tocca una linea per le prossime partenze e per seguirla, con un suono se rischi di perderla
 • Cerca le fermate per nome
 • Biglietti cartacei: conto alla rovescia, corse rimaste, promemoria

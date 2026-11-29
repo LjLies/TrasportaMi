@@ -59,7 +59,7 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
     var walking by remember { mutableStateOf(s.walkingKmh) }
     var live by remember { mutableStateOf(s.liveTimes) }
     var arrival by remember { mutableStateOf(s.dismissOnArrival) }
-    var arrivalSound by remember { mutableStateOf(s.arrivalSound) }
+    var hurry by remember { mutableStateOf(s.hurrySound) }
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings), onBack) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
@@ -68,8 +68,8 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
                 live = it; s.liveTimes = it
             }
             Row2(stringResource(R.string.settings_walking), walkingLabel(walking)) { dialog = "walking" }
-            SwitchRow(stringResource(R.string.settings_arrival_sound), stringResource(R.string.settings_arrival_sound_desc), arrivalSound) {
-                arrivalSound = it; s.arrivalSound = it
+            SwitchRow(stringResource(R.string.settings_hurry), stringResource(R.string.settings_hurry_desc), hurry) {
+                hurry = it; s.hurrySound = it
             }
             SwitchRow(stringResource(R.string.settings_arrival), stringResource(R.string.settings_arrival_desc), arrival) {
                 arrival = it; s.dismissOnArrival = it

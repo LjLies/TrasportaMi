@@ -18,6 +18,7 @@ import io.github.ljlies.trasportami.transit.Source
 import io.github.ljlies.trasportami.transit.StopLine
 import io.github.ljlies.trasportami.transit.TransitDb
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -216,5 +217,23 @@ class NearbyTest {
         val rows2 = Departures.rows(domo, db.linesAt(domo), wednesday, metro = dirs)
         assertEquals("Rallentata", rows2.first { it.headsign == "Bignami" }.status?.text)
         assertNull(rows2.first { it.headsign != "Bignami" }.status)
+    }
+
+    @Test
+    fun hurryRingsOnceWhenFallingBehind() {
+        val h = io.github.ljlies.trasportami.nearby.HurryCheck()
+        // On time: 4 min walk, leaves in 6
+        assertFalse(h.update(240.0, 360.0, 0))
+        // The bus is early: leaves in 3, still 4 min away -> ring, once
+        assertTrue(h.update(240.0, 180.0, 10_000))
+        assertFalse(h.update(230.0, 170.0, 20_000))
+        // Hovering at the limit doesn't re-arm
+        assertFalse(h.update(170.0, 175.0, 30_000))
+        assertFalse(h.update(200.0, 170.0, 40_000))
+        // Well ahead again (re-armed), then behind again after the minimum gap -> rings again
+        assertFalse(h.update(60.0, 170.0, 150_000))
+        assertTrue(h.update(200.0, 160.0, 200_000))
+        // Departed long ago: quiet
+        assertFalse(io.github.ljlies.trasportami.nearby.HurryCheck().update(300.0, -60.0, 0))
     }
 }

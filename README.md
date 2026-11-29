@@ -77,8 +77,8 @@ towards each one:
   Sundays/holidays; trains fall back to their timetable;
 - tap a line to unfold its next departures, how often it runs and when to leave, and to
   **follow that departure** in an ongoing notification with a countdown and the distance left,
-  with a sound when ATM says it's arriving (or a minute before a train), closing by itself when
-  you reach the stop (both optional).
+  with a sound if, at your walking pace, it would now leave before you reach the stop (it's early,
+  or you're slower than planned), closing by itself when you reach the stop (both optional).
 
 The first time, a short screen explains where live waiting times come from, with an
 "Understood" button (or "Continue without live times"). GiroMilano, ATM's homepage and

@@ -63,10 +63,8 @@ class TrackingService : Service() {
     private var distance: Double? = null
     /** Arrival only counts after having been away from the stop (not when following from it). */
     private var wasAway = false
-    /** ATM says the vehicle is arriving ("in arrivo"). */
-    private var arrivingNow = false
-    /** The arrival sound has been played for this departure. */
-    private var announced = false
+    private var hurryCheck = HurryCheck()
+    private var atStop = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -79,8 +77,7 @@ class TrackingService : Service() {
         tracked = t
         wasAway = false
         distance = null
-        arrivingNow = false
-        announced = false
+        hurryCheck = HurryCheck()
         createChannel(this)
         val hasLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -100,7 +97,7 @@ class TrackingService : Service() {
                 val left = java.time.Duration.between(Instant.now(), tr.departure).seconds
                 delay(if (left < 240) 20_000 else 60_000)
                 refreshLive()
-                announceIfArriving()
+                checkHurry()
                 update()
             }
         }
@@ -118,6 +115,8 @@ class TrackingService : Service() {
             stopSelf()
             return
         }
+        atStop = d <= there
+        checkHurry()
         update()
     }
 
@@ -133,33 +132,41 @@ class TrackingService : Service() {
             val waits = GiroMilano.get(this).waits(code) ?: return
             val w = waits.firstOrNull { it.line.equals(t.line, ignoreCase = true) } ?: return
             val m = w.minutes ?: if (w.arriving) 0 else return
-            arrivingNow = w.arriving || m <= 1
             tracked = t.copy(departure = Instant.now().plusSeconds(m * 60L), estimated = false)
         }
     }
 
     /**
-     * Plays the arrival sound once: when ATM says the vehicle is arriving, or a minute before
-     * a train's expected departure. Not for average-based (metro) estimates.
+     * Rings when, at the walking pace, getting to the stop would now take longer than the time
+     * left before the departure: it's early, or the walk is slower than planned. Once each time
+     * that happens (re-armed with some margin, at most every two minutes). Not for average-based
+     * (metro) times, nor at the stop.
      */
-    private fun announceIfArriving() {
+    private fun checkHurry() {
         val t = tracked ?: return
-        if (announced || t.estimated || !Settings(this).arrivalSound) return
-        val soon = java.time.Duration.between(Instant.now(), t.departure).seconds <= 60
-        if (!(arrivingNow || (t.isTrain && soon))) return
-        announced = true
-        val n = NotificationCompat.Builder(this, CHANNEL_ARRIVING)
+        val d = distance ?: return
+        val settings = Settings(this)
+        if (t.estimated || atStop || !settings.hurrySound) return
+        val walkSec = Geo.walkMinutes(d, settings.walkingKmh.toDouble()) * 60
+        val leftSec = java.time.Duration.between(Instant.now(), t.departure).seconds.toDouble()
+        if (hurryCheck.update(walkSec, leftSec, System.currentTimeMillis())) {
+            hurry(t, (leftSec / 60).roundToInt().coerceAtLeast(0), (walkSec / 60).roundToInt().coerceAtLeast(1))
+        }
+    }
+
+    private fun hurry(t: Tracked, leavesInMin: Int, walkMin: Int) {
+        val n = NotificationCompat.Builder(this, CHANNEL_HURRY)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(this, R.color.notification))
-            .setContentTitle(getString(R.string.arriving_title, t.line, t.headsign))
-            .setContentText(t.stopName)
+            .setContentTitle(getString(R.string.hurry_title, t.line, t.headsign))
+            .setContentText(getString(R.string.hurry_text, leavesInMin, walkMin, t.stopName))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .setTimeoutAfter(180_000)
+            .setTimeoutAfter(120_000)
             .build()
         try {
-            getSystemService(NotificationManager::class.java).notify(ARRIVING_ID, n)
+            getSystemService(NotificationManager::class.java).notify(HURRY_ID, n)
         } catch (e: SecurityException) {
         }
     }
@@ -208,8 +215,8 @@ class TrackingService : Service() {
 
     companion object {
         private const val CHANNEL = "tracking"
-        private const val CHANNEL_ARRIVING = "arriving"
-        private const val ARRIVING_ID = 4
+        private const val CHANNEL_HURRY = "hurry"
+        private const val HURRY_ID = 4
         private const val NOTIFICATION_ID = 3
         private const val ACTION_STOP = "io.github.ljlies.trasportami.STOP_TRACKING"
 
@@ -219,8 +226,8 @@ class TrackingService : Service() {
                     .apply { description = context.getString(R.string.channel_tracking_desc); setShowBadge(false) },
             )
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ARRIVING, context.getString(R.string.channel_arriving), NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = context.getString(R.string.channel_arriving_desc) },
+                NotificationChannel(CHANNEL_HURRY, context.getString(R.string.channel_hurry), NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = context.getString(R.string.channel_hurry_desc) },
             )
         }
 

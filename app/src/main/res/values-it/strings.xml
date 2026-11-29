@@ -223,9 +223,10 @@
         <item quantity="other">Metro: %1$d linee con disservizi</item>
     </plurals>
     <string name="diag_trains">Treni (ViaggiaTreno), %1$s</string>
-    <string name="arriving_title">%1$s → %2$s in arrivo</string>
-    <string name="channel_arriving">In arrivo</string>
-    <string name="channel_arriving_desc">Un suono quando la partenza che stai seguendo è in arrivo</string>
-    <string name="settings_arrival_sound">Suono quando è in arrivo</string>
-    <string name="settings_arrival_sound_desc">Quando ATM dice che il bus o il tram che segui è in arrivo, o un minuto prima del tuo treno</string>
+    <string name="hurry_title">Affrettati: %1$s → %2$s</string>
+    <string name="hurry_text">Parte tra %1$d min, sei a %2$d min da %3$s</string>
+    <string name="channel_hurry">Affrettati</string>
+    <string name="channel_hurry_desc">Un suono quando, al tuo passo, la partenza che segui partirebbe prima che tu arrivi alla fermata</string>
+    <string name="settings_hurry">Suono se rischi di perderlo</string>
+    <string name="settings_hurry_desc">Mentre segui una partenza: quando, al tuo passo, partirebbe prima che tu arrivi alla fermata</string>
 </resources>
