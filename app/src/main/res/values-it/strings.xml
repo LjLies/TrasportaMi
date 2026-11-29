@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings">Impostazioni</string>
+    <string name="back">Indietro</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Annulla</string>
+    <string name="not_now">Non ora</string>
+
+    <string name="scan_title">Avvicina il biglietto al telefono</string>
+    <string name="scan_body">Appoggia un biglietto cartaceo di Milano (quello ricaricabile, RicaricaMi) sul retro del telefono, verso l\'alto, e tienilo fermo per un attimo.</string>
+    <string name="scan_again">Avvicina un altro biglietto per leggerlo</string>
+    <string name="nfc_off">L\'NFC è spento. Accendilo per leggere i biglietti.</string>
+    <string name="nfc_missing">Questo telefono non ha l\'NFC, quindi non può leggere i biglietti.</string>
+    <string name="nfc_open_settings">Apri le impostazioni NFC</string>
+    <string name="error_not_ticket">Non sembra un biglietto cartaceo di Milano.</string>
+    <string name="error_read_failed">Non è stato possibile leggere il biglietto. Tienilo fermo ancora un po\'.</string>
+
+    <string name="journey_running">Viaggio in corso</string>
+    <string name="valid_until">Valido fino alle %1$s</string>
+    <string name="started_at">Iniziato alle %1$s</string>
+    <string name="started_at_station">Iniziato alle %1$s · %2$s</string>
+    <plurals name="minutes_left">
+        <item quantity="one">minuto rimasto</item>
+        <item quantity="many">minuti rimasti</item>
+        <item quantity="other">minuti rimasti</item>
+    </plurals>
+    <string name="hours_left">ore rimaste</string>
+    <string name="seconds_left">%1$d secondi rimasti</string>
+    <plurals name="reminder_chip_on">
+        <item quantity="one">Promemoria %1$d minuto prima</item>
+        <item quantity="many">Promemoria %1$d minuti prima</item>
+        <item quantity="other">Promemoria %1$d minuti prima</item>
+    </plurals>
+    <string name="reminder_chip_off">Nessun promemoria</string>
+    <string name="date_assumed">Il biglietto registra l\'ora di un viaggio ma non la data (per quanto ne sappiamo), quindi si suppone che sia iniziato nelle ultime 24 ore. Leggendolo prima di validarlo diventa certo.</string>
+    <string name="no_journey">Nessun viaggio in corso</string>
+    <string name="last_journey">Ultimo viaggio: %1$s – %2$s</string>
+    <string name="no_journey_recorded">Nessun viaggio registrato su questo biglietto.</string>
+
+    <plurals name="rides_left">
+        <item quantity="one">corsa da usare</item>
+        <item quantity="many">corse da usare</item>
+        <item quantity="other">corse da usare</item>
+    </plurals>
+    <string name="rides_unreadable">Questo telefono non è riuscito a leggere quante corse restano.</string>
+    <plurals name="top_ups">
+        <item quantity="one">Ricaricato una volta</item>
+        <item quantity="many">Ricaricato %1$d volte</item>
+        <item quantity="other">Ricaricato %1$d volte</item>
+    </plurals>
+    <string name="product_ordinary">Biglietto ordinario</string>
+    <string name="product_unknown">Titolo sconosciuto (codice %1$s)</string>
+    <string name="loaded_at">Caricato a %1$s</string>
+    <string name="loaded_at_unknown">Caricato a una macchinetta non ancora nota (%1$s)</string>
+
+    <string name="taps_title">Ultimo viaggio</string>
+    <string name="tap_in">Ingresso</string>
+    <string name="tap_out">Uscita</string>
+    <string name="station_unknown">Stazione non ancora nota (codice %1$d)</string>
+
+    <string name="ticket_number">Biglietto 01-%1$s</string>
+    <string name="read_at">Letto %1$s</string>
+    <string name="experimental_note">La lettura dei biglietti è sperimentale e può sbagliare. Nel dubbio, contano il validatore e i canali ufficiali.</string>
+
+    <string name="channel_reminder">Scadenza del biglietto</string>
+    <string name="channel_reminder_desc">Un promemoria poco prima che il biglietto scada</string>
+    <string name="channel_countdown">Conto alla rovescia</string>
+    <string name="channel_countdown_desc">Una notifica fissa con il tempo che resta al viaggio</string>
+    <string name="countdown_title">Biglietto valido fino alle %1$s</string>
+    <string name="countdown_text">Tempo rimasto per il viaggio</string>
+    <string name="countdown_stop">Nascondi</string>
+    <plurals name="reminder_title">
+        <item quantity="one">Il biglietto scade tra %1$d minuto</item>
+        <item quantity="many">Il biglietto scade tra %1$d minuti</item>
+        <item quantity="other">Il biglietto scade tra %1$d minuti</item>
+    </plurals>
+    <string name="reminder_text">Valido fino alle %1$s</string>
+
+    <string name="contribute_title">Ci aiuti a dare un nome a questa stazione?</string>
+    <string name="contribute_where_tap_in">Ingresso alle %1$s, in una stazione che l\'app non conosce ancora.</string>
+    <string name="contribute_where_tap_out">Uscita alle %1$s, da una stazione che l\'app non conosce ancora.</string>
+    <string name="contribute_where_tap">Validazione alle %1$s, in una stazione che l\'app non conosce ancora.</string>
+    <string name="contribute_where_sale">Questo biglietto è stato caricato a una macchinetta che l\'app non conosce ancora.</string>
+    <string name="contribute_body">Se ti ricordi dov\'era, puoi mandarne il nome allo sviluppatore dell\'app, così la conosceranno tutti.</string>
+    <string name="contribute_name">Stazione o luogo</string>
+    <string name="contribute_privacy">Inviando si apre una segnalazione già compilata sulla pagina GitHub del progetto, che controlli e invii tu. Il luogo che indichi sarà visibile allo sviluppatore dell\'app e la segnalazione è pubblica. Contiene il codice della stazione, l\'ora della validazione e il nome che scrivi; mai il numero del biglietto.</string>
+    <string name="contribute_send">Invia</string>
+    <string name="contribute_save_only">Salvalo solo su questo telefono</string>
+    <string name="contribute_never">Non chiedere più</string>
+    <string name="contribute_copied">Nessun browser trovato: la segnalazione è stata copiata negli appunti.</string>
+
+    <string name="settings_reminders">Promemoria</string>
+    <string name="settings_reminder">Avvisami prima che il biglietto scada</string>
+    <string name="settings_reminder_desc">Si imposta da solo quando leggi un biglietto con un viaggio in corso</string>
+    <string name="settings_reminder_minutes">Quando avvisarmi</string>
+    <plurals name="minutes_before">
+        <item quantity="one">%1$d minuto prima</item>
+        <item quantity="many">%1$d minuti prima</item>
+        <item quantity="other">%1$d minuti prima</item>
+    </plurals>
+    <string name="settings_countdown">Notifica col conto alla rovescia</string>
+    <string name="settings_countdown_desc">Mostra il tempo rimasto nelle notifiche durante un viaggio</string>
+    <string name="settings_exact">Consenti promemoria puntuali</string>
+    <string name="settings_exact_desc">Senza il permesso \"sveglie e promemoria\" gli avvisi possono arrivare con qualche minuto di ritardo</string>
+    <string name="settings_ticket">Biglietto</string>
+    <string name="settings_validity">Validità del biglietto</string>
+    <string name="validity_choice">Mi1–Mi%1$d · %2$d min</string>
+    <string name="settings_stations">Stazioni</string>
+    <string name="settings_ask">Chiedi il nome delle stazioni sconosciute</string>
+    <string name="settings_ask_desc">Quando un biglietto riporta una stazione o una macchinetta che l\'app non conosce ancora</string>
+    <string name="settings_names">Nomi che hai dato</string>
+    <plurals name="settings_names_count">
+        <item quantity="one">%1$d nome salvato su questo telefono. Tocca per cancellare.</item>
+        <item quantity="many">%1$d nomi salvati su questo telefono. Tocca per cancellare.</item>
+        <item quantity="other">%1$d nomi salvati su questo telefono. Tocca per cancellare.</item>
+    </plurals>
+    <string name="settings_names_clear">Dimenticare i nomi delle stazioni che hai dato?</string>
+    <string name="settings_general">Generali</string>
+    <string name="settings_language">Lingua</string>
+    <string name="language_system">Lingua di sistema</string>
+    <string name="settings_clear">Cancella i biglietti letti</string>
+    <string name="settings_clear_desc">Le letture restano solo su questo telefono, per datare i viaggi e mostrare l\'ultimo biglietto</string>
+    <string name="settings_clear_confirm">Dimenticare tutti i biglietti letti?</string>
+    <string name="settings_diag_desc">Verifica se questo telefono riesce a ottenere i tempi d\'attesa ATM</string>
+    <string name="settings_about_desc">Avvertenze, privacy, licenza e codice sorgente</string>
+
+    <string name="diag_title">Prova tempi d\'attesa</string>
+    <string name="diag_intro">TrasportaMi potrebbe mostrare i tempi d\'attesa in tempo reale di bus e tram. Questa prova chiede al sito GiroMilano di ATM i tempi di una fermata in tre modi, per vedere quale funziona da questo telefono: la normale connessione di Android e il motore del browser integrato in Android (WebView), aprendo direttamente l\'indirizzo o dall\'interno della pagina di ATM.</string>
+    <string name="diag_stop">Codice fermata</string>
+    <string name="diag_run">Prova</string>
+    <string name="diag_plain">Connessione normale</string>
+    <string name="diag_webview">Motore del browser integrato</string>
+    <string name="diag_webview_page">Motore del browser integrato, dalla pagina di ATM</string>
+    <string name="diag_works">Funziona</string>
+    <string name="diag_blocked">Non ha funzionato</string>
+
+    <string name="about_title">Informazioni</string>
+    <string name="about_version">Versione %1$s</string>
+    <string name="about_summary">Un compagno di viaggio per i mezzi pubblici di Milano: guarda cosa c\'è sul tuo biglietto cartaceo e per quanto è ancora valido il tuo viaggio.</string>
+    <string name="about_independent_title">Progetto indipendente</string>
+    <string name="about_independent">TrasportaMi è un progetto open source indipendente. Non è affiliato, approvato o collegato ad ATM, Trenord, al Comune di Milano, ad AMAT o ad altri operatori o enti del trasporto. I nomi di servizi e prodotti sono usati solo per dire con cosa funziona l\'app.</string>
+    <string name="about_tickets_title">Lettura dei biglietti</string>
+    <string name="about_tickets">Il formato dei biglietti non è pubblico: ciò che l\'app mostra viene dall\'analisi di pochi biglietti e può essere incompleto o sbagliato. L\'app legge soltanto, non scrive mai sui biglietti.</string>
+    <string name="about_access_title">Tempi d\'attesa</string>
+    <string name="atm_notice">I tempi d\'attesa in tempo reale provengono dal servizio pubblico alla base del sito GiroMilano di ATM, che non è un\'API ufficiale per le app. Per leggerlo TrasportaMi usa il motore del browser integrato in Android, come farebbe un browser. All\'uso che ne fai si applicano le condizioni d\'uso di ATM per il suo sito e i suoi servizi (che possono limitare, per esempio, l\'uso non personale o commerciale): tienine conto. ATM può modificare o bloccare questo accesso in qualsiasi momento.</string>
+    <string name="about_privacy_title">Privacy</string>
+    <string name="about_privacy">I biglietti letti restano su questo telefono. Non viene inviato nulla, a meno che tu non scelga di mandare il nome di una stazione: si apre una segnalazione pubblica su GitHub che controlli e invii tu. La prova dei tempi d\'attesa contatta il sito di ATM solo quando la avvii.</string>
+    <string name="about_license_title">Licenza</string>
+    <string name="about_license">Software libero sotto la GNU General Public License, versione 3 o successiva. La lettura dei biglietti si basa sulle ricerche fatte in un fork di Metrodroid.</string>
+    <string name="about_source">Codice sorgente</string>
+</resources>

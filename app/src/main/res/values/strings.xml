@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">TrasportaMi</string>
+    <string name="settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="not_now">Not now</string>
+
+    <!-- Scanning -->
+    <string name="scan_title">Hold your ticket to the phone</string>
+    <string name="scan_body">Place a Milan paper ticket (the rechargeable RicaricaMi kind) flat against the back of the phone, near the top, and keep it there for a moment.</string>
+    <string name="scan_again">Hold another ticket to the phone to read it</string>
+    <string name="nfc_off">NFC is off. Turn it on to read tickets.</string>
+    <string name="nfc_missing">This phone has no NFC, so it can\'t read tickets.</string>
+    <string name="nfc_open_settings">Open NFC settings</string>
+    <string name="error_not_ticket">That doesn\'t look like a Milan paper ticket.</string>
+    <string name="error_read_failed">Couldn\'t read the ticket. Hold it still a little longer.</string>
+
+    <!-- Journey -->
+    <string name="journey_running">Journey in progress</string>
+    <string name="valid_until">Valid until %1$s</string>
+    <string name="started_at">Started at %1$s</string>
+    <string name="started_at_station">Started at %1$s · %2$s</string>
+    <plurals name="minutes_left">
+        <item quantity="one">minute left</item>
+        <item quantity="other">minutes left</item>
+    </plurals>
+    <string name="hours_left">hours left</string>
+    <string name="seconds_left">%1$d seconds left</string>
+    <plurals name="reminder_chip_on">
+        <item quantity="one">Reminder %1$d minute before</item>
+        <item quantity="other">Reminder %1$d minutes before</item>
+    </plurals>
+    <string name="reminder_chip_off">No reminder</string>
+    <string name="date_assumed">The ticket stores the time of a journey but not its date (as far as we know), so this assumes it started in the last 24 hours. Scanning before you tap in makes it certain.</string>
+    <string name="no_journey">No journey in progress</string>
+    <string name="last_journey">Last journey: %1$s – %2$s</string>
+    <string name="no_journey_recorded">No journey recorded on this ticket.</string>
+
+    <!-- Rides and products -->
+    <plurals name="rides_left">
+        <item quantity="one">ride to use</item>
+        <item quantity="other">rides to use</item>
+    </plurals>
+    <string name="rides_unreadable">This phone couldn\'t read how many rides are left.</string>
+    <plurals name="top_ups">
+        <item quantity="one">Topped up once</item>
+        <item quantity="other">Topped up %1$d times</item>
+    </plurals>
+    <string name="product_ordinary">Ordinary ticket</string>
+    <string name="product_unknown">Unknown product (code %1$s)</string>
+    <string name="loaded_at">Loaded at %1$s</string>
+    <string name="loaded_at_unknown">Loaded at a machine not known yet (%1$s)</string>
+
+    <!-- Taps -->
+    <string name="taps_title">Last journey</string>
+    <string name="tap_in">Tap-in</string>
+    <string name="tap_out">Tap-out</string>
+    <string name="station_unknown">Station not known yet (code %1$d)</string>
+
+    <string name="ticket_number">Ticket 01-%1$s</string>
+    <string name="read_at">Read %1$s</string>
+    <string name="experimental_note">Ticket decoding is experimental and may be wrong. When in doubt, the validator and the official channels have the last word.</string>
+
+    <!-- Notifications -->
+    <string name="channel_reminder">Ticket expiry</string>
+    <string name="channel_reminder_desc">A reminder shortly before your ticket expires</string>
+    <string name="channel_countdown">Ticket countdown</string>
+    <string name="channel_countdown_desc">An ongoing notification counting down to the end of your journey</string>
+    <string name="countdown_title">Ticket valid until %1$s</string>
+    <string name="countdown_text">Time left on your journey</string>
+    <string name="countdown_stop">Hide</string>
+    <plurals name="reminder_title">
+        <item quantity="one">Your ticket expires in %1$d minute</item>
+        <item quantity="other">Your ticket expires in %1$d minutes</item>
+    </plurals>
+    <string name="reminder_text">Valid until %1$s</string>
+
+    <!-- Contributions -->
+    <string name="contribute_title">Help name this station?</string>
+    <string name="contribute_where_tap_in">Tap-in at %1$s, at a station the app doesn\'t know yet.</string>
+    <string name="contribute_where_tap_out">Tap-out at %1$s, at a station the app doesn\'t know yet.</string>
+    <string name="contribute_where_tap">Tap at %1$s, at a station the app doesn\'t know yet.</string>
+    <string name="contribute_where_sale">This ticket was loaded at a machine the app doesn\'t know yet.</string>
+    <string name="contribute_body">If you remember where it was, you can send the name to the app\'s developer so that everyone\'s app knows it.</string>
+    <string name="contribute_name">Station or place</string>
+    <string name="contribute_privacy">Sending opens a prefilled report on the project\'s GitHub page, which you check and submit yourself. The location you name will be shown to the app developer, and the report is public. It includes the station code, the time of day of the tap and the name you give; never your ticket number.</string>
+    <string name="contribute_send">Send</string>
+    <string name="contribute_save_only">Just save it on this phone</string>
+    <string name="contribute_never">Don\'t ask again</string>
+    <string name="contribute_copied">No browser found: the report was copied to the clipboard.</string>
+
+    <!-- Settings -->
+    <string name="settings_reminders">Reminders</string>
+    <string name="settings_reminder">Remind me before my ticket expires</string>
+    <string name="settings_reminder_desc">Set automatically when you read a ticket with a journey in progress</string>
+    <string name="settings_reminder_minutes">When to remind me</string>
+    <plurals name="minutes_before">
+        <item quantity="one">%1$d minute before</item>
+        <item quantity="other">%1$d minutes before</item>
+    </plurals>
+    <string name="settings_countdown">Countdown notification</string>
+    <string name="settings_countdown_desc">Keep the time left in the notifications while a journey is in progress</string>
+    <string name="settings_exact">Allow on-time reminders</string>
+    <string name="settings_exact_desc">Without the \"alarms and reminders\" permission, reminders can arrive a few minutes late</string>
+    <string name="settings_ticket">Ticket</string>
+    <string name="settings_validity">Ticket validity</string>
+    <string name="validity_choice">Mi1–Mi%1$d · %2$d min</string>
+    <string name="settings_stations">Stations</string>
+    <string name="settings_ask">Ask to name unknown stations</string>
+    <string name="settings_ask_desc">When a ticket shows a station or machine the app doesn\'t know yet</string>
+    <string name="settings_names">Names you gave</string>
+    <plurals name="settings_names_count">
+        <item quantity="one">%1$d name saved on this phone. Tap to clear.</item>
+        <item quantity="other">%1$d names saved on this phone. Tap to clear.</item>
+    </plurals>
+    <string name="settings_names_clear">Forget the station names you gave?</string>
+    <string name="settings_general">General</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="settings_clear">Clear scanned tickets</string>
+    <string name="settings_clear_desc">Scans are kept on this phone only, to date journeys and show the last ticket</string>
+    <string name="settings_clear_confirm">Forget all scanned tickets?</string>
+    <string name="settings_diag_desc">Check whether this phone can get ATM waiting times</string>
+    <string name="settings_about_desc">Disclaimer, privacy, licence and source code</string>
+
+    <!-- Diagnostics -->
+    <string name="diag_title">Waiting times test</string>
+    <string name="diag_intro">TrasportaMi may show live waiting times for buses and trams. This asks ATM\'s GiroMilano website for one stop\'s waiting times in three ways, to see which works from this phone: Android\'s ordinary connection, and Android\'s built-in browser engine (WebView), opening the address directly or from inside ATM\'s own page.</string>
+    <string name="diag_stop">Stop code</string>
+    <string name="diag_run">Test</string>
+    <string name="diag_plain">Ordinary connection</string>
+    <string name="diag_webview">Built-in browser engine</string>
+    <string name="diag_webview_page">Built-in browser engine, from inside ATM\'s page</string>
+    <string name="diag_works">Works</string>
+    <string name="diag_blocked">Didn\'t work</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_summary">A friendly companion for Milan\'s public transport: see what\'s on your paper ticket and how long your journey is still valid.</string>
+    <string name="about_independent_title">Independent project</string>
+    <string name="about_independent">TrasportaMi is an independent open-source project. It is not affiliated with, endorsed by or connected to ATM, Trenord, the Comune di Milano, AMAT or any other transport operator or authority. Names of services and products are used only to say what the app works with.</string>
+    <string name="about_tickets_title">Reading tickets</string>
+    <string name="about_tickets">The ticket format isn\'t public: what the app shows comes from reverse engineering of a handful of tickets and may be incomplete or wrong. It only reads tickets; it never writes to them.</string>
+    <string name="about_access_title">Waiting times</string>
+    <string name="atm_notice">Live waiting times come from the public service behind ATM\'s GiroMilano website, which is not an official API for apps. To read it, TrasportaMi uses Android\'s built-in browser engine, as a web browser would. ATM\'s own terms of use for its website and services apply to how you use them (they may limit, for example, non-personal or commercial use), so please be aware of them. ATM may change or block this access at any time.</string>
+    <string name="about_privacy_title">Privacy</string>
+    <string name="about_privacy">Scanned tickets stay on this phone. Nothing is sent anywhere unless you choose to send a station name, which opens a public GitHub report that you check and submit yourself. The waiting times test contacts ATM\'s website only when you press it.</string>
+    <string name="about_license_title">Licence</string>
+    <string name="about_license">Free software under the GNU General Public License, version 3 or later. Ticket decoding builds on research done in a fork of Metrodroid.</string>
+    <string name="about_source">Source code</string>
+</resources>

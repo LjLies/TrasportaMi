@@ -1,0 +1,189 @@
+package io.github.ljlies.trasportami.ui
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings as AndroidSettings
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.os.LocaleListCompat
+import io.github.ljlies.trasportami.R
+import io.github.ljlies.trasportami.Settings
+import io.github.ljlies.trasportami.ticket.JourneyClock
+import io.github.ljlies.trasportami.ticket.Reminders
+
+@Composable
+fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () -> Unit, onClearHistory: () -> Unit) {
+    val context = LocalContext.current
+    val s = remember { Settings(context) }
+    var reminder by remember { mutableStateOf(s.reminderEnabled) }
+    var minutes by remember { mutableStateOf(s.reminderMinutes) }
+    var countdown by remember { mutableStateOf(s.countdownNotification) }
+    var validity by remember { mutableStateOf(s.validityMinutes) }
+    var ask by remember { mutableStateOf(s.askStationNames) }
+    var named by remember { mutableStateOf(s.userNames.size) }
+    var dialog by remember { mutableStateOf<String?>(null) }
+    val exact = remember { Reminders.canScheduleExact(context) }
+
+    Scaffold(topBar = { BackTopBar(stringResource(R.string.settings), onBack) }) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+            SectionTitle(stringResource(R.string.settings_reminders))
+            SwitchRow(stringResource(R.string.settings_reminder), stringResource(R.string.settings_reminder_desc), reminder) {
+                reminder = it; s.reminderEnabled = it
+            }
+            Row2(
+                stringResource(R.string.settings_reminder_minutes),
+                pluralStringResource(R.plurals.minutes_before, minutes, minutes),
+            ) { dialog = "minutes" }
+            SwitchRow(stringResource(R.string.settings_countdown), stringResource(R.string.settings_countdown_desc), countdown) {
+                countdown = it; s.countdownNotification = it
+            }
+            if (!exact && Build.VERSION.SDK_INT >= 31) Row2(
+                stringResource(R.string.settings_exact), stringResource(R.string.settings_exact_desc),
+            ) {
+                context.startActivity(
+                    Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)),
+                )
+            }
+
+            SectionTitle(stringResource(R.string.settings_ticket))
+            Row2(stringResource(R.string.settings_validity), validityLabel(validity)) { dialog = "validity" }
+
+            SectionTitle(stringResource(R.string.settings_stations))
+            SwitchRow(stringResource(R.string.settings_ask), stringResource(R.string.settings_ask_desc), ask) {
+                ask = it; s.askStationNames = it
+                if (it) s.askedCodes = emptySet()
+            }
+            if (named > 0) Row2(
+                stringResource(R.string.settings_names),
+                pluralStringResource(R.plurals.settings_names_count, named, named),
+            ) { dialog = "names" }
+
+            SectionTitle(stringResource(R.string.settings_general))
+            Row2(stringResource(R.string.settings_language), languageLabel()) { dialog = "language" }
+            Row2(stringResource(R.string.settings_clear), stringResource(R.string.settings_clear_desc)) { dialog = "clear" }
+            Row2(stringResource(R.string.diag_title), stringResource(R.string.settings_diag_desc), onClick = onDiagnostics)
+            Row2(stringResource(R.string.about_title), stringResource(R.string.settings_about_desc), onClick = onAbout)
+        }
+    }
+
+    when (dialog) {
+        "minutes" -> ChoiceDialog(
+            stringResource(R.string.settings_reminder_minutes), listOf(5, 10, 15, 20, 30), minutes,
+            { pluralStringResource(R.plurals.minutes_before, it, it) },
+        ) { minutes = it; s.reminderMinutes = it; dialog = null }
+        "validity" -> ChoiceDialog(
+            stringResource(R.string.settings_validity), JourneyClock.VALIDITY_CHOICES, validity, { validityLabel(it) },
+        ) { validity = it; s.validityMinutes = it; dialog = null }
+        "language" -> {
+            val current = AppCompatDelegate.getApplicationLocales().toLanguageTags().take(2)
+            ChoiceDialog(stringResource(R.string.settings_language), listOf("", "en", "it"), current, { languageName(it) }) {
+                dialog = null
+                AppCompatDelegate.setApplicationLocales(
+                    if (it.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(it),
+                )
+            }
+        }
+        "names" -> ConfirmDialog(stringResource(R.string.settings_names_clear), {
+            s.userNames = emptyMap(); s.askedCodes = emptySet(); named = 0; dialog = null
+        }) { dialog = null }
+        "clear" -> ConfirmDialog(stringResource(R.string.settings_clear_confirm), { onClearHistory(); dialog = null }) { dialog = null }
+    }
+}
+
+/** "Mi1–Mi3 · 90 min": each zone beyond Mi3 adds 20 minutes. */
+@Composable
+fun validityLabel(minutes: Int): String {
+    val zones = 3 + (minutes - 90) / 20
+    return stringResource(R.string.validity_choice, zones, minutes)
+}
+
+@Composable
+private fun languageName(tag: String): String = when (tag) {
+    "en" -> "English"
+    "it" -> "Italiano"
+    else -> stringResource(R.string.language_system)
+}
+
+@Composable
+private fun languageLabel(): String = languageName(AppCompatDelegate.getApplicationLocales().toLanguageTags().take(2))
+
+@Composable
+fun SwitchRow(title: String, desc: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = desc?.let { { Text(it) } },
+        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable { onChange(!checked) },
+    )
+}
+
+@Composable
+fun Row2(title: String, desc: String?, onClick: (() -> Unit)? = null) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = desc?.let { { Text(it) } },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+    )
+}
+
+@Composable
+fun <T> ChoiceDialog(title: String, options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onPick(selected) },
+        title = { Text(title) },
+        text = {
+            Column {
+                for (o in options) Row(
+                    Modifier.fillMaxWidth().selectable(selected = o == selected, onClick = { onPick(o) }).padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = o == selected, onClick = { onPick(o) })
+                    Text(label(o), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+@Composable
+fun ConfirmDialog(text: String, onYes: () -> Unit, onNo: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo,
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = onYes) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+    )
+}

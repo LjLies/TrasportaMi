@@ -1,0 +1,65 @@
+package io.github.ljlies.trasportami.contribute
+
+import android.content.Context
+import android.net.Uri
+import io.github.ljlies.trasportami.BuildConfig
+import io.github.ljlies.trasportami.R
+import io.github.ljlies.trasportami.ticket.CodeKind
+import io.github.ljlies.trasportami.ticket.TapType
+import io.github.ljlies.trasportami.ticket.UnknownCode
+
+/**
+ * A station name the user offers for a code on their ticket, sent as a prefilled GitHub issue
+ * that they review and submit themselves in the browser. It never includes the ticket number,
+ * the chip UID or the authentication codes; only the code, the record it came from, the time
+ * of day and the name.
+ */
+object Contribution {
+    fun hhmm(minuteOfDay: Int) = "%02d:%02d".format(minuteOfDay / 60, minuteOfDay % 60)
+
+    fun issueTitle(u: UnknownCode, name: String): String = when (u.kind) {
+        CodeKind.TAP -> "Station code ${u.code}: $name"
+        CodeKind.SALE -> "Sale point 0x%04x: %s".format(u.code, name)
+    }
+
+    fun issueBody(u: UnknownCode, name: String, appVersion: String = BuildConfig.VERSION_NAME): String = buildString {
+        appendLine("Station name contributed from TrasportaMi $appVersion.")
+        appendLine()
+        appendLine("- Name given: **$name**")
+        when (u.kind) {
+            CodeKind.TAP -> {
+                appendLine("- Kind: tap record station code (bits 62-66)")
+                appendLine("- Code: ${u.code} (`${u.code.toString(2).padStart(5, '0')}`)")
+                u.tapType?.let { appendLine("- Tap: " + if (it == TapType.IN) "in" else if (it == TapType.OUT) "out" else "other") }
+                u.minuteOfDay?.let { appendLine("- Time of day of the tap: ${hhmm(it)}") }
+                if (u.record.isNotEmpty()) appendLine("- Tap record, first 3 pages: `${u.record}`")
+            }
+            CodeKind.SALE -> {
+                appendLine("- Kind: sale point / machine (product record bits 128-143)")
+                appendLine("- Code: `0x%04x`".format(u.code))
+            }
+        }
+    }
+
+    fun issueUri(u: UnknownCode, name: String): Uri = Uri.parse(BuildConfig.ISSUES_URL).buildUpon()
+        .appendQueryParameter("title", issueTitle(u, name))
+        .appendQueryParameter("body", issueBody(u, name))
+        .appendQueryParameter("labels", "station-data")
+        .build()
+
+    /** Station names to suggest while typing (metro, suburban rail and train stations). */
+    fun suggestions(context: Context): List<String> = try {
+        context.assets.open("stations.txt").bufferedReader().readLines().filter { it.isNotBlank() }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    fun describe(context: Context, u: UnknownCode): String = when (u.kind) {
+        CodeKind.TAP -> when (u.tapType) {
+            TapType.IN -> context.getString(R.string.contribute_where_tap_in, u.minuteOfDay?.let(::hhmm) ?: "?")
+            TapType.OUT -> context.getString(R.string.contribute_where_tap_out, u.minuteOfDay?.let(::hhmm) ?: "?")
+            else -> context.getString(R.string.contribute_where_tap, u.minuteOfDay?.let(::hhmm) ?: "?")
+        }
+        CodeKind.SALE -> context.getString(R.string.contribute_where_sale)
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "_comment": "Codes seen on STIBM paper tickets and where they were seen. 'tap' = station code in a tap record (bits 62-66, may turn out to be part of a wider field); 'sale' = sale point / machine in a product record (hex). Add new ones from station contributions (GitHub issues labelled station-data).",
+  "tap": {
+    "30": "Domodossola",
+    "15": "Centrale",
+    "28": "Garibaldi"
+  },
+  "sale": {
+    "0x3926": "Garibaldi M5",
+    "0x3946": "Domodossola M5",
+    "0x3956": "Tre Torri M5"
+  }
+}

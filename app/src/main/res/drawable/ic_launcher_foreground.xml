@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Ticket with notches -->
+    <path android:fillColor="@color/launcher_foreground"
+        android:pathData="M34,36h40a4,4 0,0 1,4 4v9a5,5 0,0 0,0 10v9a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-9a5,5 0,0 0,0 -10v-9a4,4 0,0 1,4 -4z" />
+    <!-- Contactless waves -->
+    <path android:strokeColor="@color/launcher_background" android:strokeWidth="3.2"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M48,47a10,10 0,0 1,0 14M54,43a16,16 0,0 1,0 22M60,39a22,22 0,0 1,0 30" />
+    <path android:fillColor="@color/launcher_background"
+        android:pathData="M43,54m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0" />
+</vector>
