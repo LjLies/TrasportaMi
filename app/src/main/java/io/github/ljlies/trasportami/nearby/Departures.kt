@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LjL
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package io.github.ljlies.trasportami.nearby
 
 import io.github.ljlies.trasportami.realtime.AtmWait
@@ -63,7 +66,9 @@ object Departures {
                     listOfNotNull(liveEstimate, avg)
                 }
             }
-            if (estimates.isEmpty()) null else DepartureRow(line, headsign, estimates, headway)
+            // Notices from any of the line's entries at this stop
+            val notices = atm.orEmpty().filter { it.line.equals(short, ignoreCase = true) }.flatMap { it.bulletins }.distinct()
+            if (estimates.isEmpty()) null else DepartureRow(line, headsign, estimates, headway, notices)
         }
 
     /**

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LjL
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package io.github.ljlies.trasportami
 
 import android.graphics.Bitmap
@@ -137,7 +140,10 @@ class ScreenshotTest {
             .take(6).map { s ->
                 val d = io.github.ljlies.trasportami.transit.Geo.distance(lat, lon, s.lat, s.lon)
                 val lines = db.linesAt(s)
-                val atm = lines.mapIndexed { i, l -> io.github.ljlies.trasportami.realtime.AtmWait(l.line.short, l.headsign, listOf(4, 11, 7, 2)[i % 4], false, false) }
+                val notice = io.github.ljlies.trasportami.realtime.Bulletin("Linea 19: deviazione",
+                    "Per lavori in via Mac Mahon, fino al 14 dicembre il tram è deviato tra Cenisio e Piazza Castelli.")
+                val atm = lines.mapIndexed { i, l -> io.github.ljlies.trasportami.realtime.AtmWait(l.line.short, l.headsign, listOf(4, 11, 7, 2)[i % 4], false, false,
+                    if (l.line.short == "19") listOf(notice) else emptyList()) }
                 val sec = now.toLocalTime().toSecondOfDay()
                 val sched = db.trainsFrom(s, now.toLocalDate(), sec, sec + 5400)
                 val board = sched.mapIndexed { i, t -> io.github.ljlies.trasportami.realtime.TrainBoardEntry(t.train, "REG", t.headsign.uppercase(),
@@ -166,6 +172,14 @@ class ScreenshotTest {
         val dir = System.getProperty("screenshots")!!
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
         File(dir, "12b-nearby-expanded.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun nearbyNotice() {
+        nearby("12c-nearby-notice", false)
+        compose.mainClock.autoAdvance = true
+        compose.onAllNodesWithText("19")[0].performClick()
+        compose.waitForIdle()
+        save(File(System.getProperty("screenshots")!!, "12c-nearby-notice.png"))
     }
 
     @Test fun nearbySoonestDark() = nearby("13-nearby-soonest-dark", true, dark = true)

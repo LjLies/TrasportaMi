@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LjL
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package io.github.ljlies.trasportami.ui
 
 import android.Manifest
@@ -27,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Search
@@ -353,10 +357,20 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
     ) {
         LineBadge(r.line)
         Spacer(Modifier.width(10.dp))
-        Text(
-            r.headsign, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        // Destination, then the notice mark right after it; the times keep the right edge
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                r.headsign, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (r.notices.isNotEmpty()) {
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    Icons.Filled.Campaign, contentDescription = stringResource(R.string.notice_icon),
+                    tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp),
+                )
+            }
+        }
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
             WaitText(first, if (reachable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)
@@ -372,6 +386,24 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
     }
 }
 
+/** One of ATM's notices for a line, in a soft warm box. */
+@Composable
+private fun Notice(n: io.github.ljlies.trasportami.realtime.Bulletin) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp)
+            .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (n.title.isNotEmpty()) Text(
+            n.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer,
+        )
+        if (n.body.isNotEmpty() && n.body != n.title) Text(
+            n.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer,
+        )
+    }
+}
+
 /** A line unfolded: its next departures, how often it runs, when to leave, and Follow. */
 @Composable
 private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> Unit) {
@@ -381,6 +413,7 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
     ) {
         val small = MaterialTheme.typography.bodySmall
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
+        for (n in r.notices) Notice(n)
         val trains = r.estimates.filter { it.kind == Kind.TRAIN }
         for (t in trains.take(4)) {
             val parts = listOfNotNull(

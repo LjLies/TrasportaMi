@@ -3,4 +3,5 @@ First test release (beta).
 • Live bus and tram waiting times, train departures and delays, average waits for the metro
 • Tap a line for its next departures and to follow it in a notification
 • Search stops and stations by name
+• ATM service notices (diversions, works…) on the lines they concern
 • Paper tickets: journey countdown, rides left, expiry reminder

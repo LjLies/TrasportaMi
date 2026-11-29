@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LjL
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Writes the station names suggested when naming a ticket's station (app/src/main/assets/stations.txt).
 
 Usage: stations.py ATM_GTFS.zip TRENORD_GTFS.zip OUT.txt

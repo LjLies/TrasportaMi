@@ -65,6 +65,8 @@ towards each one:
   hour's walk (straight-line distance with a detour allowance, at your walking pace; no routing),
   each ranked by its first departure you'd make in time;
 - **search** for a stop or station by name;
+- **service notices** ATM attaches to a line (diversions, works…), marked on the line and shown
+  when it's unfolded;
 - **live waiting times** for buses and trams (ATM's GiroMilano website) and live departures and
   delays for trains (ViaggiaTreno, which covers Trenord and Ferrovienord too);
 - **average waits** where there's no live time (the metro, or when live data is unavailable),
@@ -92,4 +94,5 @@ both via the [Mobility Database](https://mobilitydatabase.org/).
 
 ## Licence
 
-GNU General Public License v3.0 or later.
+GNU General Public License v3.0 or later. The timetable data shipped with the app is derived from
+the Comune di Milano's and Trenord's open data under CC BY 4.0: see [NOTICE.md](NOTICE.md).

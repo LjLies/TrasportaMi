@@ -3,4 +3,5 @@ Prima versione di prova (beta).
 • Tempi d'attesa in tempo reale di bus e tram, partenze e ritardi dei treni, attese medie della metro
 • Tocca una linea per le prossime partenze e per seguirla in una notifica
 • Cerca fermate e stazioni per nome
+• Avvisi di servizio ATM (deviazioni, lavori…) sulle linee interessate
 • Biglietti cartacei: conto alla rovescia del viaggio, corse rimaste, promemoria di scadenza

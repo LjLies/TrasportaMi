@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LjL
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package io.github.ljlies.trasportami
 
 import io.github.ljlies.trasportami.ticket.CodeKind

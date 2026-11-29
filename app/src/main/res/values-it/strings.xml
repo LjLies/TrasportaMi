@@ -170,7 +170,7 @@
     <string name="wait_cancelled">soppressa</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">dalle %1$s</string>
-    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo. Tocca una linea per i dettagli e per seguirla.</string>
+    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · megafono: avviso di servizio. Tocca una linea per i dettagli e per seguirla.</string>
     <string name="track_start">Segui</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -205,4 +205,7 @@
     <string name="leave_now">Parti adesso per arrivare in tempo</string>
     <string name="list_end">Per le fermate più lontane, cercale per nome.</string>
     <string name="leave_in">Parti entro %1$d min per arrivare in tempo</string>
+    <string name="about_data_title">Dati degli orari</string>
+    <string name="about_data">Fermate, linee e orari: © Comune di Milano (servizi ATM, GTFS a cura di AMAT) e © Trenord, dai portali open data dati.comune.milano.it e dati.lombardia.it, con licenza Creative Commons Attribuzione 4.0 (CC BY 4.0); riassunti per l\'app. Tempi d\'attesa in tempo reale: sito GiroMilano di ATM e ViaggiaTreno.</string>
+    <string name="notice_icon">Avviso di servizio</string>
 </resources>

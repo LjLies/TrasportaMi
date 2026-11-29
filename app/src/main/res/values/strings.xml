@@ -174,7 +174,7 @@
     <string name="wait_cancelled">cancelled</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
-    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay. Tap a line for details and to follow it.</string>
+    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · megaphone: service notice. Tap a line for details and to follow it.</string>
     <string name="track_start">Follow</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -209,4 +209,7 @@
     <string name="leave_now">Leave now to make it</string>
     <string name="list_end">For stops further away, search by name.</string>
     <string name="leave_in">Leave within %1$d min to make it</string>
+    <string name="about_data_title">Timetable data</string>
+    <string name="about_data">Stops, lines and timetables: © Comune di Milano (ATM services, GTFS by AMAT) and © Trenord, from the open data portals dati.comune.milano.it and dati.lombardia.it, under the Creative Commons Attribution 4.0 licence (CC BY 4.0); summarised for the app. Live waiting times: ATM\'s GiroMilano website and ViaggiaTreno.</string>
+    <string name="notice_icon">Service notice</string>
 </resources>

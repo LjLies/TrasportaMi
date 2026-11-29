@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LjL
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package io.github.ljlies.trasportami.transit
 
 import java.time.DayOfWeek
@@ -43,6 +46,8 @@ data class DepartureRow(
     val estimates: List<Estimate>,
     /** Average minutes between departures now, from the timetable. */
     val headwayMin: Double?,
+    /** ATM's current notices for this line. */
+    val notices: List<io.github.ljlies.trasportami.realtime.Bulletin> = emptyList(),
 ) {
     /**
      * The first departure someone walking [walkMin] minutes can catch, in minutes from now:

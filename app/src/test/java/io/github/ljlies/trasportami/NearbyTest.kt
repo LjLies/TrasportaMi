@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LjL
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package io.github.ljlies.trasportami
 
 import io.github.ljlies.trasportami.nearby.Departures
@@ -168,5 +171,24 @@ class NearbyTest {
         assertEquals(60, near.size)
         val d = near.map { Geo.distance(45.4799, 9.1617, it.lat, it.lon) }
         assertEquals(d.sorted(), d)
+    }
+
+    @Test
+    fun trafficBulletins() {
+        val json = """{"Lines":[{"Line":{"LineCode":"19"},"Direction":"0","WaitMessage":"4 min","TrafficBulletins":[
+            {"Title":"Linea 19: deviazione","Body":"<p>Per lavori in via Mac Mahon<br/>il tram &egrave; deviato.</p>",
+             "PublicationDate":"2026-11-20T00:00:00","ExpirationDate":"2099-12-31T23:59:00"},
+            {"Title":"Vecchio avviso","Body":"finito","ExpirationDate":"/Date(1000)/"}]}]}"""
+        val w = GiroMilano.parse(json)!!.single()
+        assertEquals(1, w.bulletins.size)
+        assertEquals("Linea 19: deviazione", w.bulletins[0].title)
+        assertEquals("Per lavori in via Mac Mahon\nil tram è deviato.", w.bulletins[0].body)
+        // The notice reaches the line's row at the stop
+        val db = TransitDb.get(RuntimeEnvironment.getApplication())
+        val stop = db.stopsNear(45.4806, 9.1628, 300.0).first { s -> db.linesAt(s).any { it.line.short == "19" } }
+        val row = Departures.rows(stop, db.linesAt(stop), wednesday, atm = listOf(w)).first { it.line.short == "19" }
+        assertEquals(listOf("Linea 19: deviazione"), row.notices.map { it.title })
+        // A stop without notices
+        assertTrue(GiroMilano.parse("""{"Lines":[{"Line":{"LineCode":"2"},"WaitMessage":"3 min"}]}""")!!.single().bulletins.isEmpty())
     }
 }

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LjL
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Build TrasportaMi's offline transit database from public GTFS feeds.
 
 Usage: build.py ATM_GTFS.zip TRENORD_GTFS.zip OUT.db
