@@ -8,6 +8,13 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.assertIsDisplayed
 import io.github.ljlies.trasportami.ticket.StationNames
 import io.github.ljlies.trasportami.ticket.StibmTicket
 import io.github.ljlies.trasportami.ticket.TicketDump
@@ -150,10 +157,107 @@ class ScreenshotTest {
 
     @Test fun nearbyClosest() = nearby("12-nearby", false)
 
+    @Test fun nearbyExpanded() {
+        nearby("12b-nearby-expanded", false)
+        compose.mainClock.autoAdvance = true
+        compose.onAllNodesWithText("S4")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Follow").assertExists()
+        val dir = System.getProperty("screenshots")!!
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(dir, "12b-nearby-expanded.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun nearbySoonestDark() = nearby("13-nearby-soonest-dark", true, dark = true)
 
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
     fun liveNotice() = shoot("14-live-notice-it") { io.github.ljlies.trasportami.ui.LiveNotice(androidx.compose.foundation.layout.WindowInsets(0), {}, {}) }
+
+    // Store listing screenshots (fastlane), 1233 × 2673 like the other apps': written to
+    // DIR/store/<locale>/N.png, to be copied to fastlane/metadata/android/<locale>/images/phoneScreenshots/
+
+    private fun store(locale: String, n: Int, dark: Boolean = false, content: @Composable () -> Unit) {
+        val dir = System.getProperty("screenshots")
+        assumeTrue(dir != null)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { TrasportaMiTheme(dark = dark) { content() } }
+        compose.mainClock.advanceTimeBy(500)
+        save(File(dir, "store/$locale/$n.png"))
+    }
+
+    private fun save(file: File) {
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        file.parentFile!!.mkdirs()
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun storeSet(locale: String, follow: String) {
+        store(locale, 1) {
+            io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(false), true, 40f,
+                androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+        }
+        compose.mainClock.autoAdvance = true
+        compose.onAllNodesWithText("S4")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(follow).assertExists()
+        save(File(System.getProperty("screenshots")!!, "store/$locale/2.png"))
+        compose.mainClock.autoAdvance = false
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+    fun storeEnglish() = storeAll("en-US", "Follow")
+
+    @Test @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    fun storeItalian() = storeAll("it-IT", "Segui")
+
+    private fun storeAll(locale: String, follow: String) {
+        storeSet(locale, follow)
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+    fun storeEnglishMore() = storeMore("en-US")
+
+    @Test @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    fun storeItalianMore() = storeMore("it-IT")
+
+    private fun storeMore(locale: String) {
+        val state = ticketState("a_after_tapout", listOf("a_after_topup", "a_after_tapin"))
+        store(locale, 3) {
+            TicketScaffold(state, true, Instant.ofEpochMilli(state.ticket!!.dump.scannedAt).plusSeconds(180),
+                reminderOn = true, snackbar = SnackbarHostState(), onSettings = {}, onReminder = {})
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+    fun storeEnglishDark() = store("en-US", 4, dark = true) {
+        io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(true), true, 40f,
+            androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+    }
+
+    @Test @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    fun storeItalianDark() = store("it-IT", 4, dark = true) {
+        io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(true), true, 40f,
+            androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+    fun storeEnglishFinished() = storeFinished("en-US")
+
+    @Test @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    fun storeItalianFinished() = storeFinished("it-IT")
+
+    private fun storeFinished(locale: String) {
+        val d = dump("a_after_topup_mid_journey")
+        val later = TicketDump(d.pages, d.counters, d.scannedAt + 2 * 86_400_000L - 3_600_000L)
+        val t = StibmTicket(later)
+        val st = TicketStore(File.createTempFile("scans", ".json").apply { delete() })
+        st.add(later)
+        val state = TicketState(ticket = t, journey = st.journeyTimes(t, 90), names = names)
+        store(locale, 5, dark = true) {
+            TicketScaffold(state, true, Instant.ofEpochMilli(later.scannedAt), reminderOn = true,
+                snackbar = SnackbarHostState(), onSettings = {}, onReminder = {})
+        }
+    }
 
     @Test fun settings() = shoot("09-settings") { SettingsScreen({}, {}, {}, {}) }
 

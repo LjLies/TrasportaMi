@@ -160,8 +160,8 @@
     <string name="tab_nearby">Nearby</string>
     <string name="tab_ticket">Ticket</string>
     <string name="nearby_title">Nearby</string>
-    <string name="sort_closest">Closest</string>
-    <string name="sort_soonest">Leaving soonest</string>
+    <string name="sort_closest">By distance</string>
+    <string name="sort_soonest">By departure</string>
     <string name="location_needed">To show the stops and stations around you, TrasportaMi needs your location. It stays on the phone.</string>
     <string name="location_allow">Allow location</string>
     <string name="locating">Finding where you are…</string>
@@ -174,10 +174,7 @@
     <string name="wait_cancelled">cancelled</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
-    <string name="then_catch">you\'d catch %1$s</string>
-    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay. Tap a line to follow it.</string>
-    <string name="track_dialog_title">%1$s → %2$s</string>
-    <string name="track_dialog_text">Keep this departure from %1$s in a notification while you walk there, with a countdown and the distance left?</string>
+    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay. Tap a line for details and to follow it.</string>
     <string name="track_start">Follow</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -202,6 +199,14 @@
     <string name="search_close">Close search</string>
     <string name="search_none">No stops or stations by that name.</string>
     <string name="no_service_soon">No departures in the next few hours.</string>
-    <string name="legend_soonest">Stops within a quarter of an hour on foot, by the first departure you can still catch.</string>
+    <string name="legend_soonest">Stops within a quarter of an hour on foot, by the first departure you can still reach on foot.</string>
     <string name="track_started">Following %1$s → %2$s in the notifications</string>
+    <string name="reachable_on_foot">reachable on foot: %1$s</string>
+    <string name="platform">platform %1$s</string>
+    <string name="train_number">train %1$s</string>
+    <string name="runs_every">Runs about every %1$d min at this time of day</string>
+    <string name="average_note">No live time: ≈ is the average wait from the timetable</string>
+    <string name="leave_now">Leave now to make it</string>
+    <string name="list_end">For stops further away, search by name.</string>
+    <string name="leave_in">Leave within %1$d min to make it</string>
 </resources>

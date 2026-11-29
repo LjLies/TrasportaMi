@@ -6,6 +6,20 @@ A friendly, open-source companion for Milan's public transport (Android, English
 > di Milano, AMAT or any other operator or authority. Service and product names are used only to
 > say what the app works with.
 
+## Installing
+
+TrasportaMi is in testing: releases are **pre-releases** for now.
+
+- **F-Droid:** add the [LjL-Droid](https://github.com/LjLies/LjL-Droid) repository by opening
+  [this link](https://fdroid.link/#https://ljlies.github.io/LjL-Droid/repo?fingerprint=A54E24739F3816E0BDD8DCBF87FB3B72E744462E4E4E8DE1A5914713F6190DE0)
+  on the phone. Pre-releases are only offered with F-Droid's "unstable updates" setting on (or the
+  app's own "include unstable versions" option in its F-Droid page).
+- **APK:** download `TrasportaMi-<version>.apk` from the
+  [releases](https://github.com/LjLies/TrasportaMi/releases).
+
+Both are the same APK, signed with the same key, so you can switch between them. Android 8.0 or
+later is needed. A debug build installed earlier has a different signature: uninstall it once.
+
 ## Features
 
 ### Paper tickets (RicaricaMi)
@@ -70,20 +84,8 @@ Everything works without Google Play Services (platform location and sensors onl
 
 ## Building
 
-Standard Gradle build (`./gradlew assembleDebug`), Android 8.0 or newer; compiles against SDK
-platform 37.2. Tests: `./gradlew testDebugUnitTest`. The ticket decoder is tested against the
-anonymised research dumps (`app/src/test/resources/milan/`).
-`-Pscreenshots=DIR` renders the screens to PNGs.
-
-GitHub Actions (`.github/workflows/build.yml`) builds as F-Droid's build server does, uploads the
-debug APK, and publishes a release for each new `versionName` on the default branch when the
-signing secrets are set (see the comments in the workflow).
-
-`tools/transitdb/` holds the scripts that turn the open GTFS timetables into the app's data:
-the offline stops database (`build.py` → `app/src/main/assets/transit.db`: stops, lines, departures
-per hour, Trenord timetables around Milan) and the station names suggested when naming a ticket's
-station (`stations.py` → `stations.txt`). Rebuild them when the timetables change:
-`build.py ATM.zip TRENORD.zip app/src/main/assets/transit.db`. Timetables: ATM/AMAT GTFS from the
+See [docs/BUILDING.md](docs/BUILDING.md): building, tests, screenshots, transit data, releases and
+F-Droid. Timetables: ATM/AMAT GTFS from the
 [Comune di Milano open data portal](https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs)
 (CC BY 4.0) and Trenord's GTFS from [Regione Lombardia's open data](https://www.dati.lombardia.it/),
 both via the [Mobility Database](https://mobilitydatabase.org/).

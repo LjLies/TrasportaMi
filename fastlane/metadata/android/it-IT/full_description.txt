@@ -1,0 +1,21 @@
+Un compagno di viaggio per i mezzi pubblici di Milano.
+
+<b>Fermate e stazioni intorno a te</b>
+<ul>
+<li>Le fermate e le stazioni più vicine, ognuna con una piccola freccia che gira con il telefono per indicare la strada.</li>
+<li>In ordine di distanza, o di prima partenza che fai ancora in tempo a prendere a piedi, al tuo passo.</li>
+<li>Tempi d'attesa in tempo reale per bus e tram, partenze e ritardi dei treni (anche Trenord e Ferrovienord) e attese medie secondo gli orari ufficiali per la metropolitana.</li>
+<li>Cerca qualsiasi fermata o stazione per nome.</li>
+<li>Segui una partenza in una notifica con il conto alla rovescia e la distanza che manca; si chiude da sola quando arrivi alla fermata.</li>
+</ul>
+
+<b>Il tuo biglietto cartaceo</b>
+<ul>
+<li>Avvicina al telefono (NFC) un biglietto cartaceo ricaricabile di Milano per vedere il viaggio in corso con il conto alla rovescia, le corse ancora da usare, dove è stato caricato e le ultime validazioni.</li>
+<li>Un promemoria qualche minuto prima che il biglietto scada e, se vuoi, una notifica con il conto alla rovescia.</li>
+<li>Le stazioni che l'app non conosce ancora puoi indicarle tu, per condividerle con tutti.</li>
+</ul>
+
+La lettura dei biglietti viene da un'analisi indipendente ed è sperimentale. I tempi d'attesa vengono da siti pubblici che non sono servizi ufficiali per le app, quindi possono cambiare o smettere di funzionare.
+
+TrasportaMi è un progetto indipendente, non affiliato ad ATM, Trenord, al Comune di Milano o ad altri operatori. Funziona senza Google Play Services. In italiano e in inglese.

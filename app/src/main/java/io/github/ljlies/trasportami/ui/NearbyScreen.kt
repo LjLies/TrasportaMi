@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Subway
 import androidx.compose.material.icons.filled.Train
@@ -65,10 +66,12 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +97,7 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 @Composable
 fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInsets) {
     val context = LocalContext.current
@@ -125,7 +129,6 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
     val declination = remember(state.location?.latitude?.roundToInt(), state.location?.longitude?.roundToInt()) {
         state.location?.let { Compass.declination(it) } ?: 0f
     }
-    var confirm by remember { mutableStateOf<Pair<StopView, DepartureRow>?>(null) }
     var pendingFollow by remember { mutableStateOf<Tracked?>(null) }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Follow anyway: without the permission the departure is still tracked, just quietly
@@ -144,8 +147,9 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
     }
     val listState = rememberLazyListState()
     LaunchedEffect(listState) {
+        // Only cards that stay on screen for a moment get live data: a quick fling fetches nothing
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long }.toSet() }
-            .distinctUntilChanged().collect { vm.setVisible(it) }
+            .distinctUntilChanged().debounce(800).collect { vm.setVisible(it) }
     }
     LaunchedEffect(listState) {
         snapshotFlow {
@@ -158,30 +162,19 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
         state = state, hasPermission = hasPermission, heading = heading?.let { it + declination },
         insets = insets, onSettings = onSettings,
         onAskPermission = { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
-        onSort = vm::setSort, onRow = { s, r -> confirm = s to r },
+        onSort = vm::setSort,
+        onFollow = { stop, row ->
+            val est = row.catchable(stop.walkMin) ?: row.estimates.firstOrNull()
+            if (est != null) follow(Tracked(
+                stopName = stop.stop.name, stopCode = stop.stop.code, isTrain = stop.stop.mode and Mode.TRAIN != 0,
+                lat = stop.stop.lat, lon = stop.stop.lon, line = row.line.short, headsign = row.headsign,
+                departure = Instant.now().plusSeconds((est.inMinutes * 60).toLong()), train = est.train,
+                estimated = est.kind == Kind.AVERAGE,
+            ))
+        },
         onQuery = vm::search, listState = listState,
     )
 
-    confirm?.let { (stop, row) ->
-        val est = row.catchable(stop.walkMin) ?: row.estimates.firstOrNull()
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text(stringResource(R.string.track_dialog_title, row.line.short.ifEmpty { "🚆" }, row.headsign)) },
-            text = { Text(stringResource(R.string.track_dialog_text, stop.stop.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = null
-                    if (est != null) follow(Tracked(
-                        stopName = stop.stop.name, stopCode = stop.stop.code, isTrain = stop.stop.mode and Mode.TRAIN != 0,
-                        lat = stop.stop.lat, lon = stop.stop.lon, line = row.line.short, headsign = row.headsign,
-                        departure = Instant.now().plusSeconds((est.inMinutes * 60).toLong()), train = est.train,
-                        estimated = est.kind == Kind.AVERAGE,
-                    ))
-                }) { Text(stringResource(R.string.track_start)) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
 }
 
 /** First visit: where live waiting times come from. */
@@ -215,7 +208,7 @@ fun NearbyScaffold(
     onSettings: () -> Unit,
     onAskPermission: () -> Unit,
     onSort: (Boolean) -> Unit,
-    onRow: (StopView, DepartureRow) -> Unit,
+    onFollow: (StopView, DepartureRow) -> Unit,
     onQuery: (String?) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -276,7 +269,14 @@ fun NearbyScaffold(
                 state.location == null -> item { Hint(stringResource(R.string.locating)) }
                 state.stops.isEmpty() && state.updatedAt > 0 -> item { Hint(stringResource(R.string.no_stops)) }
             }
-            items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest) { onRow(s, it) } }
+            items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest) { onFollow(s, it) } }
+            if (!searching && !state.sortBySoonest && state.complete && state.stops.isNotEmpty()) item {
+                Text(
+                    stringResource(R.string.list_end), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline, modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -298,7 +298,8 @@ private fun modeIcon(mode: Int) = when {
 }
 
 @Composable
-private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onRow: (DepartureRow) -> Unit) {
+private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onFollow: (DepartureRow) -> Unit) {
+    var open by remember(s.stop.id) { mutableStateOf<String?>(null) }
     SoftCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
@@ -325,7 +326,11 @@ private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onRow:
             }
         }
         val rows = if (soonestFirst) s.rows.sortedBy { it.catchable(s.walkMin)?.inMinutes ?: Double.MAX_VALUE } else s.rows
-        for (r in rows.take(6)) DepartureLine(r, s.walkMin) { onRow(r) }
+        for (r in rows.take(6)) {
+            val key = r.line.short + "/" + r.headsign
+            DepartureLine(r, s.walkMin) { open = if (open == key) null else key }
+            androidx.compose.animation.AnimatedVisibility(open == key) { DepartureDetails(r, s.walkMin) { onFollow(r) } }
+        }
         if (s.rows.isEmpty()) Text(
             stringResource(if (s.live == Live.LOADING) R.string.loading else R.string.no_service_soon),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -357,12 +362,51 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
             WaitText(first, if (reachable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)
             if (!reachable && catchable != null) {
                 Text(
-                    stringResource(R.string.then_catch, waitString(catchable)), style = MaterialTheme.typography.labelSmall,
+                    stringResource(R.string.reachable_on_foot, waitString(catchable)), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else if (first.kind == Kind.TRAIN) r.estimates.getOrNull(1)?.let {
                 Text(waitString(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+/** A line unfolded: its next departures, how often it runs, when to leave, and Follow. */
+@Composable
+private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(start = 50.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val small = MaterialTheme.typography.bodySmall
+        val soft = MaterialTheme.colorScheme.onSurfaceVariant
+        val trains = r.estimates.filter { it.kind == Kind.TRAIN }
+        for (t in trains.take(4)) {
+            val parts = listOfNotNull(
+                waitString(t),
+                t.platform?.let { stringResource(R.string.platform, it) },
+                t.train?.let { stringResource(R.string.train_number, it) },
+            )
+            Text(parts.joinToString(" · "), style = small, color = soft,
+                textDecoration = if (t.cancelled) TextDecoration.LineThrough else null)
+        }
+        r.headwayMin?.let { Text(stringResource(R.string.runs_every, it.roundToInt().coerceAtLeast(1)), style = small, color = soft) }
+        if (r.estimates.any { it.kind == Kind.AVERAGE } && r.estimates.none { it.kind == Kind.LIVE }) {
+            Text(stringResource(R.string.average_note), style = small, color = soft)
+        }
+        r.catchable(walkMin)?.takeIf { it.kind != Kind.AVERAGE }?.let { c ->
+            val spare = (c.inMinutes - walkMin).roundToInt()
+            Text(
+                if (spare <= 0) stringResource(R.string.leave_now)
+                else stringResource(R.string.leave_in, spare),
+                style = small, color = soft,
+            )
+        }
+        FilledTonalButton(onClick = onFollow, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            Icon(Icons.Filled.NotificationsActive, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.track_start))
         }
     }
 }

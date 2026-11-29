@@ -25,8 +25,8 @@ android {
         applicationId = "io.github.ljlies.trasportami"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0-beta1"
         // Where station contributions are filed (prefilled GitHub issue)
         buildConfigField("String", "ISSUES_URL", "\"https://github.com/LjLies/TrasportaMi/issues/new\"")
         buildConfigField("String", "SOURCE_URL", "\"https://github.com/LjLies/TrasportaMi\"")
@@ -38,6 +38,15 @@ android {
     }
 
     signingConfigs {
+        // Debug builds are signed with the key in the repository, so debug APKs built anywhere (here,
+        // on CI, on another machine) update each other. It's the standard throwaway debug key
+        // (password "android"), not a secret.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (releaseStoreFile != null) {
             create("release") {
                 storeFile = file(releaseStoreFile)

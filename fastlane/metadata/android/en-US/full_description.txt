@@ -1,0 +1,21 @@
+A friendly companion for Milan's public transport.
+
+<b>Stops and stations around you</b>
+<ul>
+<li>The nearest stops and stations, each with a small arrow that turns with the phone to show the way.</li>
+<li>Sorted by distance, or by the first departure you can still reach on foot at your walking pace.</li>
+<li>Live waiting times for buses and trams, live departures and delays for trains (including Trenord and Ferrovienord), and average waits from the official timetables for the metro.</li>
+<li>Search any stop or station by name.</li>
+<li>Follow a departure in a notification with a countdown and the distance left; it closes by itself when you reach the stop.</li>
+</ul>
+
+<b>Your paper ticket</b>
+<ul>
+<li>Hold a Milan rechargeable paper ticket to the phone (NFC) to see the journey in progress with a countdown, the rides still to use, where it was loaded and its last taps.</li>
+<li>A reminder a few minutes before the ticket expires, and an optional countdown notification.</li>
+<li>Stations the app doesn't know yet can be named by you, to share with everyone.</li>
+</ul>
+
+Ticket decoding comes from independent reverse engineering and is experimental. Waiting times come from public websites that aren't official services for apps, so they can change or stop working.
+
+TrasportaMi is an independent project, not affiliated with ATM, Trenord, the Comune di Milano or any other operator. It works without Google Play Services. In English and Italian.

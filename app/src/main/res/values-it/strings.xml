@@ -156,8 +156,8 @@
     <string name="tab_nearby">Vicino a te</string>
     <string name="tab_ticket">Biglietto</string>
     <string name="nearby_title">Vicino a te</string>
-    <string name="sort_closest">Più vicine</string>
-    <string name="sort_soonest">Partenze prima</string>
+    <string name="sort_closest">Per distanza</string>
+    <string name="sort_soonest">Per partenza</string>
     <string name="location_needed">Per mostrare le fermate e le stazioni intorno a te, TrasportaMi ha bisogno della tua posizione. Resta sul telefono.</string>
     <string name="location_allow">Consenti la posizione</string>
     <string name="locating">Sto cercando dove sei…</string>
@@ -170,10 +170,7 @@
     <string name="wait_cancelled">soppressa</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">dalle %1$s</string>
-    <string name="then_catch">prenderesti %1$s</string>
-    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo. Tocca una linea per seguirla.</string>
-    <string name="track_dialog_title">%1$s → %2$s</string>
-    <string name="track_dialog_text">Seguire questa partenza da %1$s in una notifica mentre ci vai, con il conto alla rovescia e la distanza che manca?</string>
+    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo. Tocca una linea per i dettagli e per seguirla.</string>
     <string name="track_start">Segui</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -198,6 +195,14 @@
     <string name="search_close">Chiudi la ricerca</string>
     <string name="search_none">Nessuna fermata o stazione con quel nome.</string>
     <string name="no_service_soon">Nessuna partenza nelle prossime ore.</string>
-    <string name="legend_soonest">Fermate entro un quarto d\'ora a piedi, in ordine di prima partenza che fai ancora in tempo a prendere.</string>
+    <string name="legend_soonest">Fermate entro un quarto d\'ora a piedi, in ordine di prima partenza raggiungibile a piedi.</string>
     <string name="track_started">Segui %1$s → %2$s nelle notifiche</string>
+    <string name="reachable_on_foot">raggiungibile a piedi: %1$s</string>
+    <string name="platform">binario %1$s</string>
+    <string name="train_number">treno %1$s</string>
+    <string name="runs_every">A quest\'ora passa circa ogni %1$d min</string>
+    <string name="average_note">Nessun tempo reale: ≈ è l\'attesa media secondo l\'orario</string>
+    <string name="leave_now">Parti adesso per arrivare in tempo</string>
+    <string name="list_end">Per le fermate più lontane, cercale per nome.</string>
+    <string name="leave_in">Parti entro %1$d min per arrivare in tempo</string>
 </resources>

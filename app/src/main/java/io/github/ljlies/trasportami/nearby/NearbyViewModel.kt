@@ -49,6 +49,8 @@ data class NearbyState(
     val updatedAt: Long = 0,
     /** Non-null while searching by name. */
     val query: String? = null,
+    /** The distance list has reached its end. */
+    val complete: Boolean = false,
 )
 
 /**
@@ -117,10 +119,10 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         fetchLive(targets())
     }
 
-    /** The list scrolled near its end: show more stops. */
+    /** The list scrolled near its end: show more stops, up to [CLOSEST_MAX]. */
     fun loadMore() {
-        if (_state.value.query != null || _state.value.sortBySoonest) return
-        shown += PAGE
+        if (_state.value.query != null || _state.value.sortBySoonest || shown >= CLOSEST_MAX) return
+        shown = minOf(shown + PAGE, CLOSEST_MAX)
         reload()
     }
 
@@ -220,7 +222,7 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value.sortBySoonest -> views.sortedBy { it.soonest }
                 else -> views.sortedBy { it.distanceM }
             }
-            _state.update { it.copy(stops = sorted, updatedAt = System.currentTimeMillis()) }
+            _state.update { it.copy(stops = sorted, updatedAt = System.currentTimeMillis(), complete = shown >= CLOSEST_MAX) }
         }
     }
 
@@ -253,6 +255,8 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val PAGE = 15
+        /** The distance list stops here (search finds anything further), to go easy on ATM. */
+        const val CLOSEST_MAX = 40
         const val SOONEST_MAX = 25
         const val SOONEST_WALK_MIN = 15.0
     }
