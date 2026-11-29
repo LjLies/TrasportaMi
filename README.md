@@ -75,12 +75,13 @@ towards each one:
 - **average waits** where there's no live time (the metro, or when live data is unavailable),
   worked out from the official timetables' departures per hour on weekdays, Saturdays and
   Sundays/holidays; trains fall back to their timetable;
-- tap a line to **follow that departure** in an ongoing notification with a countdown and the
-  distance left, closing by itself when you reach the stop (optional).
+- tap a line to unfold its next departures, how often it runs and when to leave, and to
+  **follow that departure** in an ongoing notification with a countdown and the distance left,
+  closing by itself when you reach the stop (optional).
 
 The first time, a short screen explains where live waiting times come from, with an
-"Understood" button (or "Continue without live times"). GiroMilano and ViaggiaTreno aren't
-official services for apps: their own terms of use apply, and they may change or stop working at
+"Understood" button (or "Continue without live times"). GiroMilano, ATM's homepage and
+ViaggiaTreno aren't official services for apps: their own terms of use apply, and they may change or stop working at
 any time. ATM's waiting times are requested from inside GiroMilano's page in Android's system
 WebView, which is how they're available to a phone; **Settings → Waiting times test** checks this
 on a given phone.
