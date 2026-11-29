@@ -4,13 +4,14 @@
 package io.github.ljlies.trasportami.realtime
 
 import io.github.ljlies.trasportami.transit.TransitDb
-import org.json.JSONArray
-import org.json.JSONObject
 
 /** How a metro line (or one direction of it) is running. */
 enum class Severity { OK, WARN, ALERT }
 
-/** One direction of a metro line, with ATM's own wording of its status ("Regolare", …). */
+/**
+ * One direction of a metro line, with ATM's own wording of its status ("Regolare", …). An empty
+ * [label] means the whole line.
+ */
 data class MetroDirection(val label: String, val text: String) {
     val severity: Severity get() = MetroStatus.severity(text)
 }
@@ -36,40 +37,55 @@ data class MetroLine(val line: String, val directions: List<MetroDirection>) {
     }
 }
 
-/** The metro lines' status from GiroMilano (the same data as ATM's website). */
-object MetroStatus {
-    const val PATH = "/proxy.tpportal/api/tpPortal/tpl/atm/sm"
+/** The metro lines' status as on ATM's website, and its message about them, if any. */
+data class MetroReport(val lines: List<MetroLine>, val message: String?)
 
-    /** "Regolare" is fine; suspended or interrupted sections are serious; anything else is a warning. */
+/**
+ * The metro lines' status, from the table on ATM's homepage: one status per line, in ATM's
+ * words, and a message row that explains disruptions. The page answers ordinary requests.
+ */
+object MetroStatus {
+    const val HOMEPAGE = "https://www.atm.it/it/Pagine/default.aspx"
+
+    /** "Regolare" is fine; suspended, interrupted or closed is serious; anything else is a warning. */
     fun severity(text: String): Severity {
         val s = text.lowercase()
         return when {
-            s.isBlank() || s.contains("regolare") -> Severity.OK
+            s.isBlank() || s.trim() == "regolare" -> Severity.OK
             listOf("sospes", "interrott", "chius", "ferm").any { s.contains(it) } -> Severity.ALERT
             else -> Severity.WARN
         }
     }
 
-    private fun JSONObject.field(name: String): Any? =
-        keys().asSequence().firstOrNull { it.equals(name, ignoreCase = true) }?.let { opt(it) }
+    private val STATUS = Regex("""_lb_(M\d)_Stato"[^>]*>(.*?)</""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val MESSAGE = Regex("""StatusLinee_Messaggio"[^>]*>\s*<td[^>]*>(.*?)</td>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 
-    private fun JSONObject.text(name: String): String = (field(name) as? String)?.trim() ?: ""
+    /** The status table from ATM's homepage HTML, or null if it isn't there. */
+    fun parseHomepage(html: String): MetroReport? {
+        val lines = STATUS.findAll(html).map { m ->
+            MetroLine(m.groupValues[1].uppercase(), listOf(MetroDirection("", GiroMilano.plain(m.groupValues[2]))))
+        }.distinctBy { it.line }.sortedBy { it.line }.toList()
+        if (lines.isEmpty()) return null
+        val message = MESSAGE.find(html)?.groupValues?.get(1)?.let { GiroMilano.plain(it) }?.takeIf { it.isNotBlank() }
+        return MetroReport(lines, message)
+    }
 
-    /** Lines in order (M1…M5), or null if [json] isn't the status list. */
-    fun parse(json: String): List<MetroLine>? = try {
-        val a = JSONArray(json)
-        (0 until a.length()).mapNotNull { i ->
-            val o = a.optJSONObject(i) ?: return@mapNotNull null
-            val name = o.text("descrizioneField").uppercase().replace(" ", "")
-            if (name.isEmpty()) return@mapNotNull null
-            val dirs = (o.field("direzioniField") as? JSONArray)?.let { d ->
-                (0 until d.length()).mapNotNull { j ->
-                    d.optJSONObject(j)?.let { MetroDirection(GiroMilano.plain(it.text("descrizioneField")), GiroMilano.plain(it.text("statoField"))) }
-                }
-            } ?: emptyList()
-            MetroLine(if (name.startsWith("M")) name else "M$name", dirs)
-        }.sortedBy { it.line }
-    } catch (e: Exception) {
-        null
+    @Volatile private var cached: Pair<Long, MetroReport>? = null
+
+    /** The current status (cached for [maxAgeMs]), or null if the page can't be had. */
+    fun fetch(maxAgeMs: Long = 120_000): MetroReport? {
+        cached?.let { (t, r) -> if (System.currentTimeMillis() - t < maxAgeMs) return r }
+        return try {
+            val conn = java.net.URL(HOMEPAGE).openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("User-Agent", "TrasportaMi/${io.github.ljlies.trasportami.BuildConfig.VERSION_NAME} (Android; ${io.github.ljlies.trasportami.BuildConfig.SOURCE_URL})")
+            if (conn.responseCode != 200) null
+            else parseHomepage(conn.inputStream.bufferedReader().use { it.readText() })?.also {
+                cached = System.currentTimeMillis() to it
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 }

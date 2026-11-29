@@ -55,7 +55,7 @@ data class NearbyState(
     /** The distance list has reached its end. */
     val complete: Boolean = false,
     /** The metro lines' status, when known. */
-    val metro: List<io.github.ljlies.trasportami.realtime.MetroLine>? = null,
+    val metro: io.github.ljlies.trasportami.realtime.MetroReport? = null,
 )
 
 /**
@@ -157,11 +157,11 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The metro status, once a minute at most (GiroMilano caches it). */
+    /** The metro status from ATM's website, every two minutes at most (it's cached). */
     private fun fetchMetro() {
         if (!live) return
         viewModelScope.launch {
-            GiroMilano.get(getApplication()).metroStatus()?.let { m ->
+            withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.MetroStatus.fetch() }?.let { m ->
                 _state.update { it.copy(metro = m) }
                 rebuild()
             }
@@ -263,7 +263,7 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
             s, d,
             loc?.let { Geo.bearing(it.latitude, it.longitude, s.lat, s.lon) } ?: 0.0,
             if (d.isNaN()) 0.0 else Geo.walkMinutes(d, kmh),
-            Departures.rows(s, db.linesAt(s), now, atm[s.id], boards[s.id], schedule, _state.value.metro), liveState,
+            Departures.rows(s, db.linesAt(s), now, atm[s.id], boards[s.id], schedule, _state.value.metro?.lines), liveState,
         )
     }
 

@@ -56,33 +56,6 @@ class GiroMilano private constructor(private val context: Context) {
         return waits
     }
 
-    private var metro: Pair<Long, List<MetroLine>>? = null
-
-    /** Whether a plain request gets the metro status (null: not tried yet). */
-    @Volatile private var plainMetro: Boolean? = null
-
-    /**
-     * The metro lines' status, or null if it can't be had right now. Tries an ordinary request
-     * first, and the WebView only if that's turned away.
-     */
-    suspend fun metroStatus(maxAgeMs: Long = 60_000): List<MetroLine>? {
-        metro?.let { (t, m) -> if (System.currentTimeMillis() - t < maxAgeMs) return m }
-        if (plainMetro != false) {
-            val plain = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { plainGet(MetroStatus.PATH) }
-                ?.let { MetroStatus.parse(it) }?.takeIf { it.isNotEmpty() }
-            plainMetro = plain != null
-            if (plain != null) {
-                metro = System.currentTimeMillis() to plain
-                return plain
-            }
-        }
-        if (!ensureReady()) return null
-        val text = parallel.withPermit { request(MetroStatus.PATH) } ?: return null
-        val lines = MetroStatus.parse(text)?.takeIf { it.isNotEmpty() } ?: return null
-        metro = System.currentTimeMillis() to lines
-        return lines
-    }
-
     private suspend fun ensureReady(): Boolean {
         main.removeCallbacks(releaseLater)
         main.postDelayed(releaseLater, IDLE_MS)
@@ -127,17 +100,6 @@ class GiroMilano private constructor(private val context: Context) {
         pending.remove(id)
         if (text == null) synchronized(this) { ready = null } // reload the page next time
         return text
-    }
-
-    private fun plainGet(path: String): String? = try {
-        val conn = java.net.URL("https://giromilano.atm.it$path").openConnection() as java.net.HttpURLConnection
-        conn.connectTimeout = 10_000
-        conn.readTimeout = 10_000
-        conn.setRequestProperty("Accept", "application/json")
-        conn.setRequestProperty("User-Agent", "TrasportaMi/${io.github.ljlies.trasportami.BuildConfig.VERSION_NAME} (Android; ${io.github.ljlies.trasportami.BuildConfig.SOURCE_URL})")
-        if (conn.responseCode == 200) conn.inputStream.bufferedReader().use { it.readText() } else null
-    } catch (e: Exception) {
-        null
     }
 
     /** Drops the WebView (after a while without requests). */

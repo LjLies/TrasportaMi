@@ -384,8 +384,6 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
                     stringResource(R.string.reachable_on_foot, waitString(catchable)), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else if (first.kind == Kind.TRAIN) r.estimates.getOrNull(1)?.let {
-                Text(waitString(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -425,7 +423,8 @@ private fun StatusPill(sev: io.github.ljlies.trasportami.realtime.Severity, text
  * every line and direction.
  */
 @Composable
-private fun MetroStrip(lines: List<io.github.ljlies.trasportami.realtime.MetroLine>) {
+private fun MetroStrip(report: io.github.ljlies.trasportami.realtime.MetroReport) {
+    val lines = report.lines
     var open by remember { mutableStateOf(false) }
     val troubled = lines.filter { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }
     SoftCard(
@@ -451,11 +450,12 @@ private fun MetroStrip(lines: List<io.github.ljlies.trasportami.realtime.MetroLi
         // Lines with trouble are always spelled out; tapping shows every direction
         for (l in if (open) lines else troubled) for (d in l.directions.filter { open || it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("${l.line} → ${d.label}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+                Text(if (d.label.isEmpty()) l.line else "${l.line} → ${d.label}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 StatusPill(d.severity, statusText(d.text))
             }
         }
+        report.message?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin("", it)) }
     }
 }
 
@@ -487,7 +487,8 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
         val small = MaterialTheme.typography.bodySmall
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
         r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
-            stringResource(R.string.metro_direction_status, r.line.short, it.label.ifEmpty { r.headsign }, statusText(it.text)), "")) }
+            if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
+            else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
         for (n in r.notices) Notice(n)
         val trains = r.estimates.filter { it.kind == Kind.TRAIN }
         for (t in trains.take(4)) {

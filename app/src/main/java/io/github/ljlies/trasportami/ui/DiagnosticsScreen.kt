@@ -46,8 +46,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     var plain by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var web by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var page by remember { mutableStateOf<AtmProbe.Result?>(null) }
-    var metroPlain by remember { mutableStateOf<AtmProbe.Result?>(null) }
-    var metroPage by remember { mutableStateOf<AtmProbe.Result?>(null) }
+    var metro by remember { mutableStateOf<AtmProbe.Result?>(null) }
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.diag_title), onBack) }) { padding ->
         Column(
@@ -68,13 +67,12 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 )
             }
             Button(enabled = !running && stop.isNotEmpty(), onClick = {
-                running = true; plain = null; web = null; page = null; metroPlain = null; metroPage = null
+                running = true; plain = null; web = null; page = null; metro = null
                 scope.launch {
                     plain = withContext(Dispatchers.IO) { AtmProbe.run(stop) }
                     web = AtmProbe.runWebView(context, stop)
                     page = AtmProbe.runWebViewPage(context, stop)
-                    metroPlain = withContext(Dispatchers.IO) { AtmProbe.runMetro() }
-                    metroPage = AtmProbe.runMetroPage(context)
+                    metro = withContext(Dispatchers.IO) { AtmProbe.runMetro() }
                     running = false
                 }
             }) { Text(stringResource(R.string.diag_run)) }
@@ -82,8 +80,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             plain?.let { ProbeCard(stringResource(R.string.diag_plain), it) }
             web?.let { ProbeCard(stringResource(R.string.diag_webview), it) }
             page?.let { ProbeCard(stringResource(R.string.diag_webview_page), it) }
-            metroPlain?.let { ProbeCard(stringResource(R.string.diag_metro_plain), it) }
-            metroPage?.let { ProbeCard(stringResource(R.string.diag_metro_page), it) }
+            metro?.let { ProbeCard(stringResource(R.string.diag_metro), it) }
         }
     }
 }

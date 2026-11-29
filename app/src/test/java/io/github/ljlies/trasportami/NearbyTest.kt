@@ -194,25 +194,27 @@ class NearbyTest {
 
     @Test
     fun metroStatus() {
-        val json = """[{"descrizioneField":"M2","direzioniField":[
-              {"descrizioneField":"Assago Milanofiori Forum / Abbiategrasso","statoField":"Tratta sospesa"},
-              {"descrizioneField":"Gessate / Cologno Nord","statoField":"Regolare"}]},
-            {"DescrizioneField":"M1","DirezioniField":[{"DescrizioneField":"Sesto 1° Maggio FS","StatoField":"Regolare"}]},
-            {"descrizioneField":"M5","direzioniField":[{"descrizioneField":"Bignami","statoField":"Circolazione rallentata"}]}]"""
-        val m = io.github.ljlies.trasportami.realtime.MetroStatus.parse(json)!!
-        assertEquals(listOf("M1", "M2", "M5"), m.map { it.line })
-        assertEquals(io.github.ljlies.trasportami.realtime.Severity.OK, m[0].severity)
-        assertEquals(io.github.ljlies.trasportami.realtime.Severity.ALERT, m[1].severity)
-        assertEquals(io.github.ljlies.trasportami.realtime.Severity.WARN, m[2].severity)
-        // Direction matched by the timetable's destination
-        assertEquals("Tratta sospesa", m[1].towards("Abbiategrasso")!!.text)
-        assertEquals("Regolare", m[1].towards("Cologno Nord")!!.text)
-        assertNull(io.github.ljlies.trasportami.realtime.MetroStatus.parse("<html>Access Denied</html>"))
-        // Nearby metro station: only the troubled direction gets a status
+        val html = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
+        val r = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(html)!!
+        assertEquals(listOf("M1", "M2", "M3", "M4", "M5"), r.lines.map { it.line })
+        assertEquals("Regolare", r.lines[0].directions.single().text)
+        assertEquals("Circolazione rallentata", r.lines[4].directions.single().text)
+        assertEquals(io.github.ljlies.trasportami.realtime.Severity.WARN, r.lines[4].severity)
+        assertTrue(r.message!!.startsWith("M5: circolazione rallentata"))
+        assertTrue(r.message!!.contains("\nSi prevede"))
+        assertEquals(io.github.ljlies.trasportami.realtime.Severity.ALERT, io.github.ljlies.trasportami.realtime.MetroStatus.severity("Tratta sospesa"))
+        assertNull(io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage("<html>Access Denied</html>"))
+        // A line-wide status marks every direction of the line at a nearby station
         val db = TransitDb.get(RuntimeEnvironment.getApplication())
         val domo = db.stopsNear(45.4799, 9.1617, 500.0).first { it.name == "Domodossola" }
-        val rows = Departures.rows(domo, db.linesAt(domo), wednesday, metro = m)
-        assertEquals("Circolazione rallentata", rows.first { it.headsign == "Bignami" }.status?.text)
-        assertNull(rows.first { it.headsign != "Bignami" }.status)
+        val rows = Departures.rows(domo, db.linesAt(domo), wednesday, metro = r.lines)
+        assertTrue(rows.all { it.status?.text == "Circolazione rallentata" })
+        // Per-direction statuses (if ATM ever gives them) stay on their direction
+        val dirs = listOf(io.github.ljlies.trasportami.realtime.MetroLine("M5", listOf(
+            io.github.ljlies.trasportami.realtime.MetroDirection("Bignami", "Rallentata"),
+            io.github.ljlies.trasportami.realtime.MetroDirection("San Siro Stadio", "Regolare"))))
+        val rows2 = Departures.rows(domo, db.linesAt(domo), wednesday, metro = dirs)
+        assertEquals("Rallentata", rows2.first { it.headsign == "Bignami" }.status?.text)
+        assertNull(rows2.first { it.headsign != "Bignami" }.status)
     }
 }
