@@ -43,7 +43,8 @@ object Departures {
             val tripsNow = group.sumOf { it.tripsAt(Schedules.dayType(now.toLocalDate()), now.hour) }
             val headway = if (tripsNow > 0) 60.0 / tripsNow else null
             val live = atm?.firstOrNull { it.line.equals(short, ignoreCase = true) }
-            val headsign = live?.direction?.takeIf { it.isNotEmpty() }
+            // ATM's "Direction" is often just 0 or 1: only a real name beats the timetable's
+            val headsign = live?.direction?.takeIf { d -> d.any { it.isLetter() } }
                 ?: group.maxBy { it.tripsAt(Schedules.dayType(now.toLocalDate()), now.hour) }.headsign
             val liveEstimate = live?.let {
                 when {

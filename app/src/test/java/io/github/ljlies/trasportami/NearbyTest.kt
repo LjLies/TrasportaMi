@@ -138,13 +138,35 @@ class NearbyTest {
         val db = TransitDb.get(RuntimeEnvironment.getApplication())
         val stop = db.stopsNear(45.4608, 9.1832, 100.0).first { it.code == "11484" }
         val atm = GiroMilano.parse("""{"Lines":[{"Line":{"LineCode":"2"},"Direction":"P.le Negrelli","WaitMessage":"8 min"},
-            {"Line":{"LineCode":"3"},"Direction":"Gratosoglio","WaitMessage":"in arrivo"}]}""")
+            {"Line":{"LineCode":"3"},"Direction":"1","WaitMessage":"in arrivo"}]}""")
         val rows = Departures.rows(stop, db.linesAt(stop), wednesday, atm = atm)
         // Sorted by expected wait: arriving, then the 14's average, then the live 8 min
         assertEquals(listOf("3", "14", "2"), rows.map { it.line.short })
         assertTrue(rows[0].estimates.single().arriving)
+        assertEquals("Gratosoglio", rows[0].headsign) // ATM's "1" isn't a destination
         assertEquals(Kind.AVERAGE, rows[1].estimates.single().kind) // no live time for the 14
         assertNotNull(rows[1].headwayMin)
         assertEquals("P.le Negrelli", rows[2].headsign) // ATM's direction text wins
+    }
+
+    @Test
+    fun searchByName() {
+        val db = TransitDb.get(RuntimeEnvironment.getApplication())
+        assertEquals("p ta romana", TransitDb.normalize("P.ta Romàna"))
+        val r = db.search("domodossola", 45.48, 9.16).map { it.name }
+        assertTrue(r.toString(), "Domodossola" in r && "Milano Domodossola" in r)
+        // Stations before stop poles of the same name
+        assertTrue(r.indexOf("Domodossola") < r.indexOf("Domodossola FN M5"))
+        assertTrue(db.search("centrale", null, null).any { it.name == "Milano Centrale" })
+        assertTrue(db.search("  ", null, null).isEmpty())
+    }
+
+    @Test
+    fun nearestWidensTheSearch() {
+        val db = TransitDb.get(RuntimeEnvironment.getApplication())
+        val near = db.nearest(45.4799, 9.1617, 60)
+        assertEquals(60, near.size)
+        val d = near.map { Geo.distance(45.4799, 9.1617, it.lat, it.lon) }
+        assertEquals(d.sorted(), d)
     }
 }

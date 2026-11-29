@@ -171,7 +171,7 @@
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">dalle %1$s</string>
     <string name="then_catch">prenderesti %1$s</string>
-    <string name="nearby_legend">I tempi in grassetto sono in tempo reale; ≈ è l\'attesa media secondo l\'orario (metro, o quando non c\'è il tempo reale); per i treni l\'orario e il ritardo (+ minuti). Tocca una linea per seguirla in una notifica mentre vai alla fermata.</string>
+    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo. Tocca una linea per seguirla.</string>
     <string name="track_dialog_title">%1$s → %2$s</string>
     <string name="track_dialog_text">Seguire questa partenza da %1$s in una notifica mentre ci vai, con il conto alla rovescia e la distanza che manca?</string>
     <string name="track_start">Segui</string>
@@ -193,4 +193,11 @@
     <string name="walking_fast">Svelto (5,5 km/h)</string>
     <string name="settings_arrival">Smetti di seguire all\'arrivo</string>
     <string name="settings_arrival_desc">Chiudi la notifica della partenza che stai seguendo quando arrivi alla fermata</string>
+    <string name="search">Cerca fermate e stazioni</string>
+    <string name="search_hint">Fermata o stazione</string>
+    <string name="search_close">Chiudi la ricerca</string>
+    <string name="search_none">Nessuna fermata o stazione con quel nome.</string>
+    <string name="no_service_soon">Nessuna partenza nelle prossime ore.</string>
+    <string name="legend_soonest">Fermate entro un quarto d\'ora a piedi, in ordine di prima partenza che fai ancora in tempo a prendere.</string>
+    <string name="track_started">Segui %1$s → %2$s nelle notifiche</string>
 </resources>

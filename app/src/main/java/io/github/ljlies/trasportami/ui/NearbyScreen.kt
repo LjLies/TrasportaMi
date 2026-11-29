@@ -22,10 +22,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Settings
@@ -40,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
@@ -57,6 +62,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -116,12 +126,40 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
         state.location?.let { Compass.declination(it) } ?: 0f
     }
     var confirm by remember { mutableStateOf<Pair<StopView, DepartureRow>?>(null) }
+    var pendingFollow by remember { mutableStateOf<Tracked?>(null) }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        // Follow anyway: without the permission the departure is still tracked, just quietly
+        pendingFollow?.let { t -> TrackingService.start(context, t) }
+        pendingFollow = null
+    }
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    fun follow(t: Tracked) {
+        android.widget.Toast.makeText(context, resources.getString(R.string.track_started, t.line, t.headsign), android.widget.Toast.LENGTH_SHORT).show()
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingFollow = t
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else TrackingService.start(context, t)
+    }
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long }.toSet() }
+            .distinctUntilChanged().collect { vm.setVisible(it) }
+    }
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 4
+        }.distinctUntilChanged().filter { it }.collect { vm.loadMore() }
+    }
 
     NearbyScaffold(
         state = state, hasPermission = hasPermission, heading = heading?.let { it + declination },
         insets = insets, onSettings = onSettings,
         onAskPermission = { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
         onSort = vm::setSort, onRow = { s, r -> confirm = s to r },
+        onQuery = vm::search, listState = listState,
     )
 
     confirm?.let { (stop, row) ->
@@ -133,7 +171,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
-                    if (est != null) TrackingService.start(context, Tracked(
+                    if (est != null) follow(Tracked(
                         stopName = stop.stop.name, stopCode = stop.stop.code, isTrain = stop.stop.mode and Mode.TRAIN != 0,
                         lat = stop.stop.lat, lon = stop.stop.lon, line = row.line.short, headsign = row.headsign,
                         departure = Instant.now().plusSeconds((est.inMinutes * 60).toLong()), train = est.train,
@@ -178,20 +216,41 @@ fun NearbyScaffold(
     onAskPermission: () -> Unit,
     onSort: (Boolean) -> Unit,
     onRow: (StopView, DepartureRow) -> Unit,
+    onQuery: (String?) -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
 ) {
+    val searching = state.query != null
     Scaffold(
         contentWindowInsets = insets,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.nearby_title)) },
-                actions = { IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) } },
+                title = {
+                    if (searching) {
+                        val focus = remember { FocusRequester() }
+                        OutlinedTextField(
+                            value = state.query ?: "", onValueChange = { onQuery(it) }, singleLine = true,
+                            placeholder = { Text(stringResource(R.string.search_hint)) },
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                            shape = RoundedCornerShape(28.dp),
+                        )
+                        LaunchedEffect(Unit) { focus.requestFocus() }
+                    } else Text(stringResource(R.string.nearby_title))
+                },
+                actions = {
+                    if (searching) IconButton(onClick = { onQuery(null) }) { Icon(Icons.Filled.Close, stringResource(R.string.search_close)) }
+                    else IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Search, stringResource(R.string.search)) }
+                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 windowInsets = insets,
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
+        LazyColumn(
+            Modifier.padding(padding).fillMaxSize(), state = listState,
+            contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (!searching) item {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     SegmentedButton(!state.sortBySoonest, { onSort(false) }, SegmentedButtonDefaults.itemShape(0, 2)) {
                         Text(stringResource(R.string.sort_closest))
@@ -200,8 +259,14 @@ fun NearbyScaffold(
                         Text(stringResource(R.string.sort_soonest))
                     }
                 }
+                Text(
+                    stringResource(if (state.sortBySoonest) R.string.legend_soonest else R.string.nearby_legend),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                )
             }
             when {
+                searching -> if (state.query!!.isNotBlank() && state.stops.isEmpty()) item { Hint(stringResource(R.string.search_none)) }
                 !hasPermission -> item {
                     SoftCard(container = MaterialTheme.colorScheme.primaryContainer) {
                         Text(stringResource(R.string.location_needed))
@@ -212,12 +277,6 @@ fun NearbyScaffold(
                 state.stops.isEmpty() && state.updatedAt > 0 -> item { Hint(stringResource(R.string.no_stops)) }
             }
             items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest) { onRow(s, it) } }
-            if (state.stops.isNotEmpty()) item {
-                Text(
-                    stringResource(R.string.nearby_legend), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 8.dp),
-                )
-            }
         }
     }
 }
@@ -249,12 +308,12 @@ private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onRow:
             Column(Modifier.weight(1f)) {
                 Text(s.stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    stringResource(R.string.distance_walk, distanceText(s.distanceM), s.walkMin.roundToInt().coerceAtLeast(1)) +
-                        if (s.live == Live.FAILED) " · " + stringResource(R.string.live_unavailable) else "",
+                    (if (s.distanceM.isNaN()) "" else stringResource(R.string.distance_walk, distanceText(s.distanceM), s.walkMin.roundToInt().coerceAtLeast(1))) +
+                        if (s.live == Live.FAILED) (if (s.distanceM.isNaN()) "" else " · ") + stringResource(R.string.live_unavailable) else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (heading != null) {
+            if (heading != null && !s.distanceM.isNaN()) {
                 // Subtle arrow towards the stop, turning with the phone
                 val target = (s.bearing - heading).toFloat()
                 val angle by animateFloatAsState(target, label = "arrow")
@@ -267,7 +326,10 @@ private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onRow:
         }
         val rows = if (soonestFirst) s.rows.sortedBy { it.catchable(s.walkMin)?.inMinutes ?: Double.MAX_VALUE } else s.rows
         for (r in rows.take(6)) DepartureLine(r, s.walkMin) { onRow(r) }
-        if (s.live == Live.LOADING && s.rows.isEmpty()) Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodySmall)
+        if (s.rows.isEmpty()) Text(
+            stringResource(if (s.live == Live.LOADING) R.string.loading else R.string.no_service_soon),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

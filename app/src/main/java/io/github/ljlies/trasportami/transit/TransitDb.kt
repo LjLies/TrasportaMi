@@ -49,6 +49,45 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
             .map { it.first }
     }
 
+    /** The [count] stops nearest a point, widening the search as needed (up to [maxM] metres). */
+    fun nearest(lat: Double, lon: Double, count: Int, maxM: Double = 20_000.0): List<Stop> {
+        var r = 800.0
+        while (true) {
+            val found = stopsNear(lat, lon, r, limit = count)
+            if (found.size >= count || r >= maxM) return found
+            r = minOf(r * 2, maxM)
+        }
+    }
+
+    private val searchIndex: List<Pair<Stop, String>> by lazy {
+        db.rawQuery("SELECT id, source, code, name, lat, lon, mode FROM stops", null).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val st = Stop(c.getLong(0), Source.entries[c.getInt(1)], c.getString(2), c.getString(3), c.getDouble(4), c.getDouble(5), c.getInt(6))
+                    add(st to normalize(st.name))
+                }
+            }
+        }
+    }
+
+    /**
+     * Stops and stations whose name contains every word of [query] (ignoring case, accents and
+     * punctuation); names starting with it first, then stations, then the nearest to [lat]/[lon].
+     */
+    fun search(query: String, lat: Double?, lon: Double?, limit: Int = 40): List<Stop> {
+        val words = normalize(query).split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        val q = words.joinToString(" ")
+        return searchIndex.filter { (_, n) -> words.all { n.contains(it) } }
+            .sortedWith(compareBy(
+                { (_, n) -> if (n.startsWith(q) || n.contains(" $q")) 0 else 1 },
+                { (st, _) -> if (st.mode and (Mode.METRO or Mode.TRAIN) != 0) 0 else 1 },
+                { (st, _) -> if (lat != null && lon != null) Geo.distance(lat, lon, st.lat, st.lon) else 0.0 },
+            ))
+            .take(limit)
+            .map { it.first }
+    }
+
     fun stop(id: Long): Stop? = db.rawQuery("SELECT id, source, code, name, lat, lon, mode FROM stops WHERE id = ?", arrayOf(id.toString())).use { c ->
         if (c.moveToNext()) Stop(c.getLong(0), Source.entries[c.getInt(1)], c.getString(2), c.getString(3), c.getDouble(4), c.getDouble(5), c.getInt(6))
         else null
@@ -86,6 +125,14 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
     }
 
     companion object {
+        /** Lower case, no accents, punctuation as spaces: "P.ta Romana" -> "p ta romana". */
+        fun normalize(s: String): String =
+            java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{M}+"), "")
+                .lowercase()
+                .replace(Regex("[^a-z0-9]+"), " ")
+                .trim()
+
         private const val ASSET = "transit.db"
         @Volatile private var instance: TransitDb? = null
 

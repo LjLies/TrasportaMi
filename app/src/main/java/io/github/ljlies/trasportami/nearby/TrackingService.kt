@@ -58,6 +58,8 @@ class TrackingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var tracked: Tracked? = null
     private var distance: Double? = null
+    /** Arrival only counts after having been away from the stop (not when following from it). */
+    private var wasAway = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -68,6 +70,8 @@ class TrackingService : Service() {
         }
         val t = intent?.let { fromIntent(it) } ?: run { stopSelf(); return START_NOT_STICKY }
         tracked = t
+        wasAway = false
+        distance = null
         createChannel(this)
         val hasLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -96,7 +100,9 @@ class TrackingService : Service() {
         val d = Geo.distance(loc.latitude, loc.longitude, t.lat, t.lon)
         distance = d
         // Within ~35 m (or the fix's own accuracy, up to 60 m) counts as there
-        if (Settings(this).dismissOnArrival && d <= maxOf(35.0, minOf(loc.accuracy.toDouble(), 60.0))) {
+        val there = maxOf(35.0, minOf(loc.accuracy.toDouble(), 60.0))
+        if (d > there + 15) wasAway = true
+        if (wasAway && d <= there && Settings(this).dismissOnArrival) {
             stopSelf()
             return
         }

@@ -16,8 +16,6 @@ import io.github.ljlies.trasportami.transit.Stop
 import io.github.ljlies.trasportami.transit.TransitDb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +31,7 @@ enum class Live { NONE, LOADING, OK, FAILED }
 
 data class StopView(
     val stop: Stop,
+    /** NaN when the location isn't known (search results). */
     val distanceM: Double,
     val bearing: Double,
     val walkMin: Double,
@@ -48,45 +47,66 @@ data class NearbyState(
     val stops: List<StopView> = emptyList(),
     val sortBySoonest: Boolean = false,
     val updatedAt: Long = 0,
+    /** Non-null while searching by name. */
+    val query: String? = null,
 )
 
+/**
+ * The nearby list. By distance it is endless: more stops are added as the list scrolls, and
+ * live data is fetched only for the stops on screen. "Leaving soonest" ranks the stops within
+ * a quarter of an hour's walk, the only ones that can win. Search lists stops by name.
+ */
 class NearbyViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
+    private val db by lazy { TransitDb.get(app) }
     private val _state = MutableStateFlow(NearbyState(sortBySoonest = settings.sortBySoonest))
     val state: StateFlow<NearbyState> = _state.asStateFlow()
 
-    private var tracking: Job? = null
+    private var following: Job? = null
     private var refresher: Job? = null
+    private var searchJob: Job? = null
     private var lastQueried: Location? = null
+
+    /** Stops by distance from the last queried position, as far as loaded. */
+    @Volatile private var byDistance: List<Stop> = emptyList()
+    @Volatile private var shown = PAGE
+    @Volatile private var searchResults: List<Stop>? = null
+    @Volatile private var visible: Set<Long> = emptySet()
+
     private val atm = ConcurrentHashMap<Long, List<AtmWait>>()
     private val boards = ConcurrentHashMap<Long, List<TrainBoardEntry>>()
+    private val fetchedAt = ConcurrentHashMap<Long, Long>()
+    private val inFlight = ConcurrentHashMap.newKeySet<Long>()
     private val failed = ConcurrentHashMap.newKeySet<Long>()
+
+    private val live: Boolean get() = settings.liveTimes && settings.liveNoticeSeen
 
     /** Starts following the location (call when visible and permission is granted). */
     fun start() {
-        if (tracking?.isActive == true) return
-        tracking = viewModelScope.launch {
+        if (following?.isActive == true) return
+        following = viewModelScope.launch {
             Locations.updates(getApplication()).collect { loc ->
                 _state.update { it.copy(location = loc) }
                 val last = lastQueried
                 if (last == null || last.distanceTo(loc) > 40) {
                     lastQueried = loc
-                    refresh()
+                    reload()
                 } else rebuild()
             }
         }
         refresher = viewModelScope.launch {
             while (true) {
-                delay(30_000)
-                refresh()
+                delay(15_000)
+                fetchLive(targets(), maxAgeMs = if (_state.value.sortBySoonest) 45_000 else 30_000)
+                rebuild()
             }
         }
     }
 
     fun stop() {
-        tracking?.cancel()
+        following?.cancel()
         refresher?.cancel()
-        tracking = null
+        following = null
         refresher = null
     }
 
@@ -94,88 +114,146 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         settings.sortBySoonest = soonest
         _state.update { it.copy(sortBySoonest = soonest) }
         rebuild()
+        fetchLive(targets())
     }
 
-    private fun candidates(loc: Location): List<Stop> {
-        val db = TransitDb.get(getApplication())
-        val near = db.stopsNear(loc.latitude, loc.longitude, 2_500.0)
-        fun d(s: Stop) = Geo.distance(loc.latitude, loc.longitude, s.lat, s.lon)
-        val surface = near.filter { it.mode and (Mode.METRO or Mode.TRAIN) == 0 && d(it) <= 700 }.take(10)
-        val metro = near.filter { it.mode and Mode.METRO != 0 && d(it) <= 1_500 }.take(4)
-        val trains = near.filter { it.mode and Mode.TRAIN != 0 }.take(3)
-        return (surface + metro + trains).distinctBy { it.id }
+    /** The list scrolled near its end: show more stops. */
+    fun loadMore() {
+        if (_state.value.query != null || _state.value.sortBySoonest) return
+        shown += PAGE
+        reload()
     }
 
-    /** Recomputes the list and fetches live data for its stops. */
-    fun refresh() {
-        val loc = _state.value.location ?: return
-        viewModelScope.launch {
-            val stops = withContext(Dispatchers.IO) { candidates(loc) }
-            current = stops
-            rebuild(loading = true)
-            if (!settings.liveTimes || !settings.liveNoticeSeen) return@launch
-            val app = getApplication<Application>()
-            stops.map { s ->
-                async {
-                    when {
-                        s.mode and Mode.TRAIN != 0 && s.code != null -> {
-                            val b = withContext(Dispatchers.IO) { ViaggiaTreno.departures(s.code) }
-                            if (b != null) { boards[s.id] = b; failed.remove(s.id) } else failed.add(s.id)
-                        }
-                        s.mode and (Mode.BUS or Mode.TRAM) != 0 && s.code != null -> {
-                            val w = GiroMilano.get(app).waits(s.code)
-                            if (w != null) { atm[s.id] = w; failed.remove(s.id) } else failed.add(s.id)
-                        }
-                    }
-                    rebuild()
-                }
-            }.awaitAll()
+    /** Stops on screen, which get live data. */
+    fun setVisible(ids: Set<Long>) {
+        if (ids == visible) return
+        visible = ids
+        fetchLive(targets())
+    }
+
+    fun search(query: String?) {
+        _state.update { it.copy(query = query) }
+        searchJob?.cancel()
+        if (query == null) {
+            searchResults = null
             rebuild()
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(250)
+            val loc = _state.value.location
+            searchResults = withContext(Dispatchers.IO) { db.search(query, loc?.latitude, loc?.longitude) }
+            rebuild()
+            fetchLive(targets())
         }
     }
 
-    @Volatile private var current: List<Stop> = emptyList()
-    private val loadingIds = ConcurrentHashMap.newKeySet<Long>()
-
-    private fun rebuild(loading: Boolean = false) {
+    /** Reloads the stops around the current position. */
+    private fun reload() {
         val loc = _state.value.location ?: return
-        val stops = current
-        if (loading) { loadingIds.clear(); loadingIds.addAll(stops.map { it.id }) }
+        viewModelScope.launch {
+            byDistance = withContext(Dispatchers.IO) { db.nearest(loc.latitude, loc.longitude, maxOf(shown, SOONEST_MAX) + 10) }
+            rebuild()
+            fetchLive(targets())
+        }
+    }
+
+    /** The stops the list is made of right now. */
+    private fun sources(): List<Stop> {
+        searchResults?.let { return it }
+        val loc = _state.value.location ?: return emptyList()
+        return if (_state.value.sortBySoonest) {
+            byDistance.filter { walkMin(loc, it) <= SOONEST_WALK_MIN }.take(SOONEST_MAX)
+        } else byDistance.take(shown)
+    }
+
+    /** Stops that should have fresh live data: everything ranked by time, else what's on screen. */
+    private fun targets(): List<Stop> {
+        val src = sources()
+        return if (_state.value.sortBySoonest && searchResults == null) src
+        else src.filter { it.id in visible }.ifEmpty { src.take(6) }
+    }
+
+    private fun walkMin(loc: Location, s: Stop) =
+        Geo.walkMinutes(Geo.distance(loc.latitude, loc.longitude, s.lat, s.lon), settings.walkingKmh.toDouble())
+
+    private fun fetchLive(stops: List<Stop>, maxAgeMs: Long = 25_000) {
+        if (!live) return
+        val now = System.currentTimeMillis()
+        val app = getApplication<Application>()
+        for (s in stops) {
+            val code = s.code ?: continue
+            val isTrain = s.mode and Mode.TRAIN != 0
+            val isSurface = s.mode and (Mode.BUS or Mode.TRAM) != 0
+            if (!isTrain && !isSurface) continue
+            if (now - (fetchedAt[s.id] ?: 0) < maxAgeMs || !inFlight.add(s.id)) continue
+            viewModelScope.launch {
+                try {
+                    if (isTrain) {
+                        val b = withContext(Dispatchers.IO) { ViaggiaTreno.departures(code) }
+                        if (b != null) { boards[s.id] = b; failed.remove(s.id) } else failed.add(s.id)
+                    } else {
+                        val w = GiroMilano.get(app).waits(code)
+                        if (w != null) { atm[s.id] = w; failed.remove(s.id) } else failed.add(s.id)
+                    }
+                    fetchedAt[s.id] = System.currentTimeMillis()
+                } finally {
+                    inFlight.remove(s.id)
+                }
+                rebuild()
+            }
+        }
+    }
+
+    private fun rebuild() {
+        val loc = _state.value.location
+        val stops = sources()
         viewModelScope.launch {
             val now = ZonedDateTime.now()
             val kmh = settings.walkingKmh.toDouble()
-            val views = withContext(Dispatchers.IO) {
-                val db = TransitDb.get(getApplication())
-                stops.map { s ->
-                    val d = Geo.distance(loc.latitude, loc.longitude, s.lat, s.lon)
-                    val isTrain = s.mode and Mode.TRAIN != 0
-                    val schedule = if (isTrain && boards[s.id] == null) {
-                        val sec = now.toLocalTime().toSecondOfDay()
-                        db.trainsFrom(s, now.toLocalDate(), sec, sec + Departures.TRAIN_WINDOW_MIN * 60)
-                    } else if (isTrain) {
-                        val sec = now.toLocalTime().toSecondOfDay()
-                        db.trainsFrom(s, now.toLocalDate(), sec - 3600, sec + 3 * 3600) // for line names
-                    } else emptyList()
-                    val hasLive = atm.containsKey(s.id) || boards.containsKey(s.id)
-                    val live = when {
-                        s.mode and Mode.METRO != 0 && s.mode and (Mode.BUS or Mode.TRAM) == 0 -> Live.NONE
-                        hasLive -> Live.OK
-                        s.id in failed -> Live.FAILED
-                        settings.liveTimes && settings.liveNoticeSeen && s.code != null -> Live.LOADING
-                        else -> Live.NONE
-                    }
-                    StopView(
-                        s, d, Geo.bearing(loc.latitude, loc.longitude, s.lat, s.lon), Geo.walkMinutes(d, kmh),
-                        Departures.rows(s, db.linesAt(s), now, atm[s.id], boards[s.id], schedule), live,
-                    )
-                }.filter { it.rows.isNotEmpty() || it.live == Live.LOADING }
+            val views = withContext(Dispatchers.Default) {
+                stops.map { s -> view(s, loc, now, kmh) }
+                    .filter { it.rows.isNotEmpty() || it.live == Live.LOADING || searchResults != null }
             }
-            val sorted = if (_state.value.sortBySoonest) views.sortedBy { it.soonest } else views.sortedBy { it.distanceM }
+            val sorted = when {
+                searchResults != null -> views
+                _state.value.sortBySoonest -> views.sortedBy { it.soonest }
+                else -> views.sortedBy { it.distanceM }
+            }
             _state.update { it.copy(stops = sorted, updatedAt = System.currentTimeMillis()) }
         }
     }
 
+    private fun view(s: Stop, loc: Location?, now: ZonedDateTime, kmh: Double): StopView {
+        val d = loc?.let { Geo.distance(it.latitude, it.longitude, s.lat, s.lon) } ?: Double.NaN
+        val isTrain = s.mode and Mode.TRAIN != 0
+        val sec = now.toLocalTime().toSecondOfDay()
+        // With a live board the timetable only names the lines, so look a little wider
+        val schedule = if (!isTrain) emptyList()
+        else if (boards[s.id] == null) db.trainsFrom(s, now.toLocalDate(), sec, sec + Departures.TRAIN_WINDOW_MIN * 60)
+        else db.trainsFrom(s, now.toLocalDate(), sec - 3600, sec + 3 * 3600)
+        val liveState = when {
+            s.mode and (Mode.BUS or Mode.TRAM or Mode.TRAIN) == 0 -> Live.NONE
+            atm.containsKey(s.id) || boards.containsKey(s.id) -> Live.OK
+            s.id in failed -> Live.FAILED
+            live && s.code != null && s.id in inFlight -> Live.LOADING
+            else -> Live.NONE
+        }
+        return StopView(
+            s, d,
+            loc?.let { Geo.bearing(it.latitude, it.longitude, s.lat, s.lon) } ?: 0.0,
+            if (d.isNaN()) 0.0 else Geo.walkMinutes(d, kmh),
+            Departures.rows(s, db.linesAt(s), now, atm[s.id], boards[s.id], schedule), liveState,
+        )
+    }
+
     override fun onCleared() {
         GiroMilano.get(getApplication()).release()
+    }
+
+    companion object {
+        const val PAGE = 15
+        const val SOONEST_MAX = 25
+        const val SOONEST_WALK_MIN = 15.0
     }
 }

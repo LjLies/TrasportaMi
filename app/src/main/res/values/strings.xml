@@ -175,7 +175,7 @@
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
     <string name="then_catch">you\'d catch %1$s</string>
-    <string name="nearby_legend">Times in bold are live; ≈ is the average wait from the timetable (metro, or when there\'s no live time); trains show the timetable time and the delay (+ minutes). Tap a line to follow it in a notification on your way to the stop.</string>
+    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay. Tap a line to follow it.</string>
     <string name="track_dialog_title">%1$s → %2$s</string>
     <string name="track_dialog_text">Keep this departure from %1$s in a notification while you walk there, with a countdown and the distance left?</string>
     <string name="track_start">Follow</string>
@@ -197,4 +197,11 @@
     <string name="walking_fast">Brisk (5.5 km/h)</string>
     <string name="settings_arrival">Stop following on arrival</string>
     <string name="settings_arrival_desc">Close the notification of a departure you\'re following once you reach the stop</string>
+    <string name="search">Search stops and stations</string>
+    <string name="search_hint">Stop or station</string>
+    <string name="search_close">Close search</string>
+    <string name="search_none">No stops or stations by that name.</string>
+    <string name="no_service_soon">No departures in the next few hours.</string>
+    <string name="legend_soonest">Stops within a quarter of an hour on foot, by the first departure you can still catch.</string>
+    <string name="track_started">Following %1$s → %2$s in the notifications</string>
 </resources>

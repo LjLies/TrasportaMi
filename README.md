@@ -45,8 +45,12 @@ the tap record (no UID, ticket number or authentication codes), the time of day 
 The stops and stations around you, with a small arrow turning with the phone (GPS and compass)
 towards each one:
 
-- **sorted by distance, or by the earliest departure you can still reach on foot** (straight-line
-  distance with a detour allowance, at your walking pace; no routing);
+- **sorted by distance**, as an endless list (more stops load as you scroll; live data is fetched
+  only for the stops on screen, refreshed every 30 s while they're visible),
+- or **by the earliest departure you can still reach on foot**: the stops within a quarter of an
+  hour's walk (straight-line distance with a detour allowance, at your walking pace; no routing),
+  each ranked by its first departure you'd make in time;
+- **search** for a stop or station by name;
 - **live waiting times** for buses and trams (ATM's GiroMilano website) and live departures and
   delays for trains (ViaggiaTreno, which covers Trenord and Ferrovienord too);
 - **average waits** where there's no live time (the metro, or when live data is unavailable),
