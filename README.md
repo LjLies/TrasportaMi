@@ -30,6 +30,10 @@ Hold a Milan paper ticket to the phone (NFC) to see:
   taps of the last journey (in/out, time, station);
 - **rides still to use** and how many times it was topped up (from the chip's counters, where the
   phone can read them), and where each product was loaded;
+- the ticket is shown while its journey is valid, and for 10 minutes after it expires with a red
+  warning; otherwise the tab shows the scan prompt and the tickets read before;
+- **news for your line** during the journey: the metro lines of the stations you tapped at, with
+  ATM's status and notices for them;
 - an **expiry reminder** a few minutes before the end (5–30, default 10) and an optional ongoing
   **countdown notification**.
 
