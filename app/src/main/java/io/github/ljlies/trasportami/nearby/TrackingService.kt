@@ -238,7 +238,7 @@ class TrackingService : Service() {
 
     companion object {
         private const val CHANNEL = "tracking"
-        private const val CHANNEL_HURRY = "hurry"
+        private const val CHANNEL_HURRY = "hurry_toot"
         private const val HURRY_ID = 4
         private const val NOTIFICATION_ID = 3
         private const val ACTION_STOP = "io.github.ljlies.trasportami.STOP_TRACKING"
@@ -258,8 +258,19 @@ class TrackingService : Service() {
             )
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL_HURRY, context.getString(R.string.channel_hurry), NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = context.getString(R.string.channel_hurry_desc) },
+                    .apply {
+                        description = context.getString(R.string.channel_hurry_desc)
+                        // A soft "toot-toot", so it's clear at once what it's about
+                        setSound(
+                            android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.hurry_toot}"),
+                            android.media.AudioAttributes.Builder()
+                                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                        )
+                    },
             )
+            // Channels keep their first sound: the earlier one without the toot goes
+            context.getSystemService(NotificationManager::class.java).deleteNotificationChannel("hurry")
         }
 
         @SuppressLint("InlinedApi")

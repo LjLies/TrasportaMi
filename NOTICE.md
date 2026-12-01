@@ -35,6 +35,9 @@ authentication codes, no signatures); they come from the same research, also pub
 
 ## Other files
 
+- `app/src/main/res/raw/hurry_toot.wav` is an original sound synthesised for TrasportaMi
+  (same licence as the code).
+
 - `app/debug.keystore` is a throwaway debug signing key (password `android`), committed so that
   debug builds made anywhere can update each other. Release builds use a separate, private key.
 - Names of transport operators and services (ATM, Trenord, RicaricaMi, GiroMilano, ViaggiaTreno…)
