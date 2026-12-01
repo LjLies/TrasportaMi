@@ -1,7 +1,15 @@
 {
-  "_comment": "Codes seen on STIBM paper tickets. 'tap' = ATM's station number in a tap record (bits 57-67, hex), the same numbering as the old RicaricaMi card: M5 runs consecutively from 0x3b1 Bignami to 0x3c3 San Siro Stadio (all known stations fit); M2 here only where seen. 'sale' = sale point in a product record, by station: the 16-bit code is station (first three hex digits, listed here) plus machine (last digit). Add new ones from station contributions (GitHub issues labelled station-data).",
+  "_comment": "Codes seen on STIBM paper tickets. 'tap' = ATM's station number in a tap record (bits 57-67, hex), the numbering of the old RicaricaMi card. Observed on scans: 0x364 Caiazzo, 0x366 Gioia, 0x367 Garibaldi FS (M2), 0x39f Centrale FS gates, 0x3b9 Garibaldi FS, 0x3bc Gerusalemme, 0x3bd Domodossola, 0x3be Tre Torri (M5), 0x57d Milano Domodossola. Extrapolated: M5 as 0x3b0 + position along the line (all 7 known numbers, from scans and RicaricaMi data, fit), M2 as 0x35c + position from Cascina Gobba to Garibaldi FS (fits Caiazzo, Gioia, Garibaldi). 'sale' = sale point in a product record, by station: the 16-bit code is station (first three hex digits, listed here) plus machine (last digit). Add new ones from station contributions (GitHub issues labelled station-data).",
   "tap": {
+    "0x35d": "Cascina Gobba M2",
+    "0x35e": "Crescenzago M2",
+    "0x35f": "Cimiano M2",
+    "0x360": "Udine M2",
+    "0x361": "Lambrate FS M2",
+    "0x362": "Piola M2",
+    "0x363": "Loreto M2",
     "0x364": "Caiazzo M2",
+    "0x365": "Centrale FS M2",
     "0x366": "Gioia M2",
     "0x367": "Garibaldi FS M2",
     "0x39f": "Centrale FS",
