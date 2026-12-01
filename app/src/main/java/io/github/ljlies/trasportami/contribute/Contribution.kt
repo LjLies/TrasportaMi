@@ -25,7 +25,12 @@ object Contribution {
         CodeKind.SALE -> "Sale point 0x%04x: %s".format(u.code, name)
     }
 
-    fun issueBody(u: UnknownCode, name: String, appVersion: String = BuildConfig.VERSION_NAME): String = buildString {
+    /**
+     * The report. By default only what's needed to name the code: the code and the name. With
+     * [details], also the time of day of the tap and the tap record (useful for research, but
+     * they tie the sender to a place at a time).
+     */
+    fun issueBody(u: UnknownCode, name: String, appVersion: String = BuildConfig.VERSION_NAME, details: Boolean = false): String = buildString {
         appendLine("Station name contributed from TrasportaMi $appVersion.")
         appendLine()
         appendLine("- Name given: **$name**")
@@ -33,9 +38,11 @@ object Contribution {
             CodeKind.TAP -> {
                 appendLine("- Kind: tap record station code (bits 57-67)")
                 appendLine("- Code: `0x%03x` (`%s`)".format(u.code, u.code.toString(2).padStart(11, '0')))
-                u.tapType?.let { appendLine("- Tap: " + when (it) { TapType.IN -> "first tap-in"; TapType.OUT -> "tap-out"; TapType.REENTRY -> "tap-in again"; else -> "other" }) }
-                u.minuteOfDay?.let { appendLine("- Time of day of the tap: ${hhmm(it)}") }
-                if (u.record.isNotEmpty()) appendLine("- Tap record, first 3 pages: `${u.record}`")
+                if (details) {
+                    u.tapType?.let { appendLine("- Tap: " + when (it) { TapType.IN -> "first tap-in"; TapType.OUT -> "tap-out"; TapType.REENTRY -> "tap-in again"; else -> "other" }) }
+                    u.minuteOfDay?.let { appendLine("- Time of day of the tap: ${hhmm(it)}") }
+                    if (u.record.isNotEmpty()) appendLine("- Tap record, first 3 pages: `${u.record}`")
+                }
             }
             CodeKind.SALE -> {
                 appendLine("- Kind: sale point / machine (product record bits 128-143)")
@@ -44,11 +51,18 @@ object Contribution {
         }
     }
 
-    fun issueUri(u: UnknownCode, name: String): Uri = Uri.parse(BuildConfig.ISSUES_URL).buildUpon()
+    fun issueUri(u: UnknownCode, name: String, details: Boolean = false): Uri = Uri.parse(BuildConfig.ISSUES_URL).buildUpon()
         .appendQueryParameter("title", issueTitle(u, name))
-        .appendQueryParameter("body", issueBody(u, name))
+        .appendQueryParameter("body", issueBody(u, name, details = details))
         .appendQueryParameter("labels", "station-data")
         .build()
+
+    /** A private report by email, to the project's address (only the maintainer sees it). */
+    fun emailIntent(u: UnknownCode, name: String, details: Boolean = false): android.content.Intent =
+        android.content.Intent(android.content.Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+            .putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf(BuildConfig.REPORT_EMAIL))
+            .putExtra(android.content.Intent.EXTRA_SUBJECT, "TrasportaMi: " + issueTitle(u, name))
+            .putExtra(android.content.Intent.EXTRA_TEXT, issueBody(u, name, details = details))
 
     /** Station names to suggest while typing (metro, suburban rail and train stations). */
     fun suggestions(context: Context): List<String> = try {

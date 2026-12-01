@@ -53,9 +53,11 @@ tickets done for this project (the layout is also documented in the `milan-ultra
   for a few places (`app/src/main/assets/stibm_codes.json`).
 
 **Unknown stations.** When a ticket shows a code the app doesn't know, it asks whether you know
-the place. You can keep the name on the phone only, or send it: that opens a prefilled, public
-GitHub issue (label `station-data`) that you check and submit yourself. It contains the code,
-the tap record (no UID, ticket number or authentication codes), the time of day and the name.
+the place. You can keep the name on the phone only, or send it: **privately by email** to the
+project's address (trasportami@ljlies.anonaddy.com, an alias only the maintainer reads), or as a
+**public GitHub issue** (label `station-data`). Either way the report holds the code and the name
+you give, never the ticket number; by email you can choose to add the time of the tap and its raw
+record (useful for decoding, but it says when you were there), which never go to GitHub.
 "Don't ask again" turns the question off (it can be turned back on in Settings).
 
 ### Stops and stations nearby

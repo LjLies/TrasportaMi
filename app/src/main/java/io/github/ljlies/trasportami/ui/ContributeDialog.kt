@@ -44,19 +44,22 @@ import io.github.ljlies.trasportami.ticket.UnknownCode
 @Composable
 fun ContributeDialog(code: UnknownCode, onAnswer: (String?) -> Unit, onNeverAsk: () -> Unit) {
     val context = LocalContext.current
+    fun copy(text: String) {
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TrasportaMi", text))
+        Toast.makeText(context, R.string.contribute_copied, Toast.LENGTH_LONG).show()
+    }
     AlertDialog(
         onDismissRequest = { onAnswer(null) },
         text = {
-            ContributeContent(code, Modifier, onSend = { name ->
-                val uri = Contribution.issueUri(code, name)
+            ContributeContent(code, Modifier, onSend = { name, github, details ->
                 try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (e: ActivityNotFoundException) {
-                    // No browser: copy the text so it can be sent another way
-                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
-                        ClipData.newPlainText("TrasportaMi", Contribution.issueBody(code, name)),
+                    if (github) context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Contribution.issueUri(code, name, details)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
-                    Toast.makeText(context, R.string.contribute_copied, Toast.LENGTH_LONG).show()
+                    else context.startActivity(Contribution.emailIntent(code, name, details).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: ActivityNotFoundException) {
+                    // No browser or mail app: copy the text so it can be sent another way
+                    copy(Contribution.issueBody(code, name, details = details))
                 }
                 onAnswer(name)
             }, onAnswer = onAnswer, onNeverAsk = onNeverAsk)
@@ -71,13 +74,14 @@ fun ContributeDialog(code: UnknownCode, onAnswer: (String?) -> Unit, onNeverAsk:
 fun ContributeContent(
     code: UnknownCode,
     modifier: Modifier,
-    onSend: (String) -> Unit,
+    onSend: (name: String, github: Boolean, details: Boolean) -> Unit,
     onAnswer: (String?) -> Unit,
     onNeverAsk: () -> Unit,
 ) {
     val context = LocalContext.current
     val all = remember { Contribution.suggestions(context) }
     var name by remember(code) { mutableStateOf("") }
+    var details by remember(code) { mutableStateOf(false) }
     val matches = remember(name) {
         if (name.length < 2) emptyList()
         else all.filter { it.contains(name.trim(), ignoreCase = true) }.sortedBy { !it.startsWith(name.trim(), true) }.take(5)
@@ -97,8 +101,15 @@ fun ContributeContent(
             stringResource(R.string.contribute_privacy), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(enabled = name.isNotBlank(), onClick = { onSend(name.trim()) }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.contribute_send))
+        if (code.kind == io.github.ljlies.trasportami.ticket.CodeKind.TAP) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            androidx.compose.material3.Checkbox(checked = details, onCheckedChange = { details = it })
+            Text(stringResource(R.string.contribute_details), style = MaterialTheme.typography.bodySmall)
+        }
+        Button(enabled = name.isNotBlank(), onClick = { onSend(name.trim(), false, details) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.contribute_send_email))
+        }
+        OutlinedButton(enabled = name.isNotBlank(), onClick = { onSend(name.trim(), true, false) }, modifier = Modifier.fillMaxWidth()) { // public: never the time
+            Text(stringResource(R.string.contribute_send_github))
         }
         OutlinedButton(enabled = name.isNotBlank(), onClick = { onAnswer(name.trim()) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.contribute_save_only))

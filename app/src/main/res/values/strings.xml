@@ -89,8 +89,7 @@
     <string name="contribute_where_sale">This ticket was loaded at a machine the app doesn\'t know yet.</string>
     <string name="contribute_body">If you remember where it was, you can send the name to the app\'s developer so that everyone\'s app knows it.</string>
     <string name="contribute_name">Station or place</string>
-    <string name="contribute_privacy">Sending opens a prefilled report on the project\'s GitHub page, which you check and submit yourself. The location you name will be shown to the app developer, and the report is public. It includes the station code, the time of day of the tap and the name you give; never your ticket number.</string>
-    <string name="contribute_send">Send</string>
+    <string name="contribute_privacy">Sending by email opens your mail app with the report addressed to the app\'s developer: only they see it (and your email address). On GitHub the report is public and shows your account, so it never includes the time. Either way it holds the station code and the name you give, never your ticket number.</string>
     <string name="contribute_save_only">Just save it on this phone</string>
     <string name="contribute_never">Don\'t ask again</string>
     <string name="contribute_copied">No browser found: the report was copied to the clipboard.</string>
@@ -151,7 +150,7 @@
     <string name="about_access_title">Waiting times</string>
     <string name="atm_notice">Waiting times for buses and trams come from ATM\'s GiroMilano website, which isn\'t an official service for apps: ATM\'s terms of use for it apply, and it may change or stop working at any time.</string>
     <string name="about_privacy_title">Privacy</string>
-    <string name="about_privacy">Scanned tickets and your location stay on this phone. To get waiting times, the app asks ATM\'s and ViaggiaTreno\'s websites about the stops near you (stop codes only, not your position). Nothing else is sent anywhere unless you choose to send a station name, which opens a public GitHub report that you check and submit yourself.</string>
+    <string name="about_privacy">Scanned tickets and your location stay on this phone. To get waiting times, the app asks ATM\'s and ViaggiaTreno\'s websites about the stops near you (stop codes only, not your position). Nothing else is sent anywhere unless you choose to send a station name: privately by email to the developer, or as a public GitHub report (without the time), which you check and send yourself.</string>
     <string name="about_license_title">Licence</string>
     <string name="about_license">Free software under the GNU General Public License, version 3 or later. The ticket format comes from reverse engineering of Milan paper tickets done for this project.</string>
     <string name="about_source">Source code</string>
@@ -270,4 +269,7 @@
     </plurals>
     <string name="diag_news_error">Last background news error</string>
     <string name="tap_reentry">Tap-in again</string>
+    <string name="contribute_details">By email, also include the time of the tap and its raw data (helps decode tickets, but says when you were there; never sent to GitHub)</string>
+    <string name="contribute_send_email">Send privately by email</string>
+    <string name="contribute_send_github">Post publicly on GitHub</string>
 </resources>

@@ -242,4 +242,15 @@ class StibmTicketTest {
         assertEquals("Centrale M2", names.name(CodeKind.SALE, 0x3b56))
         assertTrue(load("b_centrale_after_topup").unknownCodes(names).isEmpty())
     }
+
+    @Test
+    fun reportsAreMinimalUnlessAsked() {
+        val code = load("b_caiazzo_after_tapin").unknownCodes(StationNames(emptyMap(), emptyMap())).first { it.kind == CodeKind.TAP }
+        val plain = io.github.ljlies.trasportami.contribute.Contribution.issueBody(code, "Caiazzo M2", "test")
+        assertTrue(plain.contains("0x364"))
+        assertFalse(plain.contains("18:23"))
+        assertFalse(plain.contains(code.record))
+        val detailed = io.github.ljlies.trasportami.contribute.Contribution.issueBody(code, "Caiazzo M2", "test", details = true)
+        assertTrue(detailed.contains("18:23") && detailed.contains(code.record))
+    }
 }

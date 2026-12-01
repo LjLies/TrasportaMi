@@ -87,8 +87,7 @@
     <string name="contribute_where_sale">Questo biglietto è stato caricato a una macchinetta che l\'app non conosce ancora.</string>
     <string name="contribute_body">Se ti ricordi dov\'era, puoi mandarne il nome allo sviluppatore dell\'app, così la conosceranno tutti.</string>
     <string name="contribute_name">Stazione o luogo</string>
-    <string name="contribute_privacy">Inviando si apre una segnalazione già compilata sulla pagina GitHub del progetto, che controlli e invii tu. Il luogo che indichi sarà visibile allo sviluppatore dell\'app e la segnalazione è pubblica. Contiene il codice della stazione, l\'ora della validazione e il nome che scrivi; mai il numero del biglietto.</string>
-    <string name="contribute_send">Invia</string>
+    <string name="contribute_privacy">L\'invio per email apre la tua app di posta con la segnalazione indirizzata allo sviluppatore dell\'app: la vede solo lui (con il tuo indirizzo email). Su GitHub la segnalazione è pubblica e mostra il tuo account, quindi non contiene mai l\'ora. In entrambi i casi contiene il codice della stazione e il nome che scrivi, mai il numero del biglietto.</string>
     <string name="contribute_save_only">Salvalo solo su questo telefono</string>
     <string name="contribute_never">Non chiedere più</string>
     <string name="contribute_copied">Nessun browser trovato: la segnalazione è stata copiata negli appunti.</string>
@@ -148,7 +147,7 @@
     <string name="about_access_title">Tempi d\'attesa</string>
     <string name="atm_notice">I tempi d\'attesa di bus e tram vengono dal sito GiroMilano di ATM, che non è un servizio ufficiale per le app: valgono le condizioni d\'uso di ATM e potrebbe cambiare o smettere di funzionare in qualsiasi momento.</string>
     <string name="about_privacy_title">Privacy</string>
-    <string name="about_privacy">I biglietti letti e la tua posizione restano su questo telefono. Per i tempi d\'attesa l\'app chiede ai siti di ATM e di ViaggiaTreno le fermate vicine (solo i codici delle fermate, non la tua posizione). Nient\'altro viene inviato, a meno che tu non scelga di mandare il nome di una stazione: si apre una segnalazione pubblica su GitHub che controlli e invii tu.</string>
+    <string name="about_privacy">I biglietti letti e la tua posizione restano su questo telefono. Per i tempi d\'attesa l\'app chiede ai siti di ATM e di ViaggiaTreno le fermate vicine (solo i codici delle fermate, non la tua posizione). Nient\'altro viene inviato, a meno che tu non scelga di mandare il nome di una stazione: in privato per email allo sviluppatore, o come segnalazione pubblica su GitHub (senza l\'ora), che controlli e invii tu.</string>
     <string name="about_license_title">Licenza</string>
     <string name="about_license">Software libero sotto la GNU General Public License, versione 3 o successiva. Il formato dei biglietti viene dall\'analisi dei biglietti cartacei di Milano fatta per questo progetto.</string>
     <string name="about_source">Codice sorgente</string>
@@ -270,4 +269,7 @@
     </plurals>
     <string name="diag_news_error">Ultimo errore delle notizie in background</string>
     <string name="tap_reentry">Nuovo ingresso</string>
+    <string name="contribute_details">Per email, includi anche l\'ora della validazione e i suoi dati grezzi (aiuta a decodificare i biglietti, ma dice quando eri lì; mai inviati a GitHub)</string>
+    <string name="contribute_send_email">Invia in privato per email</string>
+    <string name="contribute_send_github">Pubblica su GitHub</string>
 </resources>

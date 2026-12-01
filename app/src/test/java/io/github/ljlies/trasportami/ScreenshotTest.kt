@@ -149,7 +149,7 @@ class ScreenshotTest {
             androidx.compose.material3.Surface(shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
                 color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = androidx.compose.ui.Modifier.padding(24.dp)) {
-                ContributeContent(code, androidx.compose.ui.Modifier.padding(24.dp), {}, {}, {})
+                ContributeContent(code, androidx.compose.ui.Modifier.padding(24.dp), { _, _, _ -> }, {}, {})
             }
         }
     }
