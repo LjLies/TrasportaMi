@@ -167,7 +167,7 @@ class StibmTicketTest {
 
     @Test
     fun unknownCodesAskedOnce() {
-        val names = StationNames(StationNames.parseKnown("""{"tap": {"30": "Domodossola"}, "sale": {"0x3926": "Garibaldi M5"}}"""), emptyMap())
+        val names = StationNames(StationNames.parseKnown("""{"tap": {"30": "Domodossola"}, "sale": {"0x392": "Garibaldi M5"}}"""), emptyMap())
         val unknown = load("a_trip1_after_tapout").unknownCodes(names)
         assertEquals(listOf("tap:15"), unknown.filter { it.kind == CodeKind.TAP }.map { it.kind.key(it.code) })
         assertEquals("Domodossola", names.name(CodeKind.TAP, 30))
@@ -193,5 +193,18 @@ class StibmTicketTest {
         assertTrue(j.showable(end.minusSeconds(60)))
         assertTrue(j.showable(end.plusSeconds(9 * 60)))
         assertFalse(j.showable(end.plusSeconds(11 * 60)))
+    }
+
+    @Test
+    fun salePointsNamedByStation() {
+        val names = StationNames(StationNames.parseKnown(javaClass.classLoader!!.getResource("stibm_codes.json")?.readText()
+            ?: java.io.File("src/main/assets/stibm_codes.json").readText()), emptyMap())
+        // Different machines at the same station
+        assertEquals("Tre Torri M5", names.name(CodeKind.SALE, 0x3956))
+        assertEquals("Tre Torri M5", names.name(CodeKind.SALE, 0x3950))
+        assertEquals("Garibaldi M5", names.name(CodeKind.SALE, 0x3926))
+        assertNull(names.name(CodeKind.SALE, 0x2206))
+        // The loaded tickets' 7 Nov machine is no longer asked about
+        assertTrue(load("mi1mi3_loaded_a").unknownCodes(names).none { it.kind == CodeKind.SALE })
     }
 }

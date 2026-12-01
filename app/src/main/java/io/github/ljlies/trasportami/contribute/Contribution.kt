@@ -39,7 +39,7 @@ object Contribution {
             }
             CodeKind.SALE -> {
                 appendLine("- Kind: sale point / machine (product record bits 128-143)")
-                appendLine("- Code: `0x%04x`".format(u.code))
+                appendLine("- Code: `0x%04x` (station `0x%03x`, machine %d)".format(u.code, u.code ushr 4, u.code and 0xf))
             }
         }
     }
