@@ -238,7 +238,7 @@ class TrackingService : Service() {
 
     companion object {
         private const val CHANNEL = "tracking"
-        private const val CHANNEL_HURRY = "hurry_toot"
+        private const val CHANNEL_HURRY = "hurry_horn"
         private const val HURRY_ID = 4
         private const val NOTIFICATION_ID = 3
         private const val ACTION_STOP = "io.github.ljlies.trasportami.STOP_TRACKING"
@@ -270,7 +270,7 @@ class TrackingService : Service() {
                     },
             )
             // Channels keep their first sound: the earlier one without the toot goes
-            context.getSystemService(NotificationManager::class.java).deleteNotificationChannel("hurry")
+            for (old in listOf("hurry", "hurry_toot")) context.getSystemService(NotificationManager::class.java).deleteNotificationChannel(old)
         }
 
         @SuppressLint("InlinedApi")
