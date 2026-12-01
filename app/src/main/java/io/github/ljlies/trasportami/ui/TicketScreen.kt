@@ -547,7 +547,11 @@ private fun TapsCard(ticket: StibmTicket, journey: JourneyTimes?, names: Station
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        stringResource(if (tap.type == TapType.OUT) R.string.tap_out else R.string.tap_in),
+                        stringResource(when (tap.type) {
+                            TapType.OUT -> R.string.tap_out
+                            TapType.REENTRY -> R.string.tap_reentry
+                            else -> R.string.tap_in
+                        }),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(

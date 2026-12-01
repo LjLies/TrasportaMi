@@ -60,7 +60,7 @@
     <!-- Taps -->
     <string name="taps_title">Last journey</string>
     <string name="tap_in">Tap-in</string>
-    <string name="tap_out">Validation</string>
+    <string name="tap_out">Tap-out</string>
     <string name="station_unknown">Station not known yet (code %1$s)</string>
 
     <string name="ticket_number">Ticket 01-%1$s</string>
@@ -269,4 +269,5 @@
         <item quantity="other">%1$d rides to use</item>
     </plurals>
     <string name="diag_news_error">Last background news error</string>
+    <string name="tap_reentry">Tap-in again</string>
 </resources>

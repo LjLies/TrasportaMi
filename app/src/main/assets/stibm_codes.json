@@ -1,17 +1,36 @@
 {
-  "_comment": "Codes seen on STIBM paper tickets and where they were seen. 'tap' = station in a tap record (bits 56-66, hex; the same station's M2 and M5 turnstiles have different codes). 'sale' = sale point in a product record, listed by station: the 16-bit code is station (first three hex digits, listed here) plus machine (last digit). Add new ones from station contributions (GitHub issues labelled station-data).",
+  "_comment": "Codes seen on STIBM paper tickets. 'tap' = ATM's station number in a tap record (bits 57-67, hex), the same numbering as the old RicaricaMi card: M5 runs consecutively from 0x3b1 Bignami to 0x3c3 San Siro Stadio (all known stations fit); M2 here only where seen. 'sale' = sale point in a product record, by station: the 16-bit code is station (first three hex digits, listed here) plus machine (last digit). Add new ones from station contributions (GitHub issues labelled station-data).",
   "tap": {
-    "0x1dc": "Garibaldi M5",
-    "0x1de": "Domodossola M5",
-    "0x1df": "Tre Torri M5",
-    "0x1cf": "Centrale M2",
-    "0x1b3": "Garibaldi M2",
-    "0x2be": "Milano Domodossola (train)"
+    "0x364": "Caiazzo M2",
+    "0x366": "Gioia M2",
+    "0x367": "Garibaldi FS M2",
+    "0x39f": "Centrale FS",
+    "0x3b1": "Bignami M5",
+    "0x3b2": "Ponale M5",
+    "0x3b3": "Bicocca M5",
+    "0x3b4": "Ca' Granda M5",
+    "0x3b5": "Istria M5",
+    "0x3b6": "Marche M5",
+    "0x3b7": "Zara M5",
+    "0x3b8": "Isola M5",
+    "0x3b9": "Garibaldi FS M5",
+    "0x3ba": "Monumentale M5",
+    "0x3bb": "Cenisio M5",
+    "0x3bc": "Gerusalemme M5",
+    "0x3bd": "Domodossola M5",
+    "0x3be": "Tre Torri M5",
+    "0x3bf": "Portello M5",
+    "0x3c0": "Lotto M5",
+    "0x3c1": "Segesta M5",
+    "0x3c2": "San Siro Ippodromo M5",
+    "0x3c3": "San Siro Stadio M5",
+    "0x57d": "Milano Domodossola (train)"
   },
   "sale": {
     "0x392": "Garibaldi M5",
     "0x394": "Domodossola M5",
     "0x395": "Tre Torri M5",
-    "0x3b5": "Centrale M2"
+    "0x3b5": "Centrale M2",
+    "0x5e0": "Milano Domodossola (Trenord machine)"
   }
 }

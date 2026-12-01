@@ -31,9 +31,9 @@ object Contribution {
         appendLine("- Name given: **$name**")
         when (u.kind) {
             CodeKind.TAP -> {
-                appendLine("- Kind: tap record station code (bits 56-66)")
+                appendLine("- Kind: tap record station code (bits 57-67)")
                 appendLine("- Code: `0x%03x` (`%s`)".format(u.code, u.code.toString(2).padStart(11, '0')))
-                u.tapType?.let { appendLine("- Tap: " + if (it == TapType.IN) "first tap-in" else if (it == TapType.OUT) "later validation" else "other") }
+                u.tapType?.let { appendLine("- Tap: " + when (it) { TapType.IN -> "first tap-in"; TapType.OUT -> "tap-out"; TapType.REENTRY -> "tap-in again"; else -> "other" }) }
                 u.minuteOfDay?.let { appendLine("- Time of day of the tap: ${hhmm(it)}") }
                 if (u.record.isNotEmpty()) appendLine("- Tap record, first 3 pages: `${u.record}`")
             }
@@ -60,7 +60,7 @@ object Contribution {
     fun describe(context: Context, u: UnknownCode): String = when (u.kind) {
         CodeKind.TAP -> when (u.tapType) {
             TapType.IN -> context.getString(R.string.contribute_where_tap_in, u.minuteOfDay?.let(::hhmm) ?: "?")
-            TapType.OUT -> context.getString(R.string.contribute_where_tap_out, u.minuteOfDay?.let(::hhmm) ?: "?")
+            TapType.OUT, TapType.REENTRY -> context.getString(R.string.contribute_where_tap_out, u.minuteOfDay?.let(::hhmm) ?: "?")
             else -> context.getString(R.string.contribute_where_tap, u.minuteOfDay?.let(::hhmm) ?: "?")
         }
         CodeKind.SALE -> context.getString(R.string.contribute_where_sale)

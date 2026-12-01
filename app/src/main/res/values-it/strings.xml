@@ -59,7 +59,7 @@
 
     <string name="taps_title">Ultimo viaggio</string>
     <string name="tap_in">Ingresso</string>
-    <string name="tap_out">Validazione</string>
+    <string name="tap_out">Uscita</string>
     <string name="station_unknown">Stazione non ancora nota (codice %1$s)</string>
 
     <string name="ticket_number">Biglietto 01-%1$s</string>
@@ -269,4 +269,5 @@
         <item quantity="other">%1$d corse da usare</item>
     </plurals>
     <string name="diag_news_error">Ultimo errore delle notizie in background</string>
+    <string name="tap_reentry">Nuovo ingresso</string>
 </resources>

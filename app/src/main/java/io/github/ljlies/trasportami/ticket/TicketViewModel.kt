@@ -130,6 +130,8 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
         val names = _state.value.names ?: return emptyList()
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
         return ticket.lastJourneyTaps.mapNotNull { names.name(CodeKind.TAP, it.stationCode) }.flatMap { name ->
+            // "Gioia M2": the line is in the name; otherwise every metro line at that station
+            Regex("""\s+(M[1-5])$""").find(name)?.let { return@flatMap listOf(it.groupValues[1]) }
             db.search(name, null, null, 5).filter { it.mode and io.github.ljlies.trasportami.transit.Mode.METRO != 0 }.take(1)
                 .flatMap { st -> db.linesAt(st).map { it.line.short } }
         }.distinct().sorted()
