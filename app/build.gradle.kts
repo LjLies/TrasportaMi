@@ -28,8 +28,8 @@ android {
         applicationId = "io.github.ljlies.trasportami"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.4.0-beta2"
+        versionCode = 6
+        versionName = "0.4.0-beta3"
         // Where station contributions are filed (prefilled GitHub issue)
         buildConfigField("String", "ISSUES_URL", "\"https://github.com/LjLies/TrasportaMi/issues/new\"")
         buildConfigField("String", "SOURCE_URL", "\"https://github.com/LjLies/TrasportaMi\"")
