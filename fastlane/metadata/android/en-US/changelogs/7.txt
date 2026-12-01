@@ -1,0 +1,4 @@
+• Fixed: turning on background news crashed the app (and then every start)
+• Tickets: ATM's station numbers (whole M5 line, M2 Gobba–Garibaldi); tap-out vs tap-in again
+• Station names: send privately by email (or publicly on GitHub, without the time)
+• The "hurry" notification sounds like a train horn

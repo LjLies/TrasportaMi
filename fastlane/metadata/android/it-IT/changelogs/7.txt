@@ -1,0 +1,4 @@
+• Corretto: attivare le notizie in background faceva chiudere l'app (anche a ogni avvio)
+• Biglietti: numeri di stazione ATM (tutta la M5, M2 Gobba–Garibaldi); uscita e nuovo ingresso
+• Nomi delle stazioni: invio privato per email (o pubblico su GitHub, senza l'ora)
+• La notifica "Affrettati" suona come la tromba di un treno
