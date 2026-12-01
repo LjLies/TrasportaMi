@@ -1,0 +1,6 @@
+• Metro: shown only when a line has trouble; slowed lines double the average wait
+• ATM's notice board on the lines it names, and for your ticket's line during a journey
+• Background ATM news (optional), every 2 minutes for the line you're on
+• Ticket tab: the ticket while valid (in red for 10 min after), else your history
+• Notifications open their stop; the list holds still while you read
+• Learns your walking pace; "arriving" instead of "0 min"

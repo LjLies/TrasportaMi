@@ -1,0 +1,6 @@
+• Metro: mostrata solo se una linea ha problemi; se rallentata, attesa media doppia
+• Avvisi ATM sulle linee indicate, e sulla linea del biglietto durante il viaggio
+• Notizie ATM in background (facoltative), ogni 2 minuti per la tua linea
+• Biglietto: mostrato finché è valido (in rosso per 10 min dopo), altrimenti lo storico
+• Le notifiche aprono la fermata; la lista sta ferma mentre leggi
+• Impara il tuo passo; "in arrivo" invece di "0 min"

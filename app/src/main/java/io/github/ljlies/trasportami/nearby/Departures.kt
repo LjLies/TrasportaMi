@@ -34,15 +34,25 @@ object Departures {
         board: List<TrainBoardEntry>? = null,
         schedule: List<TrainDeparture> = emptyList(),
         metro: List<MetroLine>? = null,
+        alerts: io.github.ljlies.trasportami.realtime.AlertBoard? = null,
     ): List<DepartureRow> = when {
         stop.mode and Mode.TRAIN != 0 -> trainRows(lines, now, board, schedule)
         stop.mode and Mode.METRO != 0 -> lines.mapNotNull { sl ->
             val others = lines.filter { it.line.short == sl.line.short }.map { it.headsign }
             val status = metro?.firstOrNull { it.line.equals(sl.line.short, ignoreCase = true) }
                 ?.towards(sl.headsign, others)?.takeIf { it.severity != Severity.OK }
-            Schedules.average(sl, now)?.let { DepartureRow(sl.line, sl.headsign, listOf(it), it.headwayMin, status = status) }
+            Schedules.average(sl, now)?.let { e ->
+                // A disrupted line runs less often than the timetable: count on twice the wait
+                val f = if (status != null) 2.0 else 1.0
+                val est = e.copy(inMinutes = e.inMinutes * f, headwayMin = e.headwayMin?.times(f))
+                DepartureRow(sl.line, sl.headsign, listOf(est), est.headwayMin, status = status)
+            }
         }
         else -> surfaceRows(lines, now, atm)
+    }.map { row ->
+        // Notices from ATM's board that name this line
+        val extra = alerts?.forLine(row.line.short).orEmpty().map { io.github.ljlies.trasportami.realtime.Bulletin("", it.text) }
+        if (extra.isEmpty() || row.line.mode == Mode.TRAIN) row else row.copy(notices = (row.notices + extra).distinctBy { it.body })
     }.sortedWith(compareBy({ it.estimates.firstOrNull()?.inMinutes ?: Double.MAX_VALUE }, { it.line.short }))
 
     /** Bus and tram poles: one row per line, live time if ATM gave one, else the average. */

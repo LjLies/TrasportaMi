@@ -11,5 +11,7 @@ class App : Application() {
         super.onCreate()
         Reminders.createChannels(this)
         io.github.ljlies.trasportami.nearby.TrackingService.createChannel(this)
+        io.github.ljlies.trasportami.news.NewsJob.createChannels(this)
+        io.github.ljlies.trasportami.news.NewsJob.schedule(this)
     }
 }

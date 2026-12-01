@@ -229,4 +229,43 @@
     <string name="channel_hurry_desc">Un suono quando, al tuo passo, la partenza che segui partirebbe prima che tu arrivi alla fermata</string>
     <string name="settings_hurry">Suono se rischi di perderlo</string>
     <string name="settings_hurry_desc">Mentre segui una partenza: quando, al tuo passo, partirebbe prima che tu arrivi alla fermata</string>
+    <string name="hurry_text_now">Sta partendo, sei a %1$d min da %2$s</string>
+    <string name="track_now">ora</string>
+    <string name="walking_value">%1$s km/h</string>
+    <string name="settings_learn_pace">Impara il mio passo</string>
+    <string name="settings_learn_pace_desc">Regola il passo da quanto ci metti ad arrivare alle fermate che segui (in linea d\'aria, come le distanze dell\'app)</string>
+    <plurals name="walking_learned">
+        <item quantity="one">imparato da %1$d tragitto</item>
+        <item quantity="many">imparato da %1$d tragitti</item>
+        <item quantity="other">imparato da %1$d tragitti</item>
+    </plurals>
+    <string name="channel_news">Notizie ATM</string>
+    <string name="channel_news_desc">Nuovi avvisi sul servizio ATM, controllati circa ogni 15 minuti</string>
+    <string name="channel_news_line">Notizie sulla tua linea</string>
+    <string name="channel_news_line_desc">Avvisi sulla linea su cui viaggi o che stai seguendo</string>
+    <string name="news_on_your_line">Sulla tua linea (%1$s)</string>
+    <string name="settings_news">Notizie ATM in background</string>
+    <string name="settings_news_desc">Controllate circa ogni 15 minuti (Android può aspettare di più quando il telefono è inattivo). Durante un viaggio (dal biglietto) o mentre segui una partenza, la sua linea viene controllata comunque ogni 2 minuti.</string>
+    <string name="news_off">Solo per la linea su cui viaggio</string>
+    <string name="news_metro">Disservizi della metro</string>
+    <string name="news_all">Tutti gli avvisi ATM</string>
+    <plurals name="news_title">
+        <item quantity="one">Un nuovo avviso ATM</item>
+        <item quantity="many">%1$d nuovi avvisi ATM</item>
+        <item quantity="other">%1$d nuovi avvisi ATM</item>
+    </plurals>
+    <string name="settings_news_interval">Ogni quanto controllare</string>
+    <string name="every_minutes">Ogni %1$d minuti</string>
+    <string name="history_title">Biglietti letti in precedenza</string>
+    <string name="history_back">Biglietti letti in precedenza</string>
+    <string name="history_valid">valido</string>
+    <string name="expired_title">Scaduto alle %1$s</string>
+    <string name="expired_body">Il viaggio di questo biglietto è finito: prima di proseguire, valida una corsa ancora da usare (o un biglietto nuovo).</string>
+    <string name="line_news_title">Notizie sulla tua linea (%1$s)</string>
+    <string name="line_news_none">Per ora ATM non segnala nulla.</string>
+    <plurals name="history_rides">
+        <item quantity="one">%1$d corsa da usare</item>
+        <item quantity="many">%1$d corse da usare</item>
+        <item quantity="other">%1$d corse da usare</item>
+    </plurals>
 </resources>

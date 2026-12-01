@@ -12,6 +12,7 @@ import io.github.ljlies.trasportami.ticket.TapType
 import io.github.ljlies.trasportami.ticket.TicketDump
 import io.github.ljlies.trasportami.ticket.TicketStore
 import io.github.ljlies.trasportami.ticket.unknownCodes
+import io.github.ljlies.trasportami.ticket.showable
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -182,5 +183,15 @@ class StibmTicketTest {
         assertEquals(d.uidHex, back.uidHex)
         assertEquals(d.counters, back.counters)
         assertEquals(d.scannedAt, back.scannedAt)
+    }
+
+    @Test
+    fun ticketShownWhileValidAndTenMinutesAfter() {
+        val t = load("a_after_tapin")
+        val j = JourneyClock.resolve(t, 90, null, null)!!
+        val end = j.end.toInstant()
+        assertTrue(j.showable(end.minusSeconds(60)))
+        assertTrue(j.showable(end.plusSeconds(9 * 60)))
+        assertFalse(j.showable(end.plusSeconds(11 * 60)))
     }
 }

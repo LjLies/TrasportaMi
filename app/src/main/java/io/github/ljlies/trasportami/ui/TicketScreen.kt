@@ -35,6 +35,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Contactless
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
@@ -147,7 +151,7 @@ fun TicketScreen(tickets: TicketViewModel, nfcEnabled: Boolean?, onSettings: () 
         reminderOn = it
         settings.reminderEnabled = it
         tickets.refresh()
-    })
+    }, onOpen = tickets::open, onClose = tickets::close)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -161,6 +165,8 @@ fun TicketScaffold(
     onSettings: () -> Unit,
     onReminder: (Boolean) -> Unit,
     insets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    onOpen: (io.github.ljlies.trasportami.ticket.HistoryEntry) -> Unit = {},
+    onClose: () -> Unit = {},
 ) {
     val context = LocalContext.current
     Scaffold(
@@ -194,8 +200,22 @@ fun TicketScaffold(
                 val ticket = state.ticket
                 if (ticket == null) {
                     item { ScanPrompt(big = true) }
+                    if (state.history.isNotEmpty()) {
+                        item { SectionTitle(stringResource(R.string.history_title)) }
+                        items(state.history.size) { i -> HistoryCard(state.history[i], now) { onOpen(state.history[i]) } }
+                    }
                 } else {
+                    item {
+                        androidx.compose.material3.TextButton(onClick = onClose) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.history_back))
+                        }
+                    }
+                    state.journey?.takeIf { !it.isActive(now) && now.isBefore(it.end.toInstant().plusMillis(io.github.ljlies.trasportami.ticket.SHOW_EXPIRED_MS)) }
+                        ?.let { item { ExpiredCard(it) } }
                     item { JourneyCard(state.journey, now, reminderOn, onReminder, ticket, state.names) }
+                    state.lineNews?.let { n -> if (state.journey?.isActive(now) == true) item { LineNewsCard(n) } }
                     item { RidesCard(ticket, state.names) }
                     if (ticket.lastJourneyTaps.isNotEmpty()) item { TapsCard(ticket, state.journey, state.names) }
                     item { TicketFooter(ticket, now) }
@@ -352,6 +372,55 @@ private fun JourneyCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+/** Just expired: say so plainly, in red. */
+@Composable
+private fun ExpiredCard(j: JourneyTimes) {
+    SoftCard(container = MaterialTheme.colorScheme.errorContainer) {
+        Text(
+            stringResource(R.string.expired_title, TIME.format(j.end.withZoneSameInstant(ZoneId.systemDefault()))),
+            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer,
+        )
+        Text(stringResource(R.string.expired_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+    }
+}
+
+/** ATM's news for the lines of the journey in progress. */
+@Composable
+private fun LineNewsCard(n: io.github.ljlies.trasportami.ticket.LineNews) {
+    val calm = n.metro.isEmpty() && n.items.isEmpty()
+    SoftCard(container = if (calm) MaterialTheme.colorScheme.surfaceContainerLow else Color(0xFFFFD9A8)) {
+        val fg = if (calm) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF4A2800)
+        Text(stringResource(R.string.line_news_title, n.lines.joinToString(", ")), style = MaterialTheme.typography.titleSmall, color = fg)
+        if (calm) Text(stringResource(R.string.line_news_none), style = MaterialTheme.typography.bodySmall, color = fg)
+        for ((line, d) in n.metro) Text("$line: ${statusText(d.text)}", style = MaterialTheme.typography.bodyMedium, color = fg, fontWeight = FontWeight.SemiBold)
+        for (i in n.items) Text(i.text, style = MaterialTheme.typography.bodySmall, color = fg)
+    }
+}
+
+/** A ticket read before: number, when, rides left and its last journey. */
+@Composable
+private fun HistoryCard(e: io.github.ljlies.trasportami.ticket.HistoryEntry, now: Instant, onClick: () -> Unit) {
+    val read = ZonedDateTime.ofInstant(Instant.ofEpochMilli(e.ticket.dump.scannedAt), ZoneId.systemDefault())
+    SoftCard(modifier = Modifier.clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.ConfirmationNumber, null, tint = MaterialTheme.colorScheme.secondary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.ticket_number, e.ticket.printedNumber), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.read_at, whenText(read, now)) +
+                        (e.ticket.unusedRides?.let { " · " + pluralStringResource(R.plurals.history_rides, it, it) } ?: ""),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (e.journey?.isActive(now) == true) Text(
+                stringResource(R.string.history_valid), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

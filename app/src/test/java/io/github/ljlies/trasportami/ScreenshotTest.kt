@@ -104,6 +104,27 @@ class ScreenshotTest {
 
     @Test fun expired() = ticketScreen("06-expired", ticketState("used_after_topup"), 0)
 
+    @Test fun ticketHistory() {
+        val entries = listOf("a_after_tapout", "used_after_topup", "mi1mi3_loaded_b").map { n ->
+            val t = StibmTicket(dump(n)); io.github.ljlies.trasportami.ticket.HistoryEntry(t, JourneyClockFor(t))
+        }
+        ticketScreen("06c-history", TicketState(history = entries, names = names), 0)
+    }
+
+    private fun JourneyClockFor(t: StibmTicket) = io.github.ljlies.trasportami.ticket.JourneyClock.resolve(t, 90, null, null)
+
+    @Test fun justExpiredWithNews() {
+        val st = ticketState("a_after_tapout", listOf("a_after_topup", "a_after_tapin"))
+        ticketScreen("06d-just-expired", st, 80)
+    }
+
+    @Test fun activeWithLineNews() {
+        val st = ticketState("a_after_tapout", listOf("a_after_topup", "a_after_tapin"))
+        val news = io.github.ljlies.trasportami.ticket.LineNews(listOf("M5"),
+            listOf("M5" to io.github.ljlies.trasportami.realtime.MetroDirection("", "Circolazione rallentata")), emptyList())
+        ticketScreen("06e-line-news", st.copy(lineNews = news), 3)
+    }
+
     /** The journey of 27 Nov read again two days later (date unknown, first tap-in overwritten). */
     @Test fun finishedJourney() {
         val d = dump("a_after_topup_mid_journey")

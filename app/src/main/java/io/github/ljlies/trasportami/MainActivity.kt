@@ -21,6 +21,9 @@ class MainActivity : AppCompatActivity() {
     private val tickets: TicketViewModel by viewModels()
     private val nearby: io.github.ljlies.trasportami.nearby.NearbyViewModel by viewModels()
 
+    /** A stop to show, from a notification. */
+    private val openStop = mutableStateOf<Long?>(null)
+
     /** null: no NFC hardware; false: NFC switched off. */
     private val nfcState = mutableStateOf<Boolean?>(null)
 
@@ -29,15 +32,29 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             TrasportaMiTheme {
-                AppRoot(tickets, nearby, nfcState.value)
+                AppRoot(tickets, nearby, nfcState.value, openStop.value, onStopOpened = { openStop.value = null })
             }
         }
         handleTagIntent(intent)
+        handleStopIntent(intent)
+    }
+
+    private fun handleStopIntent(intent: Intent?) {
+        val id = intent?.getLongExtra(EXTRA_STOP, -1) ?: -1
+        if (id >= 0) {
+            openStop.value = id
+            intent?.removeExtra(EXTRA_STOP)
+        }
+    }
+
+    companion object {
+        const val EXTRA_STOP = "stop"
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleTagIntent(intent)
+        handleStopIntent(intent)
     }
 
     override fun onResume() {

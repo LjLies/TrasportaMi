@@ -28,7 +28,26 @@ data class TicketState(
     /** Bumped on each successful scan, for a small animation. */
     val scanCount: Int = 0,
     val names: StationNames? = null,
+    /** Tickets read before, newest first (the last read of each). */
+    val history: List<HistoryEntry> = emptyList(),
+    /** News for the lines of the journey in progress. */
+    val lineNews: LineNews? = null,
 )
+
+data class HistoryEntry(val ticket: StibmTicket, val journey: JourneyTimes?)
+
+/** What ATM says about the lines of the journey in progress. */
+data class LineNews(
+    val lines: List<String>,
+    val metro: List<Pair<String, io.github.ljlies.trasportami.realtime.MetroDirection>>,
+    val items: List<io.github.ljlies.trasportami.realtime.AlertItem>,
+)
+
+/** A ticket is worth showing straight away while valid, and for a while after it expires. */
+const val SHOW_EXPIRED_MS = 10 * 60_000L
+
+fun JourneyTimes.showable(now: java.time.Instant): Boolean =
+    now.isBefore(end.toInstant().plusMillis(SHOW_EXPIRED_MS))
 
 enum class ReadError { NOT_A_TICKET, READ_FAILED }
 
@@ -43,8 +62,77 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
             val latest = withContext(Dispatchers.IO) { store.latest() }
             val names = withContext(Dispatchers.IO) { StationNames.load(app) }
             _state.update { it.copy(names = names) }
-            if (latest != null && StibmTicket.isStibm(latest)) show(StibmTicket(latest), fresh = false)
+            loadHistory()
+            // The last ticket only if its journey is still valid (or just expired)
+            if (latest != null && StibmTicket.isStibm(latest)) {
+                val t = StibmTicket(latest)
+                val j = withContext(Dispatchers.IO) { store.journeyTimes(t, settings.validityMinutes) }
+                if (j != null && j.showable(java.time.Instant.now())) show(t, fresh = false)
+            }
         }
+    }
+
+    private suspend fun loadHistory() {
+        val all = withContext(Dispatchers.IO) { store.all() }
+        val entries = withContext(Dispatchers.Default) {
+            all.filter { StibmTicket.isStibm(it) }.groupBy { it.uidHex }.values
+                .map { scans -> scans.maxBy { it.scannedAt } }
+                .sortedByDescending { it.scannedAt }
+                .map { d -> StibmTicket(d).let { t -> HistoryEntry(t, store.journeyTimes(t, settings.validityMinutes, all)) } }
+        }
+        _state.update { it.copy(history = entries) }
+    }
+
+    /** Shows a ticket from the history. */
+    fun open(entry: HistoryEntry) {
+        viewModelScope.launch { show(entry.ticket, fresh = false) }
+    }
+
+    /** Back to the scan prompt and the history. */
+    fun close() {
+        newsJob?.cancel()
+        _state.update { it.copy(ticket = null, journey = null, lineNews = null) }
+        viewModelScope.launch { loadHistory() }
+    }
+
+    private var newsJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * While the journey is valid: the lines it's on (from the stations of its taps, as far as
+     * they're known), with ATM's news for them, refreshed every couple of minutes; also left
+     * for the background news check.
+     */
+    private fun followJourneyNews(ticket: StibmTicket, journey: JourneyTimes?) {
+        newsJob?.cancel()
+        _state.update { it.copy(lineNews = null) }
+        if (journey == null || !journey.isActive(java.time.Instant.now())) return
+        val app = getApplication<Application>()
+        newsJob = viewModelScope.launch {
+            val lines = withContext(Dispatchers.IO) { journeyLines(app, ticket) }
+            if (lines.isEmpty()) return@launch
+            settings.watchLines = lines.toSet()
+            settings.watchUntil = journey.end.toInstant().toEpochMilli()
+            io.github.ljlies.trasportami.news.NewsJob.schedule(app)
+            while (journey.isActive(java.time.Instant.now())) {
+                val metro = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.MetroStatus.fetch() }
+                val board = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmAlerts.fetch() }
+                val troubled = metro?.lines.orEmpty().filter { it.line in lines }
+                    .flatMap { l -> l.directions.filter { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }.map { l.line to it } }
+                val items = lines.flatMap { board?.forLine(it).orEmpty() }.distinctBy { it.text }
+                _state.update { it.copy(lineNews = LineNews(lines, troubled, items)) }
+                kotlinx.coroutines.delay(120_000)
+            }
+        }
+    }
+
+    /** Metro lines at the stations of the journey's taps, by their (known) names. */
+    private fun journeyLines(app: Application, ticket: StibmTicket): List<String> {
+        val names = _state.value.names ?: return emptyList()
+        val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
+        return ticket.lastJourneyTaps.mapNotNull { names.name(CodeKind.TAP, it.stationCode) }.flatMap { name ->
+            db.search(name, null, null, 5).filter { it.mode and io.github.ljlies.trasportami.transit.Mode.METRO != 0 }.take(1)
+                .flatMap { st -> db.linesAt(st).map { it.line.short } }
+        }.distinct().sorted()
     }
 
     fun onTag(tag: Tag) {
@@ -63,6 +151,7 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
                 else -> {
                     withContext(Dispatchers.IO) { store.add(dump) }
                     show(StibmTicket(dump), fresh = true)
+                    loadHistory()
                 }
             }
         }
@@ -83,6 +172,7 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
                 scanCount = it.scanCount + if (fresh) 1 else 0,
             )
         }
+        followJourneyNews(ticket, journey)
     }
 
     /** Re-dates the journey after a settings change (e.g. validity) and updates reminders. */
@@ -112,6 +202,7 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
     fun clearHistory() {
         store.clear()
         Reminders.cancel(getApplication())
+        newsJob?.cancel()
         _state.update { TicketState(names = it.names) }
     }
 }

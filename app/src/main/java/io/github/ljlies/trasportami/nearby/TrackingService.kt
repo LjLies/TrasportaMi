@@ -50,6 +50,8 @@ data class Tracked(
     val departure: Instant,
     val train: String?,
     val estimated: Boolean,
+    /** The stop's id in the transit database, to open it from the notification. */
+    val stopId: Long = -1,
 )
 
 /**
@@ -64,6 +66,7 @@ class TrackingService : Service() {
     /** Arrival only counts after having been away from the stop (not when following from it). */
     private var wasAway = false
     private var hurryCheck = HurryCheck()
+    private var pace = PaceLearner()
     private var atStop = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -75,9 +78,12 @@ class TrackingService : Service() {
         }
         val t = intent?.let { fromIntent(it) } ?: run { stopSelf(); return START_NOT_STICKY }
         tracked = t
+        // News about this line while on the way (and for a while after)
+        io.github.ljlies.trasportami.news.NewsJob.watch(this, t.line, t.departure.toEpochMilli() + 30 * 60_000L)
         wasAway = false
         distance = null
         hurryCheck = HurryCheck()
+        pace = PaceLearner()
         createChannel(this)
         val hasLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -111,6 +117,8 @@ class TrackingService : Service() {
         // Within ~35 m (or the fix's own accuracy, up to 60 m) counts as there
         val there = maxOf(35.0, minOf(loc.accuracy.toDouble(), 60.0))
         if (d > there + 15) wasAway = true
+        pace.onDistance(d, System.currentTimeMillis())
+        if (wasAway && d <= there && !atStop) learnPace()
         if (wasAway && d <= there && Settings(this).dismissOnArrival) {
             stopSelf()
             return
@@ -154,16 +162,29 @@ class TrackingService : Service() {
         }
     }
 
+    /** Reached the stop on foot: learn from how long it took. */
+    private fun learnPace() {
+        val settings = Settings(this)
+        if (!settings.learnPace) return
+        val sample = pace.arrived(System.currentTimeMillis()) ?: return
+        settings.walkingKmh = PaceLearner.blend(settings.walkingKmh.toDouble(), sample, settings.paceSamples).toFloat()
+        settings.paceSamples = settings.paceSamples + 1
+    }
+
     private fun hurry(t: Tracked, leavesInMin: Int, walkMin: Int) {
         val n = NotificationCompat.Builder(this, CHANNEL_HURRY)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(this, R.color.notification))
             .setContentTitle(getString(R.string.hurry_title, t.line, t.headsign))
-            .setContentText(getString(R.string.hurry_text, leavesInMin, walkMin, t.stopName))
+            .setContentText(
+                if (leavesInMin <= 0) getString(R.string.hurry_text_now, walkMin, t.stopName)
+                else getString(R.string.hurry_text, leavesInMin, walkMin, t.stopName),
+            )
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setTimeoutAfter(120_000)
+            .setContentIntent(openStop(this, t.stopId))
             .build()
         try {
             getSystemService(NotificationManager::class.java).notify(HURRY_ID, n)
@@ -181,7 +202,9 @@ class TrackingService : Service() {
 
     private fun notification(): Notification {
         val t = tracked!!
-        val time = DateTimeFormatter.ofPattern("HH:mm").format(t.departure.atZone(ZoneId.systemDefault()))
+        val past = !t.departure.isAfter(Instant.now())
+        val time = if (past) getString(R.string.track_now)
+        else DateTimeFormatter.ofPattern("HH:mm").format(t.departure.atZone(ZoneId.systemDefault()))
         val d = distance
         val walk = d?.let { Geo.walkMinutes(it, Settings(this).walkingKmh.toDouble()).roundToInt().coerceAtLeast(1) }
         val text = buildString {
@@ -189,16 +212,16 @@ class TrackingService : Service() {
             if (d != null && walk != null) append(" · ").append(getString(R.string.track_distance, d.roundToInt(), walk))
         }
         val stop = PendingIntent.getService(this, 2, Intent(this, TrackingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        val open = PendingIntent.getActivity(this, 3, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+        val open = openStop(this, t.stopId)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(this, R.color.notification))
             .setContentTitle(getString(if (t.estimated) R.string.track_title_estimated else R.string.track_title, t.line, t.headsign, time))
             .setContentText(text)
             .setWhen(t.departure.toEpochMilli())
-            .setShowWhen(true)
-            .setUsesChronometer(true)
+            .setUsesChronometer(!past)
             .setChronometerCountDown(true)
+            .setShowWhen(!past)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -220,6 +243,14 @@ class TrackingService : Service() {
         private const val NOTIFICATION_ID = 3
         private const val ACTION_STOP = "io.github.ljlies.trasportami.STOP_TRACKING"
 
+        /** Opens the app on [stopId] (or just the app, without one). */
+        fun openStop(context: Context, stopId: Long): PendingIntent = PendingIntent.getActivity(
+            context, 3,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(MainActivity.EXTRA_STOP, stopId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
         fun createChannel(context: Context) {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL, context.getString(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW)
@@ -236,7 +267,7 @@ class TrackingService : Service() {
             val i = Intent(context, TrackingService::class.java)
                 .putExtra("stopName", t.stopName).putExtra("stopCode", t.stopCode).putExtra("isTrain", t.isTrain)
                 .putExtra("lat", t.lat).putExtra("lon", t.lon).putExtra("line", t.line).putExtra("headsign", t.headsign)
-                .putExtra("departure", t.departure.toEpochMilli()).putExtra("train", t.train).putExtra("estimated", t.estimated)
+                .putExtra("departure", t.departure.toEpochMilli()).putExtra("train", t.train).putExtra("estimated", t.estimated).putExtra("stopId", t.stopId)
             ContextCompat.startForegroundService(context, i)
         }
 
@@ -246,7 +277,7 @@ class TrackingService : Service() {
                 i.getStringExtra("stopName") ?: "", i.getStringExtra("stopCode"), i.getBooleanExtra("isTrain", false),
                 i.getDoubleExtra("lat", 0.0), i.getDoubleExtra("lon", 0.0), i.getStringExtra("line") ?: "",
                 i.getStringExtra("headsign") ?: "", Instant.ofEpochMilli(i.getLongExtra("departure", 0)),
-                i.getStringExtra("train"), i.getBooleanExtra("estimated", true),
+                i.getStringExtra("train"), i.getBooleanExtra("estimated", true), i.getLongExtra("stopId", -1),
             )
         }
     }

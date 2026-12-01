@@ -156,10 +156,30 @@ class GiroMilano private constructor(private val context: Context) {
             if (html.isNullOrBlank() || html == "null") return ""
             return html.replace(Regex("(?i)<br\\s*/?>|</p>|</li>"), "\n")
                 .replace(Regex("<[^>]+>"), "")
-                .replace("&nbsp;", " ").replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
-                .replace("&lt;", "<").replace("&gt;", ">").replace("&egrave;", "è").replace("&agrave;", "à")
-                .replace("&ograve;", "ò").replace("&ugrave;", "ù").replace("&igrave;", "ì").replace("&eacute;", "é")
+                .let { decodeEntities(it) }
                 .lines().joinToString("\n") { it.trim() }.replace(Regex("\n{3,}"), "\n\n").trim()
+        }
+
+        private val ENTITIES = mapOf(
+            "nbsp" to " ", "amp" to "&", "quot" to "\"", "apos" to "'", "lt" to "<", "gt" to ">",
+            "laquo" to "«", "raquo" to "»", "rsquo" to "’", "lsquo" to "‘", "rdquo" to "”", "ldquo" to "“",
+            "ndash" to "–", "mdash" to "—", "hellip" to "…", "euro" to "€", "deg" to "°",
+        )
+        private val ACCENTS = mapOf("grave" to '\u0300', "acute" to '\u0301', "circ" to '\u0302', "uml" to '\u0308')
+
+        /** Named (&egrave; &Egrave; &rsquo;…) and numeric (&#39; &#x1F6A6;) HTML entities. */
+        fun decodeEntities(s: String): String = Regex("&(#x[0-9a-fA-F]+|#\\d+|[A-Za-z]+);").replace(s) { m ->
+            val e = m.groupValues[1]
+            when {
+                e.startsWith("#x") -> e.substring(2).toIntOrNull(16)?.let { String(Character.toChars(it)) }
+                e.startsWith("#") -> e.substring(1).toIntOrNull()?.let { String(Character.toChars(it)) }
+                ENTITIES.containsKey(e) -> ENTITIES[e]
+                e.length > 1 && ACCENTS.keys.any { e.endsWith(it) && e.length == it.length + 1 } -> {
+                    val mark = ACCENTS.entries.first { e.endsWith(it.key) }.value
+                    java.text.Normalizer.normalize("${e[0]}$mark", java.text.Normalizer.Form.NFC)
+                }
+                else -> null
+            } ?: m.value
         }
 
         /** Lines and waits from GiroMilano's stop JSON, or null if it isn't that. */

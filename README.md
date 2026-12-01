@@ -65,11 +65,11 @@ towards each one:
   hour's walk (straight-line distance with a detour allowance, at your walking pace; no routing),
   each ranked by its first departure you'd make in time;
 - **search** for a stop or station by name;
-- **metro status** as on ATM's website (regular, slowed, suspended…, with ATM's message when there
-  is one) at the top of the list, and as a mark on nearby metro stations when their line isn't
-  running normally;
-- **service notices** ATM attaches to a line (diversions, works…), marked on the line and shown
-  when it's unfolded;
+- **metro trouble**, as on ATM's website, at the top of the list only when a line isn't running
+  normally (with ATM's message), and on the nearby stations of that line, whose average wait is
+  doubled while it's slowed;
+- **ATM's notices** (from its notice board, and those attached to stops) marked on the lines
+  they name and shown when a line is unfolded;
 - **live waiting times** for buses and trams (ATM's GiroMilano website) and live departures and
   delays for trains (ViaggiaTreno, which covers Trenord and Ferrovienord too);
 - **average waits** where there's no live time (the metro, or when live data is unavailable),
@@ -86,6 +86,14 @@ ViaggiaTreno aren't official services for apps: their own terms of use apply, an
 any time. ATM's waiting times are requested from inside GiroMilano's page in Android's system
 WebView, which is how they're available to a phone; **Settings → Waiting times test** checks this
 on a given phone.
+
+**Background news** (Settings, optional): ATM's notices for the metro or for every line, checked
+every 15 minutes or so (settable; Android may wait longer while the phone is idle), and every
+2 minutes for the line of a journey in progress or of a followed departure. There is no push
+service: the app asks ATM's website (platform JobScheduler).
+
+The walking pace adjusts itself from the walks to followed stops (optional), and the list keeps
+still while you scroll or have a line unfolded. Tapping a notification opens its stop.
 
 Everything works without Google Play Services (platform location and sensors only).
 
