@@ -268,4 +268,5 @@
         <item quantity="one">%1$d ride to use</item>
         <item quantity="other">%1$d rides to use</item>
     </plurals>
+    <string name="diag_news_error">Last background news error</string>
 </resources>

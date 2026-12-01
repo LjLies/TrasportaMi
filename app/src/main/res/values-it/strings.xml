@@ -268,4 +268,5 @@
         <item quantity="many">%1$d corse da usare</item>
         <item quantity="other">%1$d corse da usare</item>
     </plurals>
+    <string name="diag_news_error">Ultimo errore delle notizie in background</string>
 </resources>

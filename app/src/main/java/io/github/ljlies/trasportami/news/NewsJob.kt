@@ -62,14 +62,17 @@ object NewsCheck {
  * Platform JobScheduler only: no push service is involved.
  */
 class NewsJob : JobService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO +
+        kotlinx.coroutines.CoroutineExceptionHandler { _, e -> recordError(this, e) })
 
     override fun onStartJob(params: JobParameters): Boolean {
         scope.launch {
             try {
                 check(this@NewsJob)
+            } catch (e: Throwable) {
+                recordError(this@NewsJob, e)
             } finally {
-                jobFinished(params, false)
+                try { jobFinished(params, false) } catch (e: Throwable) { recordError(this@NewsJob, e) }
                 schedule(this@NewsJob)
             }
         }
@@ -87,8 +90,29 @@ class NewsJob : JobService() {
         fun watching(s: Settings): Set<String> =
             if (System.currentTimeMillis() < s.watchUntil) s.watchLines else emptySet()
 
-        /** Sets the checks up (or down) according to the settings and what's being watched. */
-        fun schedule(context: Context) {
+        /** Remembers what went wrong in the background, for the Diagnostics screen. */
+        fun recordError(context: Context, e: Throwable) {
+            try {
+                context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
+                    .putString("news_error", "${java.time.Instant.now()}: ${e.stackTraceToString().take(1500)}").apply()
+            } catch (_: Throwable) {
+            }
+        }
+
+        fun lastError(context: Context): String? =
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("news_error", null)
+
+        /**
+         * Sets the checks up (or down) according to the settings and what's being watched. Never
+         * throws: a problem here must not take the app down (it's called at every start).
+         */
+        fun schedule(context: Context) = try {
+            scheduleUnsafe(context)
+        } catch (e: Throwable) {
+            recordError(context, e)
+        }
+
+        private fun scheduleUnsafe(context: Context) {
             val s = Settings(context)
             val js = context.getSystemService(JobScheduler::class.java)
             val service = ComponentName(context, NewsJob::class.java)

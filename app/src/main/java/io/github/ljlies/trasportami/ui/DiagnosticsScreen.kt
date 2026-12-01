@@ -55,6 +55,12 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.diag_intro), style = MaterialTheme.typography.bodyMedium)
+            io.github.ljlies.trasportami.news.NewsJob.lastError(context)?.let {
+                SoftCard(container = MaterialTheme.colorScheme.errorContainer) {
+                    Text(stringResource(R.string.diag_news_error), style = MaterialTheme.typography.titleSmall)
+                    Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                }
+            }
             Text(
                 stringResource(R.string.atm_notice), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
