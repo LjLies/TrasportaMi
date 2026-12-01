@@ -467,7 +467,7 @@ fun CountdownRing(fraction: Float, soon: Boolean, minutes: Long, seconds: Long) 
 
 @Composable
 fun stationLabel(tap: TapRecord, names: StationNames?): String =
-    names?.name(CodeKind.TAP, tap.stationCode) ?: stringResource(R.string.station_unknown, tap.stationCode)
+    names?.name(CodeKind.TAP, tap.stationCode) ?: stringResource(R.string.station_unknown, "%03x".format(tap.stationCode))
 
 @Composable
 private fun RidesCard(ticket: StibmTicket, names: StationNames?) {

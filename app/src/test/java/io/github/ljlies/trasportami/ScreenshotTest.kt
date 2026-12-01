@@ -104,6 +104,10 @@ class ScreenshotTest {
 
     @Test fun expired() = ticketScreen("06-expired", ticketState("used_after_topup"), 0)
 
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun twoTripsItalian() = ticketScreen("06f-two-trips-it",
+        ticketState("b_centrale_after_tapout", listOf("b_tretorri_after_tapin", "b_garibaldi_m2_after_tapout", "b_gioia_after_reentry")), 1)
+
     @Test fun ticketHistory() {
         val entries = listOf("a_after_tapout", "used_after_topup", "mi1mi3_loaded_b").map { n ->
             val t = StibmTicket(dump(n)); io.github.ljlies.trasportami.ticket.HistoryEntry(t, JourneyClockFor(t))

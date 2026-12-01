@@ -59,8 +59,8 @@
 
     <string name="taps_title">Ultimo viaggio</string>
     <string name="tap_in">Ingresso</string>
-    <string name="tap_out">Uscita</string>
-    <string name="station_unknown">Stazione non ancora nota (codice %1$d)</string>
+    <string name="tap_out">Validazione</string>
+    <string name="station_unknown">Stazione non ancora nota (codice %1$s)</string>
 
     <string name="ticket_number">Biglietto 01-%1$s</string>
     <string name="read_at">Letto %1$s</string>
@@ -82,7 +82,7 @@
 
     <string name="contribute_title">Ci aiuti a dare un nome a questa stazione?</string>
     <string name="contribute_where_tap_in">Ingresso alle %1$s, in una stazione che l\'app non conosce ancora.</string>
-    <string name="contribute_where_tap_out">Uscita alle %1$s, da una stazione che l\'app non conosce ancora.</string>
+    <string name="contribute_where_tap_out">Validazione alle %1$s, in una stazione che l\'app non conosce ancora.</string>
     <string name="contribute_where_tap">Validazione alle %1$s, in una stazione che l\'app non conosce ancora.</string>
     <string name="contribute_where_sale">Questo biglietto è stato caricato a una macchinetta che l\'app non conosce ancora.</string>
     <string name="contribute_body">Se ti ricordi dov\'era, puoi mandarne il nome allo sviluppatore dell\'app, così la conosceranno tutti.</string>

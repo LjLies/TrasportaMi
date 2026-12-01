@@ -21,7 +21,7 @@ object Contribution {
     fun hhmm(minuteOfDay: Int) = "%02d:%02d".format(minuteOfDay / 60, minuteOfDay % 60)
 
     fun issueTitle(u: UnknownCode, name: String): String = when (u.kind) {
-        CodeKind.TAP -> "Station code ${u.code}: $name"
+        CodeKind.TAP -> "Tap station 0x%03x: %s".format(u.code, name)
         CodeKind.SALE -> "Sale point 0x%04x: %s".format(u.code, name)
     }
 
@@ -31,9 +31,9 @@ object Contribution {
         appendLine("- Name given: **$name**")
         when (u.kind) {
             CodeKind.TAP -> {
-                appendLine("- Kind: tap record station code (bits 62-66)")
-                appendLine("- Code: ${u.code} (`${u.code.toString(2).padStart(5, '0')}`)")
-                u.tapType?.let { appendLine("- Tap: " + if (it == TapType.IN) "in" else if (it == TapType.OUT) "out" else "other") }
+                appendLine("- Kind: tap record station code (bits 56-66)")
+                appendLine("- Code: `0x%03x` (`%s`)".format(u.code, u.code.toString(2).padStart(11, '0')))
+                u.tapType?.let { appendLine("- Tap: " + if (it == TapType.IN) "first tap-in" else if (it == TapType.OUT) "later validation" else "other") }
                 u.minuteOfDay?.let { appendLine("- Time of day of the tap: ${hhmm(it)}") }
                 if (u.record.isNotEmpty()) appendLine("- Tap record, first 3 pages: `${u.record}`")
             }
