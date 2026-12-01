@@ -236,4 +236,69 @@ class NearbyTest {
         // Departed long ago: quiet
         assertFalse(io.github.ljlies.trasportami.nearby.HurryCheck().update(300.0, -60.0, 0))
     }
+
+    @Test
+    fun atmNoticeBoard() {
+        val json = javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText()
+        val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(json)!!
+        assertEquals(12231L, b.id)
+        assertTrue(b.items.none { it.text.trim('-', ' ', '\u00a0').isEmpty() })
+        assertEquals(setOf("92"), b.items.first { it.text.contains("Filobus 92") }.lines)
+        assertEquals(setOf("2", "14", "19", "B16"), b.items.first { it.text.contains("Linee") }.lines)
+        assertEquals(setOf("4"), b.items.first { it.text.startsWith("Tram 4") }.lines)
+        assertEquals(setOf("90", "91"), b.items.first { it.text.contains("90/91") }.lines)
+        assertEquals(setOf("M2"), b.items.first { it.text.startsWith("M2") }.lines)
+        assertTrue(b.items.first { it.text.contains("parcheggi") }.lines.isEmpty())
+        assertTrue(b.items.first { it.text.startsWith("Tram 4") }.text.contains("È sostituito"))
+        assertEquals(1, b.forLine("19").size)
+        assertEquals("È à é ’ ' \uD83D\uDEA6", GiroMilano.decodeEntities("&Egrave; &agrave; &eacute; &rsquo; &#39; &#x1F6A6;"))
+        // On the nearby rows of line 19
+        val db = TransitDb.get(RuntimeEnvironment.getApplication())
+        val stop = db.stopsNear(45.4806, 9.1628, 300.0).first { s -> db.linesAt(s).any { it.line.short == "19" } }
+        val row = Departures.rows(stop, db.linesAt(stop), wednesday, alerts = b).first { it.line.short == "19" }
+        assertTrue(row.notices.any { it.body.contains("maggiori tempi") })
+    }
+
+    @Test
+    fun backgroundNewsSelection() {
+        val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText())!!
+        val m = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())!!
+        val n = io.github.ljlies.trasportami.news.NewsCheck
+        // Off, nothing watched: nothing
+        assertTrue(n.relevant("off", emptySet(), m, b).isEmpty())
+        // Off, travelling on M5: the M5 slowdown only, as on your line
+        val onM5 = n.relevant("off", setOf("M5"), m, b)
+        assertEquals(1, onM5.size); assertTrue(onM5.single().onWatchedLine)
+        // Metro mode: metro disruptions, not the bus notices
+        assertTrue(n.relevant("metro", emptySet(), m, b).all { it.key.startsWith("metro:") })
+        // All: everything, the line-19 notice flagged when watching 19
+        val all = n.relevant("all", setOf("19"), m, b)
+        assertTrue(all.size > 5)
+        assertTrue(all.first { it.text.contains("Linee") }.onWatchedLine)
+    }
+
+    @Test
+    fun walkingPaceIsLearnedFromTheWalkOnly() {
+        val p = io.github.ljlies.trasportami.nearby.PaceLearner()
+        p.onDistance(500.0, 0)
+        p.onDistance(500.0, 120_000)   // two minutes before setting off: not counted
+        p.onDistance(460.0, 180_000)   // set off
+        p.onDistance(30.0, 180_000 + 7 * 60_000)
+        // 460 m x 1.3 in 7 minutes = about 5.1 km/h
+        assertEquals(5.1, p.arrived(180_000 + 7 * 60_000)!!, 0.1)
+        // Too short a walk, or never set off: no sample
+        assertNull(io.github.ljlies.trasportami.nearby.PaceLearner().apply { onDistance(80.0, 0); onDistance(40.0, 1000) }.arrived(120_000))
+        assertNull(io.github.ljlies.trasportami.nearby.PaceLearner().apply { onDistance(400.0, 0) }.arrived(600_000))
+        assertEquals(4.5 * 0.6 + 5.5 * 0.4, io.github.ljlies.trasportami.nearby.PaceLearner.blend(4.5, 5.5, 0), 0.001)
+    }
+
+    @Test
+    fun slowedMetroDoublesTheWait() {
+        val db = TransitDb.get(RuntimeEnvironment.getApplication())
+        val domo = db.stopsNear(45.4799, 9.1617, 500.0).first { it.name == "Domodossola" }
+        val normal = Departures.rows(domo, db.linesAt(domo), wednesday).first()
+        val slow = Departures.rows(domo, db.linesAt(domo), wednesday, metro = listOf(io.github.ljlies.trasportami.realtime.MetroLine("M5",
+            listOf(io.github.ljlies.trasportami.realtime.MetroDirection("", "Rallentata"))))).first { it.headsign == normal.headsign }
+        assertEquals(normal.estimates.single().inMinutes * 2, slow.estimates.single().inMinutes, 0.01)
+    }
 }

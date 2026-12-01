@@ -67,12 +67,37 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
             SwitchRow(stringResource(R.string.settings_live), stringResource(R.string.atm_notice), live) {
                 live = it; s.liveTimes = it
             }
-            Row2(stringResource(R.string.settings_walking), walkingLabel(walking)) { dialog = "walking" }
+            Row2(
+                stringResource(R.string.settings_walking),
+                stringResource(R.string.walking_value, "%.1f".format(walking)) +
+                    if (s.learnPace && s.paceSamples > 0) " · " + pluralStringResource(R.plurals.walking_learned, s.paceSamples, s.paceSamples) else "",
+            ) { dialog = "walking" }
+            var learn by remember { mutableStateOf(s.learnPace) }
+            SwitchRow(stringResource(R.string.settings_learn_pace), stringResource(R.string.settings_learn_pace_desc), learn) {
+                learn = it; s.learnPace = it
+            }
             SwitchRow(stringResource(R.string.settings_hurry), stringResource(R.string.settings_hurry_desc), hurry) {
                 hurry = it; s.hurrySound = it
             }
             SwitchRow(stringResource(R.string.settings_arrival), stringResource(R.string.settings_arrival_desc), arrival) {
                 arrival = it; s.dismissOnArrival = it
+            }
+
+            var news by remember { mutableStateOf(s.newsMode) }
+            Row2(stringResource(R.string.settings_news), newsLabel(news) + "\n" + stringResource(R.string.settings_news_desc)) { dialog = "news" }
+            if (dialog == "news") ChoiceDialog(stringResource(R.string.settings_news), listOf("off", "metro", "all"), news, { newsLabel(it) }) {
+                news = it; s.newsMode = it; s.newsSeen = emptySet()
+                io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                dialog = null
+            }
+
+            var interval by remember { mutableStateOf(s.newsInterval) }
+            if (news != "off") Row2(stringResource(R.string.settings_news_interval), stringResource(R.string.every_minutes, interval)) { dialog = "interval" }
+            if (dialog == "interval") ChoiceDialog(stringResource(R.string.settings_news_interval), listOf(15, 30, 60), interval,
+                { stringResource(R.string.every_minutes, it) }) {
+                interval = it; s.newsInterval = it
+                io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                dialog = null
             }
 
             SectionTitle(stringResource(R.string.settings_reminders))
@@ -122,7 +147,7 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
         ) { minutes = it; s.reminderMinutes = it; dialog = null }
         "walking" -> ChoiceDialog(
             stringResource(R.string.settings_walking), listOf(3.5f, 4.5f, 5.5f), walking, { walkingLabel(it) },
-        ) { walking = it; s.walkingKmh = it; dialog = null }
+        ) { walking = it; s.walkingKmh = it; s.paceSamples = 0; dialog = null }
         "validity" -> ChoiceDialog(
             stringResource(R.string.settings_validity), JourneyClock.VALIDITY_CHOICES, validity, { validityLabel(it) },
         ) { validity = it; s.validityMinutes = it; dialog = null }
@@ -148,6 +173,15 @@ fun validityLabel(minutes: Int): String {
     val zones = 3 + (minutes - 90) / 20
     return stringResource(R.string.validity_choice, zones, minutes)
 }
+
+@Composable
+private fun newsLabel(mode: String): String = stringResource(
+    when (mode) {
+        "metro" -> R.string.news_metro
+        "all" -> R.string.news_all
+        else -> R.string.news_off
+    },
+)
 
 @Composable
 fun walkingLabel(kmh: Float): String = stringResource(

@@ -61,7 +61,7 @@
     <string name="taps_title">Last journey</string>
     <string name="tap_in">Tap-in</string>
     <string name="tap_out">Tap-out</string>
-    <string name="station_unknown">Station not known yet (code %1$d)</string>
+    <string name="station_unknown">Station not known yet (code %1$s)</string>
 
     <string name="ticket_number">Ticket 01-%1$s</string>
     <string name="read_at">Read %1$s</string>
@@ -84,7 +84,7 @@
     <!-- Contributions -->
     <string name="contribute_title">Help name this station?</string>
     <string name="contribute_where_tap_in">Tap-in at %1$s, at a station the app doesn\'t know yet.</string>
-    <string name="contribute_where_tap_out">Tap-out at %1$s, at a station the app doesn\'t know yet.</string>
+    <string name="contribute_where_tap_out">Validation at %1$s, at a station the app doesn\'t know yet.</string>
     <string name="contribute_where_tap">Tap at %1$s, at a station the app doesn\'t know yet.</string>
     <string name="contribute_where_sale">This ticket was loaded at a machine the app doesn\'t know yet.</string>
     <string name="contribute_body">If you remember where it was, you can send the name to the app\'s developer so that everyone\'s app knows it.</string>
@@ -232,4 +232,42 @@
     <string name="channel_hurry_desc">A sound when, at your pace, the departure you\'re following would leave before you reach the stop</string>
     <string name="settings_hurry">Sound if you might miss it</string>
     <string name="settings_hurry_desc">While following a departure: when, at your pace, it would leave before you reach the stop</string>
+    <string name="hurry_text_now">It\'s leaving now, you\'re %1$d min from %2$s</string>
+    <string name="track_now">now</string>
+    <string name="walking_value">%1$s km/h</string>
+    <string name="settings_learn_pace">Learn my pace</string>
+    <string name="settings_learn_pace_desc">Adjust the pace from how long you take to reach stops you follow (as the crow flies, like the app\'s distances)</string>
+    <plurals name="walking_learned">
+        <item quantity="one">learned from %1$d walk</item>
+        <item quantity="other">learned from %1$d walks</item>
+    </plurals>
+    <string name="channel_news">ATM news</string>
+    <string name="channel_news_desc">New notices about ATM\'s service, checked every 15 minutes or so</string>
+    <string name="channel_news_line">News on your line</string>
+    <string name="channel_news_line_desc">Notices about the line you\'re travelling on or following</string>
+    <string name="news_on_your_line">On your line (%1$s)</string>
+    <string name="settings_news">ATM news in the background</string>
+    <string name="settings_news_desc">Checked every 15 minutes or so (Android may wait longer while the phone is idle). During a journey (from your ticket) or while following a departure, its line is checked every 2 minutes anyway.</string>
+    <string name="news_off">Only for the line I\'m on</string>
+    <string name="news_metro">Metro disruptions</string>
+    <string name="news_all">All ATM notices</string>
+    <plurals name="news_title">
+        <item quantity="one">A new ATM notice</item>
+        <item quantity="other">%1$d new ATM notices</item>
+    </plurals>
+    <string name="settings_news_interval">How often to check</string>
+    <string name="every_minutes">Every %1$d minutes</string>
+    <string name="history_title">Tickets read before</string>
+    <string name="history_back">Tickets read before</string>
+    <string name="history_valid">valid</string>
+    <string name="expired_title">Expired at %1$s</string>
+    <string name="expired_body">This ticket\'s journey is over: tap in with a ride still to use (or a new ticket) before travelling on.</string>
+    <string name="line_news_title">News on your line (%1$s)</string>
+    <string name="line_news_none">Nothing from ATM about it right now.</string>
+    <plurals name="history_rides">
+        <item quantity="one">%1$d ride to use</item>
+        <item quantity="other">%1$d rides to use</item>
+    </plurals>
+    <string name="diag_news_error">Last background news error</string>
+    <string name="tap_reentry">Tap-in again</string>
 </resources>

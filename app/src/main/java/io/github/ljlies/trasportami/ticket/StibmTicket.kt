@@ -20,8 +20,11 @@ package io.github.ljlies.trasportami.ticket
  *            bits 128-143  sale point / machine
  *   24-28  area A   } tap records; the reader picks the area. Current records use 3 pages:
  *   30-34  area B   }   bits 0-10  journey number (grows), 11-21 time of this tap (minutes),
- *                       38-39 1 = tap-in, 2 = tap-out, 62-66 station?, 72-82 time of the
- *                       journey's first tap-in (minutes)
+ *                       37 set on a tap-in again within the journey, 38-39 1 = the journey's
+ *                       first tap-in, 2 = any later validation, 57-67 ATM's station number
+ *                       (the one the old RicaricaMi card used; consecutive along M5 from
+ *                       0x3b1 Bignami), 68-71 always 0001, 72-82 time of the journey's first
+ *                       tap-in (minutes)
  *   29, 35 flags for areas A and B
  *
  * Counter 0 = (top-ups << 16) + (0xffff - products not yet used).
@@ -36,21 +39,29 @@ class ProductSlot(val slot: Int, val raw: ByteArray) {
     val issueCounter: Int get() = raw.bits(56, 12)
 }
 
-enum class TapType { IN, OUT, OTHER }
+/** [IN]: the journey's first tap-in (a ride is used); [OUT]: a tap-out; [REENTRY]: tapping in again within the journey. */
+enum class TapType { IN, OUT, REENTRY, OTHER }
 
 class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
     /** Records written today use the first 3 pages; an older 5-page format isn't decoded. */
-    val isDecodable: Boolean get() = !raw.isAllZero() && raw.copyOfRange(12, 20).isAllZero()
+    val isDecodable: Boolean get() = !raw.isAllZero() && raw.copyOfRange(13, 20).isAllZero() && (raw[12].toInt() and 0x0f) == 0
+
+    /**
+     * A flag in the fourth page (0x20 in its first byte), seen on records written after tapping
+     * in again within the same journey. Meaning not known yet.
+     */
+    val page4Flag: Int get() = raw[12].toInt() and 0xff
 
     val journeyNumber: Int get() = raw.bits(0, 11)
     val minuteOfDay: Int get() = raw.bits(11, 11)
     val type: TapType
         get() = when (raw.bits(38, 2)) {
             1 -> TapType.IN
-            2 -> TapType.OUT
+            2 -> if (raw.bits(37, 1) == 1) TapType.REENTRY else TapType.OUT
             else -> TapType.OTHER
         }
-    val stationCode: Int get() = raw.bits(62, 5)
+    /** ATM's station number (11 bits at 57-67). */
+    val stationCode: Int get() = raw.bits(57, 11)
     val journeyStartMinute: Int get() = raw.bits(72, 11)
 
     /** Minutes from the journey's first tap-in to this tap (journeys can cross midnight). */
@@ -78,8 +89,18 @@ class StibmTicket(val dump: TicketDump) {
 
     private fun flagOf(page: Int): Int = dump.page(page).let { (it[3].toInt() and 0xff) }
 
-    /** The latest tap: the highest journey number, then the furthest into that journey. */
-    val lastTap: TapRecord? get() = taps.maxWithOrNull(compareBy({ it.journeyNumber }, { it.minutesIntoJourney }))
+    /**
+     * The latest tap: the one whose time of day came most recently before the scan (journey
+     * numbers don't keep growing: 2031 on 1 Dec came after 2035 on 27 Nov). Without a scan
+     * time, the furthest into the latest-starting journey.
+     */
+    val lastTap: TapRecord?
+        get() {
+            if (dump.scannedAt <= 0) return taps.maxWithOrNull(compareBy({ it.journeyNumber }, { it.minutesIntoJourney }))
+            val scan = java.time.Instant.ofEpochMilli(dump.scannedAt).atZone(MILAN)
+            val scanMinute = scan.hour * 60 + scan.minute
+            return taps.minByOrNull { ((scanMinute - it.minuteOfDay) % 1440 + 1440) % 1440 }
+        }
 
     /** Taps of the latest journey, in order. */
     val lastJourneyTaps: List<TapRecord>

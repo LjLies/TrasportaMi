@@ -155,6 +155,10 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long }.toSet() }
             .distinctUntilChanged().debounce(800).collect { vm.setVisible(it) }
     }
+    // Keep the order still while the list is being scrolled
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { if (it) vm.hold() }
+    }
     LaunchedEffect(listState) {
         snapshotFlow {
             val info = listState.layoutInfo
@@ -173,10 +177,10 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
                 stopName = stop.stop.name, stopCode = stop.stop.code, isTrain = stop.stop.mode and Mode.TRAIN != 0,
                 lat = stop.stop.lat, lon = stop.stop.lon, line = row.line.short, headsign = row.headsign,
                 departure = Instant.now().plusSeconds((est.inMinutes * 60).toLong()), train = est.train,
-                estimated = est.kind == Kind.AVERAGE,
+                estimated = est.kind == Kind.AVERAGE, stopId = stop.stop.id,
             ))
         },
-        onQuery = vm::search, listState = listState,
+        onQuery = vm::search, listState = listState, onHold = { vm.hold(it) },
     )
 
 }
@@ -215,6 +219,7 @@ fun NearbyScaffold(
     onFollow: (StopView, DepartureRow) -> Unit,
     onQuery: (String?) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
+    onHold: (Long) -> Unit = {},
 ) {
     val searching = state.query != null
     Scaffold(
@@ -262,7 +267,8 @@ fun NearbyScaffold(
                     modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp),
                 )
             }
-            state.metro?.let { m -> if (!searching) item(key = "metro") { MetroStrip(m) } }
+            state.metro?.takeIf { m -> m.lines.any { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK } }
+                ?.let { m -> if (!searching) item(key = "metro") { MetroAlert(m) } }
             when {
                 searching -> if (state.query!!.isNotBlank() && state.stops.isEmpty()) item { Hint(stringResource(R.string.search_none)) }
                 !hasPermission -> item {
@@ -274,7 +280,7 @@ fun NearbyScaffold(
                 state.location == null -> item { Hint(stringResource(R.string.locating)) }
                 state.stops.isEmpty() && state.updatedAt > 0 -> item { Hint(stringResource(R.string.no_stops)) }
             }
-            items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest) { onFollow(s, it) } }
+            items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest, onHold) { onFollow(s, it) } }
             if (!searching && !state.sortBySoonest && state.complete && state.stops.isNotEmpty()) item {
                 Text(
                     stringResource(R.string.list_end), style = MaterialTheme.typography.bodySmall,
@@ -303,8 +309,15 @@ private fun modeIcon(mode: Int) = when {
 }
 
 @Composable
-private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onFollow: (DepartureRow) -> Unit) {
+private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onHold: (Long) -> Unit, onFollow: (DepartureRow) -> Unit) {
     var open by remember(s.stop.id) { mutableStateOf<String?>(null) }
+    // While a line is unfolded (reading a notice, choosing to follow) the list keeps still
+    LaunchedEffect(open) {
+        while (open != null) {
+            onHold(15_000)
+            kotlinx.coroutines.delay(10_000)
+        }
+    }
     SoftCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
@@ -330,7 +343,11 @@ private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onFoll
                 )
             }
         }
-        val rows = if (soonestFirst) s.rows.sortedBy { it.catchable(s.walkMin)?.inMinutes ?: Double.MAX_VALUE } else s.rows
+        val sorted = if (soonestFirst) s.rows.sortedBy { it.catchable(s.walkMin)?.inMinutes ?: Double.MAX_VALUE } else s.rows
+        var keptOrder by remember(s.stop.id) { mutableStateOf<List<String>>(emptyList()) }
+        val rows = if (open != null && keptOrder.isNotEmpty())
+            sorted.sortedBy { r -> keptOrder.indexOf(r.line.short + "/" + r.headsign).let { if (it < 0) Int.MAX_VALUE else it } }
+        else sorted.also { keptOrder = it.map { r -> r.line.short + "/" + r.headsign } }
         for (r in rows.take(6)) {
             val key = r.line.short + "/" + r.headsign
             DepartureLine(r, s.walkMin) { open = if (open == key) null else key }
@@ -405,7 +422,7 @@ fun statusText(text: String): String {
 @Composable
 private fun severityColors(sev: io.github.ljlies.trasportami.realtime.Severity) = when (sev) {
     io.github.ljlies.trasportami.realtime.Severity.OK -> Color(0xFFCFE9D6) to Color(0xFF1E5631)
-    io.github.ljlies.trasportami.realtime.Severity.WARN -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+    io.github.ljlies.trasportami.realtime.Severity.WARN -> Color(0xFFFFD9A8) to Color(0xFF4A2800)
     io.github.ljlies.trasportami.realtime.Severity.ALERT -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
 }
 
@@ -418,50 +435,25 @@ private fun StatusPill(sev: io.github.ljlies.trasportami.realtime.Severity, text
     )
 }
 
-/**
- * The metro at a glance: each line's badge with a mark, "all regular" when they are; tap for
- * every line and direction.
- */
+/** Only when a metro line isn't running normally: that line, its status and ATM's message. */
 @Composable
-private fun MetroStrip(report: io.github.ljlies.trasportami.realtime.MetroReport) {
-    val lines = report.lines
-    var open by remember { mutableStateOf(false) }
-    val troubled = lines.filter { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }
-    SoftCard(
-        modifier = Modifier.clickable { open = !open },
-        container = if (troubled.isEmpty()) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        // Title across the whole card, the five lines spread out below it
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Subway, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (troubled.isEmpty()) stringResource(R.string.metro_all_ok)
-                else pluralStringResource(R.plurals.metro_troubled, troubled.size, troubled.size),
-                style = MaterialTheme.typography.titleSmall,
-            )
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            for (l in lines) {
-                Box(contentAlignment = Alignment.BottomEnd) {
-                    LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, l.line, "", Mode.METRO, null))
-                    if (l.severity != io.github.ljlies.trasportami.realtime.Severity.OK) Box(
-                        Modifier.size(10.dp).background(severityColors(l.severity).second, CircleShape),
-                    )
-                }
-            }
-        }
-        // Lines with trouble are always spelled out; tapping shows every direction
-        for (l in if (open) lines else troubled) for (d in l.directions.filter { open || it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }) {
+private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport) {
+    val troubled = report.lines.filter { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }
+    if (troubled.isEmpty()) return
+    val worst = troubled.maxOf { it.severity }
+    val (bg, fg) = severityColors(worst)
+    SoftCard(container = bg) {
+        for (l in troubled) for (d in l.directions.filter { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, l.line, "", Mode.METRO, null))
                 Spacer(Modifier.width(10.dp))
-                Text(if (d.label.isEmpty()) "" else "→ ${d.label}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                StatusPill(d.severity, statusText(d.text))
+                Text(
+                    (if (d.label.isEmpty()) "" else "→ ${d.label}  ") + statusText(d.text).replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.titleSmall, color = fg, modifier = Modifier.weight(1f),
+                )
             }
         }
-        report.message?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin("", it)) }
+        report.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = fg) }
     }
 }
 
@@ -529,7 +521,7 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
 @Composable
 private fun waitString(e: Estimate): String = when {
     e.cancelled -> stringResource(R.string.wait_cancelled)
-    e.kind == Kind.LIVE && e.arriving -> stringResource(R.string.wait_arriving)
+    e.kind == Kind.LIVE && (e.arriving || e.inMinutes < 0.5) -> stringResource(R.string.wait_arriving)
     e.kind == Kind.LIVE -> stringResource(R.string.wait_minutes, e.inMinutes.roundToInt())
     e.kind == Kind.TRAIN -> (e.clock?.let { CLOCK.format(it) } ?: "") +
         (e.delayMin?.takeIf { it > 0 }?.let { " +$it′" } ?: "")

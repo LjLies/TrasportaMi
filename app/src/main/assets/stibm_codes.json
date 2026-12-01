@@ -1,13 +1,44 @@
 {
-  "_comment": "Codes seen on STIBM paper tickets and where they were seen. 'tap' = station code in a tap record (bits 62-66, may turn out to be part of a wider field); 'sale' = sale point / machine in a product record (hex). Add new ones from station contributions (GitHub issues labelled station-data).",
+  "_comment": "Codes seen on STIBM paper tickets. 'tap' = ATM's station number in a tap record (bits 57-67, hex), the numbering of the old RicaricaMi card. Observed on scans: 0x364 Caiazzo, 0x366 Gioia, 0x367 Garibaldi FS (M2), 0x39f Centrale FS gates, 0x3b9 Garibaldi FS, 0x3bc Gerusalemme, 0x3bd Domodossola, 0x3be Tre Torri (M5), 0x57d Milano Domodossola. Extrapolated: M5 as 0x3b0 + position along the line (all 7 known numbers, from scans and RicaricaMi data, fit), M2 as 0x35c + position from Cascina Gobba to Garibaldi FS (fits Caiazzo, Gioia, Garibaldi). 'sale' = sale point in a product record, by station: the 16-bit code is station (first three hex digits, listed here) plus machine (last digit). Add new ones from station contributions (GitHub issues labelled station-data).",
   "tap": {
-    "30": "Domodossola",
-    "15": "Centrale",
-    "28": "Garibaldi"
+    "0x35d": "Cascina Gobba M2",
+    "0x35e": "Crescenzago M2",
+    "0x35f": "Cimiano M2",
+    "0x360": "Udine M2",
+    "0x361": "Lambrate FS M2",
+    "0x362": "Piola M2",
+    "0x363": "Loreto M2",
+    "0x364": "Caiazzo M2",
+    "0x365": "Centrale FS M2",
+    "0x366": "Gioia M2",
+    "0x367": "Garibaldi FS M2",
+    "0x39f": "Centrale FS",
+    "0x3b1": "Bignami M5",
+    "0x3b2": "Ponale M5",
+    "0x3b3": "Bicocca M5",
+    "0x3b4": "Ca' Granda M5",
+    "0x3b5": "Istria M5",
+    "0x3b6": "Marche M5",
+    "0x3b7": "Zara M5",
+    "0x3b8": "Isola M5",
+    "0x3b9": "Garibaldi FS M5",
+    "0x3ba": "Monumentale M5",
+    "0x3bb": "Cenisio M5",
+    "0x3bc": "Gerusalemme M5",
+    "0x3bd": "Domodossola M5",
+    "0x3be": "Tre Torri M5",
+    "0x3bf": "Portello M5",
+    "0x3c0": "Lotto M5",
+    "0x3c1": "Segesta M5",
+    "0x3c2": "San Siro Ippodromo M5",
+    "0x3c3": "San Siro Stadio M5",
+    "0x57d": "Milano Domodossola (train)"
   },
   "sale": {
-    "0x3926": "Garibaldi M5",
-    "0x3946": "Domodossola M5",
-    "0x3956": "Tre Torri M5"
+    "0x392": "Garibaldi M5",
+    "0x394": "Domodossola M5",
+    "0x395": "Tre Torri M5",
+    "0x3b5": "Centrale M2",
+    "0x5e0": "Milano Domodossola (Trenord machine)"
   }
 }

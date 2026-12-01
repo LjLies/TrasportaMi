@@ -56,6 +56,8 @@ data class NearbyState(
     val complete: Boolean = false,
     /** The metro lines' status, when known. */
     val metro: io.github.ljlies.trasportami.realtime.MetroReport? = null,
+    /** ATM's notice board, when known. */
+    val alerts: io.github.ljlies.trasportami.realtime.AlertBoard? = null,
 )
 
 /**
@@ -140,6 +142,28 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         fetchLive(targets())
     }
 
+    /** List order frozen until [frozenUntil] (scrolling, reading), as last shown. */
+    @Volatile private var frozenUntil = 0L
+    @Volatile private var frozenOrder: List<Long> = emptyList()
+
+    /** Keep the list's order still for [ms] (the user is scrolling or reading). */
+    fun hold(ms: Long = 8_000) {
+        val until = System.currentTimeMillis() + ms
+        if (until > frozenUntil) frozenUntil = until
+    }
+
+    /** Shows just [stopId], as a search result (opened from a notification). */
+    fun showStop(stopId: Long) {
+        viewModelScope.launch {
+            val stop = withContext(Dispatchers.IO) { db.stop(stopId) } ?: return@launch
+            searchJob?.cancel()
+            _state.update { it.copy(query = stop.name) }
+            searchResults = listOf(stop)
+            rebuild()
+            fetchLive(listOf(stop), maxAgeMs = 0)
+        }
+    }
+
     fun search(query: String?) {
         _state.update { it.copy(query = query) }
         searchJob?.cancel()
@@ -163,8 +187,11 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.MetroStatus.fetch() }?.let { m ->
                 _state.update { it.copy(metro = m) }
-                rebuild()
             }
+            withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmAlerts.fetch() }?.let { a ->
+                _state.update { it.copy(alerts = a) }
+            }
+            rebuild()
         }
     }
 
@@ -235,10 +262,17 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
                 stops.map { s -> view(s, loc, now, kmh) }
                     .filter { it.rows.isNotEmpty() || it.live == Live.LOADING || searchResults != null }
             }
-            val sorted = when {
+            var sorted = when {
                 searchResults != null -> views
                 _state.value.sortBySoonest -> views.sortedBy { it.soonest }
                 else -> views.sortedBy { it.distanceM }
+            }
+            // While held, stops stay where they were (new ones go at the end)
+            if (searchResults == null) {
+                if (System.currentTimeMillis() < frozenUntil && frozenOrder.isNotEmpty()) {
+                    val order = frozenOrder
+                    sorted = sorted.sortedBy { v -> order.indexOf(v.stop.id).let { if (it < 0) Int.MAX_VALUE else it } }
+                } else frozenOrder = sorted.map { it.stop.id }
             }
             _state.update { it.copy(stops = sorted, updatedAt = System.currentTimeMillis(), complete = shown >= CLOSEST_MAX) }
         }
@@ -263,7 +297,7 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
             s, d,
             loc?.let { Geo.bearing(it.latitude, it.longitude, s.lat, s.lon) } ?: 0.0,
             if (d.isNaN()) 0.0 else Geo.walkMinutes(d, kmh),
-            Departures.rows(s, db.linesAt(s), now, atm[s.id], boards[s.id], schedule, _state.value.metro?.lines), liveState,
+            Departures.rows(s, db.linesAt(s), now, atm[s.id], boards[s.id], schedule, _state.value.metro?.lines, _state.value.alerts), liveState,
         )
     }
 

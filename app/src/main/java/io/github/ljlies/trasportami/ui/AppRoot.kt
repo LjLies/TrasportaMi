@@ -39,13 +39,29 @@ enum class Screen { MAIN, SETTINGS, DIAGNOSTICS, ABOUT }
 enum class Tab { NEARBY, TICKET }
 
 @Composable
-fun AppRoot(tickets: TicketViewModel, nearby: NearbyViewModel, nfcEnabled: Boolean?, startTab: Tab = Tab.NEARBY) {
+fun AppRoot(
+    tickets: TicketViewModel,
+    nearby: NearbyViewModel,
+    nfcEnabled: Boolean?,
+    openStop: Long? = null,
+    onStopOpened: () -> Unit = {},
+    startTab: Tab = Tab.NEARBY,
+) {
     var screen by rememberSaveable { mutableStateOf(Screen.MAIN) }
     var tab by rememberSaveable { mutableStateOf(startTab) }
     val ticketState by tickets.state.collectAsState()
     // Reading a ticket shows it, whatever was on screen
     LaunchedEffect(ticketState.scanCount, ticketState.reading) {
         if (ticketState.scanCount > 0 || ticketState.reading) { tab = Tab.TICKET; screen = Screen.MAIN }
+    }
+    // A notification about a stop opens it in Nearby
+    LaunchedEffect(openStop) {
+        if (openStop != null) {
+            tab = Tab.NEARBY
+            screen = Screen.MAIN
+            nearby.showStop(openStop)
+            onStopOpened()
+        }
     }
     BackHandler(enabled = screen != Screen.MAIN) {
         screen = if (screen == Screen.SETTINGS) Screen.MAIN else Screen.SETTINGS

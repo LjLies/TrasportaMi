@@ -12,6 +12,7 @@ import io.github.ljlies.trasportami.ticket.TapType
 import io.github.ljlies.trasportami.ticket.TicketDump
 import io.github.ljlies.trasportami.ticket.TicketStore
 import io.github.ljlies.trasportami.ticket.unknownCodes
+import io.github.ljlies.trasportami.ticket.showable
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,9 +88,12 @@ class StibmTicketTest {
         val domoIn = load("a_trip1_after_tapin").taps.single().stationCode
         val domoOut = load("a_after_tapout").taps.first { it.type == TapType.OUT }.stationCode
         assertEquals(domoIn, domoOut)
-        assertEquals(30, domoIn)
-        assertEquals(15, load("a_trip1_after_tapout").taps.first { it.type == TapType.OUT }.stationCode)
-        assertEquals(28, load("a_after_tapin").taps.single().stationCode)
+        assertEquals(0x3bd, domoIn)
+        assertEquals(0x39f, load("a_trip1_after_tapout").taps.first { it.type == TapType.OUT }.stationCode)
+        assertEquals(0x3b9, load("a_after_tapin").taps.single().stationCode)
+        // 1 Dec: Tre Torri, and Garibaldi through the M2 turnstiles (not M5's code)
+        assertEquals(0x3be, load("b_tretorri_after_tapin").lastTap!!.stationCode)
+        assertEquals(0x367, load("b_garibaldi_m2_after_tapout").taps.first { it.type == TapType.OUT }.stationCode)
     }
 
     @Test
@@ -166,13 +170,13 @@ class StibmTicketTest {
 
     @Test
     fun unknownCodesAskedOnce() {
-        val names = StationNames(StationNames.parseKnown("""{"tap": {"30": "Domodossola"}, "sale": {"0x3926": "Garibaldi M5"}}"""), emptyMap())
+        val names = StationNames(StationNames.parseKnown("""{"tap": {"0x3bd": "Domodossola"}, "sale": {"0x392": "Garibaldi M5"}}"""), emptyMap())
         val unknown = load("a_trip1_after_tapout").unknownCodes(names)
-        assertEquals(listOf("tap:15"), unknown.filter { it.kind == CodeKind.TAP }.map { it.kind.key(it.code) })
-        assertEquals("Domodossola", names.name(CodeKind.TAP, 30))
+        assertEquals(listOf("tap:${0x39f}"), unknown.filter { it.kind == CodeKind.TAP }.map { it.kind.key(it.code) })
+        assertEquals("Domodossola", names.name(CodeKind.TAP, 0x3bd))
         assertEquals("Garibaldi M5", names.name(CodeKind.SALE, 0x3926))
-        val withUser = StationNames(emptyMap(), mapOf("tap:15" to "Centrale"))
-        assertNotNull(withUser.name(CodeKind.TAP, 15))
+        val withUser = StationNames(emptyMap(), mapOf("tap:${0x39f}" to "Centrale"))
+        assertNotNull(withUser.name(CodeKind.TAP, 0x39f))
     }
 
     @Test
@@ -182,5 +186,60 @@ class StibmTicketTest {
         assertEquals(d.uidHex, back.uidHex)
         assertEquals(d.counters, back.counters)
         assertEquals(d.scannedAt, back.scannedAt)
+    }
+
+    @Test
+    fun ticketShownWhileValidAndTenMinutesAfter() {
+        val t = load("a_after_tapin")
+        val j = JourneyClock.resolve(t, 90, null, null)!!
+        val end = j.end.toInstant()
+        assertTrue(j.showable(end.minusSeconds(60)))
+        assertTrue(j.showable(end.plusSeconds(9 * 60)))
+        assertFalse(j.showable(end.plusSeconds(11 * 60)))
+    }
+
+    @Test
+    fun salePointsNamedByStation() {
+        val names = StationNames(StationNames.parseKnown(javaClass.classLoader!!.getResource("stibm_codes.json")?.readText()
+            ?: java.io.File("src/main/assets/stibm_codes.json").readText()), emptyMap())
+        // Different machines at the same station
+        assertEquals("Tre Torri M5", names.name(CodeKind.SALE, 0x3956))
+        assertEquals("Tre Torri M5", names.name(CodeKind.SALE, 0x3950))
+        assertEquals("Garibaldi M5", names.name(CodeKind.SALE, 0x3926))
+        assertNull(names.name(CodeKind.SALE, 0x2206))
+        // The loaded tickets' 7 Nov machine is no longer asked about
+        assertTrue(load("mi1mi3_loaded_a").unknownCodes(names).none { it.kind == CodeKind.SALE })
+    }
+
+    @Test
+    fun twoTripsInOneJourney() {
+        // Tre Torri in 16:29, Garibaldi out 16:39, Gioia in again 16:49, Centrale out 16:53:
+        // one journey (same number and start), one ride used, later validations all "2"
+        val names = listOf("b_tretorri_after_tapin", "b_garibaldi_m2_after_tapout", "b_gioia_after_reentry", "b_centrale_after_tapout")
+        val tickets = names.map { load(it) }
+        assertEquals(setOf(2031), tickets.flatMap { t -> t.lastJourneyTaps.map { it.journeyNumber } }.toSet())
+        assertEquals(setOf(hm(16, 29)), tickets.flatMap { t -> t.lastJourneyTaps.map { it.journeyStartMinute } }.toSet())
+        assertEquals(setOf(0), tickets.map { it.unusedRides }.toSet())
+        val gioia = load("b_gioia_after_reentry").lastTap!!
+        assertEquals(hm(16, 49), gioia.minuteOfDay)
+        assertEquals(TapType.REENTRY, gioia.type) // bit 37
+        assertEquals(0x366, gioia.stationCode)
+        assertEquals(TapType.IN, load("b_tretorri_after_tapin").lastTap!!.type)
+        // Topping up at Centrale (M2): sale point station 0x3b5, the journey record kept
+        val topup = load("b_centrale_after_topup")
+        assertEquals(listOf(0x3b56), topup.products.map { it.salePoint })
+        assertEquals(1, topup.unusedRides)
+        assertEquals(hm(16, 29), topup.lastTap!!.journeyStartMinute)
+    }
+
+    @Test
+    fun shippedNamesCoverTheSeenStations() {
+        val names = StationNames(StationNames.parseKnown(java.io.File("src/main/assets/stibm_codes.json").readText()), emptyMap())
+        assertEquals("Tre Torri M5", names.name(CodeKind.TAP, 0x3be))
+        assertEquals("Caiazzo M2", names.name(CodeKind.TAP, load("b_caiazzo_after_tapin").lastTap!!.stationCode))
+        assertEquals("Gerusalemme M5", names.name(CodeKind.TAP, load("b_gerusalemme_after_tapout").lastTap!!.stationCode))
+        assertEquals(TapType.OUT, load("b_gerusalemme_after_tapout").lastTap!!.type)
+        assertEquals("Centrale M2", names.name(CodeKind.SALE, 0x3b56))
+        assertTrue(load("b_centrale_after_topup").unknownCodes(names).isEmpty())
     }
 }

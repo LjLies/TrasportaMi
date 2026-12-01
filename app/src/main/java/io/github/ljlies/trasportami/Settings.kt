@@ -78,4 +78,38 @@ class Settings(context: Context) {
     var hurrySound: Boolean
         get() = prefs.getBoolean("hurry_sound", true)
         set(v) = prefs.edit().putBoolean("hurry_sound", v).apply()
+
+    /** Adjust the walking pace from walks to followed stops. */
+    var learnPace: Boolean
+        get() = prefs.getBoolean("learn_pace", true)
+        set(v) = prefs.edit().putBoolean("learn_pace", v).apply()
+
+    /** Walks the pace has been learned from. */
+    var paceSamples: Int
+        get() = prefs.getInt("pace_samples", 0)
+        set(v) = prefs.edit().putInt("pace_samples", v).apply()
+
+    /** Lines being travelled on (from the ticket) or followed, for news, until [watchUntil]. */
+    var watchLines: Set<String>
+        get() = prefs.getStringSet("watch_lines", emptySet()) ?: emptySet()
+        set(v) = prefs.edit().putStringSet("watch_lines", v).apply()
+
+    var watchUntil: Long
+        get() = prefs.getLong("watch_until", 0)
+        set(v) = prefs.edit().putLong("watch_until", v).apply()
+
+    /** Background news about ATM's service: "off", "metro" (metro status only) or "all". */
+    var newsMode: String
+        get() = prefs.getString("news_mode", "off") ?: "off"
+        set(v) = prefs.edit().putString("news_mode", v).apply()
+
+    /** News items already notified (keys), and the metro statuses last seen. */
+    var newsSeen: Set<String>
+        get() = prefs.getStringSet("news_seen", emptySet()) ?: emptySet()
+        set(v) = prefs.edit().putStringSet("news_seen", v).apply()
+
+    /** Minutes between background news checks (15 is Android's minimum). */
+    var newsInterval: Int
+        get() = prefs.getInt("news_interval", 15)
+        set(v) = prefs.edit().putInt("news_interval", v).apply()
 }

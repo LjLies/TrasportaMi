@@ -12,10 +12,14 @@ enum class CodeKind(val prefix: String) {
     /** Where a tap-in or tap-out happened (5-bit code in the tap record). */
     TAP("tap"),
 
-    /** Machine or sale point where a product was loaded. */
+    /**
+     * Machine or sale point where a product was loaded. The 16-bit code reads as station (first
+     * three hex digits) and machine (last digit): 0x3950 and 0x3956 are both at Tre Torri. Names
+     * belong to the station.
+     */
     SALE("sale");
 
-    fun key(code: Int) = "$prefix:$code"
+    fun key(code: Int) = if (this == SALE) "$prefix:${code ushr 4}" else "$prefix:$code"
 }
 
 /**
@@ -34,8 +38,10 @@ class StationNames(private val known: Map<String, String>, private val user: Map
             for (kind in CodeKind.entries) {
                 val section = o.optJSONObject(kind.prefix) ?: continue
                 for (k in section.keys()) {
+                    if (k.startsWith("_")) continue
                     val code = if (k.startsWith("0x")) k.substring(2).toInt(16) else k.toInt()
-                    out[kind.key(code)] = section.getString(k)
+                    // Sale points are listed by station (three hex digits)
+                    out[if (kind == CodeKind.SALE) "${kind.prefix}:$code" else kind.key(code)] = section.getString(k)
                 }
             }
             return out
