@@ -344,6 +344,24 @@ class NearbyTest {
     }
 
     @Test
+    fun articlesRetitledOnOneSide() {
+        val it = io.github.ljlies.trasportami.realtime.InfoTraffico
+        // Seen in December 2026: GiroMilano and the InfoTraffico list titling the same article differently
+        assertTrue(it.sameArticle("Linee 4, 7 e 86: cambia servizio", "Linea 86: cambia servizio"))
+        assertTrue(it.sameArticle("Bus 700, 707, 709, 713 e 727: cambiamenti al servizio", "Bus 700, 713, 727, 728 e 729: cambiamenti al servizio"))
+        assertTrue(it.sameArticle("Linee 4, B4, 42, 51, 52, 83, 166 e 172: deviano dal 6 ottobre", "Linee 4, B4, 42, 51, 52, 83, 166 e 172: deviazioni"))
+        // ...but different articles about the same line stay apart
+        assertFalse(it.sameArticle("Bus 44: fermata spostata", "Bus 44 e Q44: fermate sospese"))
+        assertFalse(it.sameArticle("Bus 65 e 79: fermata sospesa", "Bus 65: deviazione"))
+        assertFalse(it.sameArticle("Bus 47: deviazione", "Bus 47 e 95: deviazioni"))
+        // GiroMilano's text can start with a link to the English version
+        val b = io.github.ljlies.trasportami.realtime.GiroMilano.bulletins(org.json.JSONArray(
+            """[{"Title": "Tram 16: devia e cambia capolinea", "Body": "<p><a href=\"/en/ViaggiaConNoi/InfoTraffico/Pages/Tram16.aspx\">English version</a></p><p>Continuano i lavori.</p>"}]"""))
+        assertEquals("Continuano i lavori.", b.single().body)
+        assertEquals("https://www.atm.it/en/ViaggiaConNoi/InfoTraffico/Pages/Tram16.aspx", b.single().englishUrl)
+    }
+
+    @Test
     fun walkingPaceIsLearnedFromTheWalkOnly() {
         val p = io.github.ljlies.trasportami.nearby.PaceLearner()
         p.onDistance(500.0, 0)

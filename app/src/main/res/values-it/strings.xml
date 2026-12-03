@@ -244,7 +244,7 @@
     <string name="channel_news_line_desc">Avvisi sulla linea su cui viaggi o che stai seguendo</string>
     <string name="news_on_your_line">Sulla tua linea (%1$s)</string>
     <string name="settings_news">Notizie ATM in background</string>
-    <string name="settings_news_desc">Controllate circa ogni 15 minuti (Android può aspettare di più quando il telefono è inattivo). Durante un viaggio (dal biglietto) o mentre segui una partenza, la sua linea viene controllata comunque ogni 2 minuti.</string>
+    <string name="settings_news_desc">Controllate circa ogni 15 minuti (Android può aspettare di più quando il telefono è inattivo). Durante un viaggio (dal biglietto), o dopo che segui una partenza (fino a circa 45 minuti dopo che parte), gli avvisi della bacheca e lo stato della metro per quella linea vengono controllati comunque ogni 2 minuti.</string>
     <string name="news_off">Solo per le linee su cui viaggio</string>
     <string name="news_important">Importanti: disservizi della metro e cambiamenti programmati (scioperi, deviazioni)</string>
     <string name="news_board">Anche la bacheca avvisi ATM, senza i parcheggi</string>

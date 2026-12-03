@@ -102,7 +102,7 @@ class NewsJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         scope.launch {
             try {
-                check(this@NewsJob)
+                check(this@NewsJob, quickWanted = params.jobId == ID_SOON)
             } catch (e: Throwable) {
                 recordError(this@NewsJob, e)
             } finally {
@@ -168,12 +168,14 @@ class NewsJob : JobService() {
             } else js.cancel(ID_PERIODIC)
         }
 
-        /** Watch [line] (a followed departure's) for news until [untilMs]. */
+        /**
+         * Watch [line] (a followed departure's) for news until [untilMs]. Following a line means
+         * the user is moving to it: it replaces whatever was watched before.
+         */
         fun watch(context: Context, line: String, untilMs: Long) {
             val s = Settings(context)
-            val current = watching(s)
-            s.watchLines = current + line
-            s.watchUntil = maxOf(untilMs, if (current.isEmpty()) 0 else s.watchUntil)
+            s.watchLines = setOf(line)
+            s.watchUntil = untilMs
             schedule(context)
         }
 
@@ -195,29 +197,43 @@ class NewsJob : JobService() {
         fun lastCheck(context: Context): String? =
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("news_last", null)
 
-        /** One check: fetch, compare with what was already told, notify what's new. */
-        fun check(context: Context) {
+        /**
+         * One check: fetch, compare with what was already told, notify what's new. A [quick]
+         * one (every couple of minutes, for the watched lines) only asks what changes by the
+         * minute: the notice board, and the metro status if a watched line is a metro line.
+         */
+        fun check(context: Context, quickWanted: Boolean = false) {
             val s = Settings(context)
+            val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            // The regular, full check still happens at its interval (the 2-minute checks take
+            // its place when no regular checks are scheduled, i.e. "only my lines")
+            val now = System.currentTimeMillis()
+            val quick = quickWanted && now - prefs.getLong("news_full_at", 0) < s.newsInterval.coerceAtLeast(15) * 60_000L
+            if (!quick) prefs.edit().putLong("news_full_at", now).apply()
             val watched = watching(s)
             val mode = NewsCheck.normalize(s.newsMode)
             if (mode == "off" && watched.isEmpty()) return
             // Nothing could be told: don't spend data and battery
             if (!notificationsOn(context)) return
-            val home = AtmHomepage.fetch(0)
+            val needsHome = !quick || watched.any { it.matches(Regex("M[1-5]")) }
+            val home = if (needsHome) AtmHomepage.fetch(0) else null
             val wantsBoard = mode == "board" || mode == "all" || watched.isNotEmpty()
             val board = if (wantsBoard) AtmAlerts.fetch(0) else null
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(
                 "news_last",
-                "${java.time.LocalDateTime.now().withNano(0)}: homepage ${AtmHomepage.lastOutcome}" +
+                "${java.time.LocalDateTime.now().withNano(0)}${if (quick) " (quick, ${watched.sorted().joinToString(" ")})" else ""}: " +
+                    (if (needsHome) "homepage ${AtmHomepage.lastOutcome}" else "homepage not needed") +
                     (home?.let { " (${it.metro?.lines?.size ?: 0} metro lines, ${it.changes.size} planned changes)" } ?: "") +
                     if (wantsBoard) "; board ${AtmAlerts.lastOutcome}" + (board?.let { " (${it.items.size} notices)" } ?: "") else "",
             ).apply()
             if (home == null && board == null) return
+            // A quick check only speaks for the watched lines; the rest waits for the regular one
             val items = NewsCheck.relevant(mode, watched, home?.metro, home?.changes, board)
+                .filter { !quick || it.onWatchedLine }
             val seen = s.newsSeen
             // Only current items are remembered, so a notice that comes back is told again.
             // A source that failed this time keeps its items, so they aren't told again later.
-            val kept = seen.filter { k ->
+            val kept = if (quick) seen.toList() else seen.filter { k ->
                 (home == null && (k.startsWith("metro:") || k.startsWith("change:"))) || (board == null && k.startsWith("alert:"))
             }
             s.newsSeen = items.map { it.key }.toSet() + kept

@@ -93,13 +93,17 @@ fun ArticleEntry(b: Bulletin, modifier: Modifier = Modifier, startOpen: Boolean 
 private fun ArticleBody(b: Bulletin) {
     val english = AppLanguage.english()
     // Fetch when there's no text yet, or for ATM's English version
-    val fetch = b.url != null && (b.body.isEmpty() || english)
-    var loading by rememberSaveable(b.url) { mutableStateOf(fetch) }
-    var fetched by rememberSaveable(b.url) { mutableStateOf<String?>(null) }
-    var fetchedTitle by rememberSaveable(b.url) { mutableStateOf<String?>(null) }
-    if (fetch) LaunchedEffect(b.url) {
+    val fetch = b.url != null && b.body.isEmpty() || english && (b.englishUrl != null || b.url != null)
+    val key = b.url ?: b.englishUrl ?: b.title
+    var loading by rememberSaveable(key) { mutableStateOf(fetch) }
+    var fetched by rememberSaveable(key) { mutableStateOf<String?>(null) }
+    var fetchedTitle by rememberSaveable(key) { mutableStateOf<String?>(null) }
+    if (fetch) LaunchedEffect(key) {
         if (fetched == null) {
-            val a = withContext(Dispatchers.IO) { InfoTraffico.article(b.url!!, english) }
+            val a = withContext(Dispatchers.IO) {
+                b.englishUrl?.takeIf { english }?.let { InfoTraffico.englishArticle(it) }
+                    ?: b.url?.let { InfoTraffico.article(it, english) }
+            }
             // An Italian article doesn't replace GiroMilano's (same) Italian text
             if (a != null && (b.body.isEmpty() || a.english)) {
                 fetched = a.body

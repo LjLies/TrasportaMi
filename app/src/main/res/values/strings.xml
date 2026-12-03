@@ -246,7 +246,7 @@
     <string name="channel_news_line_desc">Notices about the line you\'re travelling on or following</string>
     <string name="news_on_your_line">On your line (%1$s)</string>
     <string name="settings_news">ATM news in the background</string>
-    <string name="settings_news_desc">Checked every 15 minutes or so (Android may wait longer while the phone is idle). During a journey (from your ticket) or while following a departure, its line is checked every 2 minutes anyway.</string>
+    <string name="settings_news_desc">Checked every 15 minutes or so (Android may wait longer while the phone is idle). During a journey (from your ticket), or after you follow a departure (until about 45 minutes after it leaves), that line\'s board notices and metro status are checked every 2 minutes anyway.</string>
     <string name="news_off">Only for the lines I\'m on</string>
     <string name="news_important">Important: metro disruptions and planned changes (strikes, diversions)</string>
     <string name="news_board">Also ATM\'s notice board, without car parks</string>

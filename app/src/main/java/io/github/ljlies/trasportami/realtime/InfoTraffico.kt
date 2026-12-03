@@ -119,6 +119,27 @@ object InfoTraffico {
         return (recent + full.filter { f -> recent.none { it.url == f.url || sameTitle(it.title, f.title) } }).distinctBy { it.url }
     }
 
+    /**
+     * Whether two titles are the same article's, allowing for ATM retitling it on one side
+     * ("Linee 4, 7 e 86: cambia servizio" / "Linea 86: cambia servizio"): the same lines named,
+     * or overlapping lines with the same words after the colon.
+     */
+    fun sameArticle(a: String, b: String): Boolean {
+        if (sameTitle(a, b)) return true
+        if (':' !in a || ':' !in b) return false
+        val la = AtmAlerts.linesIn(a.substringBefore(':'))
+        val lb = AtmAlerts.linesIn(b.substringBefore(':'))
+        if (la.isEmpty() || lb.isEmpty() || (la intersect lb).isEmpty()) return false
+        return la == lb || TransitDb.normalize(a.substringAfter(':')) == TransitDb.normalize(b.substringAfter(':'))
+    }
+
+    /** An article's English page (from GiroMilano's link to it), or null. */
+    fun englishArticle(url: String): ArticleText? {
+        val key = "en-page $url"
+        articles[key]?.let { return it }
+        return get(url)?.let { parseArticle(it, english = true) }?.also { articles[key] = it }
+    }
+
     /** Whether two titles are the same article's (ignoring case, accents and punctuation). */
     fun sameTitle(a: String, b: String): Boolean {
         val x = TransitDb.normalize(a)

@@ -65,7 +65,7 @@ object Departures {
         changes: List<io.github.ljlies.trasportami.realtime.ServiceChange>?,
         alerts: io.github.ljlies.trasportami.realtime.AlertBoard?,
     ): List<io.github.ljlies.trasportami.realtime.Bulletin> {
-        val same = io.github.ljlies.trasportami.realtime.InfoTraffico::sameTitle
+        val same = io.github.ljlies.trasportami.realtime.InfoTraffico::sameArticle
         val articles = changes.orEmpty().filter { c -> c.lines.any { it.equals(line, ignoreCase = true) } }
         val mine = own.map { b -> articles.firstOrNull { same(it.title, b.title) }?.let { b.copy(url = it.url) } ?: b }
         val more = articles.filter { a -> mine.none { same(it.title, a.title) } }
