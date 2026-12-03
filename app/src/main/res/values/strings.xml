@@ -125,11 +125,11 @@
     <string name="settings_clear">Clear scanned tickets</string>
     <string name="settings_clear_desc">Scans are kept on this phone only, to date journeys and show the last ticket</string>
     <string name="settings_clear_confirm">Forget all scanned tickets?</string>
-    <string name="settings_diag_desc">Check whether this phone can get ATM waiting times</string>
+    <string name="settings_diag_desc">Check whether this phone can reach ATM\'s and the railways\' live data</string>
     <string name="settings_about_desc">Disclaimer, privacy, licence and source code</string>
 
     <!-- Diagnostics -->
-    <string name="diag_title">Waiting times test</string>
+    <string name="diag_title">Diagnostics</string>
     <string name="diag_intro">Checks whether this phone can get ATM waiting times for one stop, trying each of the connection methods the app knows.</string>
     <string name="diag_stop">Stop code</string>
     <string name="diag_run">Test</string>
@@ -273,7 +273,8 @@
     <string name="contribute_send_email">Send privately by email</string>
     <string name="contribute_send_github">Post publicly on GitHub</string>
     <string name="diag_survey_title">ATM notices survey</string>
-    <string name="diag_survey_desc">Asks GiroMilano about one stop at a time (about 60 stops, one every 4 seconds: about 5 minutes; the screen stays on) to see whether its line notices are the same as ATM\'s planned changes, and whether they also come in English. Stops early if ATM stops answering. Share the report with the developer.</string>
+    <string name="diag_survey_desc">Asks GiroMilano about one stop at a time (about 60 stops, one every 4 seconds: about 5 minutes; the screen stays on) to see whether its line notices are the same as ATM\'s planned changes, and whether they also come in English. Stops early if ATM stops answering. Only in debug builds. Share the report with the developer.</string>
     <string name="diag_survey_run">Run the survey</string>
     <string name="diag_survey_share">Share the report</string>
+    <string name="diag_clear">Clear</string>
 </resources>

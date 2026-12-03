@@ -99,6 +99,10 @@ class NewsJob : JobService() {
             }
         }
 
+        fun clearError(context: Context) {
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().remove("news_error").apply()
+        }
+
         fun lastError(context: Context): String? =
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("news_error", null)
 

@@ -33,9 +33,18 @@ Plain requests work for:
   untruncated titles. Each article's text is in `#atm-article-body`, some with an "English" link.
 - `https://alert.atm.it/it` (English: `/en`): the notice board, JSON with HTML in `alert_text`.
 
-Seen so far: GiroMilano's line notices (`TrafficBulletins`) can be InfoTraffico articles word
-for word (bus 57, December 2026). Diagnostics → "ATM notices survey" checks this across all
-lines, and whether GiroMilano answers in English.
+What the notices survey (Diagnostics, debug builds only) found on 3 December 2026, asking ~60
+stops that between them serve all 165 ATM bus and tram lines:
+- All 65 distinct GiroMilano line notices (`TrafficBulletins`) were InfoTraffico articles, with
+  the same text; 4 of them had a different title on one side (ATM retitling, e.g. "Linee 4, 7 e
+  86: cambia servizio" against "Linea 86: cambia servizio").
+- 61 of the 74 articles naming surveyed lines were among GiroMilano's notices at the stop asked:
+  the rest were night lines, retitled ones, or articles not attached at that particular stop
+  (bus 57's was at another stop of the line), so GiroMilano attaches them by stop, not only by line.
+- 6 articles named no bus or tram line: metro (M2, M3, Minimetro), a strike, holidays, a shuttle.
+- GiroMilano ignores `?lang=en` (Italian either way) and doesn't answer `geodata/pois/{code}`;
+  but a notice's text starts with a link to the article's English version when there is one.
+- The InfoTraffico list had 80 articles in Italian and 14 in English.
 
 ## Trains
 

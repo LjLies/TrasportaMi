@@ -60,10 +60,15 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.diag_intro), style = MaterialTheme.typography.bodyMedium)
-            io.github.ljlies.trasportami.news.NewsJob.lastError(context)?.let {
+            var newsError by remember { mutableStateOf(io.github.ljlies.trasportami.news.NewsJob.lastError(context)) }
+            newsError?.let {
                 SoftCard(container = MaterialTheme.colorScheme.errorContainer) {
                     Text(stringResource(R.string.diag_news_error), style = MaterialTheme.typography.titleSmall)
                     Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    OutlinedButton(onClick = {
+                        io.github.ljlies.trasportami.news.NewsJob.clearError(context)
+                        newsError = null
+                    }) { Text(stringResource(R.string.diag_clear)) }
                 }
             }
             Text(
@@ -104,10 +109,11 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     if (t.entries == null) t.excerpt else "", null),
             )
 
-            // Survey of ATM's notices: GiroMilano vs InfoTraffico, Italian vs English
-            Text(stringResource(R.string.diag_survey_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.diag_survey_desc), style = MaterialTheme.typography.bodySmall)
-            Button(enabled = !surveying && !running, onClick = {
+            // Survey of ATM's notices: GiroMilano vs InfoTraffico, Italian vs English. It asks
+            // GiroMilano for a long while: for the developer's own builds only
+            if (io.github.ljlies.trasportami.BuildConfig.DEBUG) Text(stringResource(R.string.diag_survey_title), style = MaterialTheme.typography.titleMedium)
+            if (io.github.ljlies.trasportami.BuildConfig.DEBUG) Text(stringResource(R.string.diag_survey_desc), style = MaterialTheme.typography.bodySmall)
+            if (io.github.ljlies.trasportami.BuildConfig.DEBUG) Button(enabled = !surveying && !running, onClick = {
                 surveying = true; survey = null
                 view.keepScreenOn = true
                 scope.launch {

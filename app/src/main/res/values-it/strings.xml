@@ -124,10 +124,10 @@
     <string name="settings_clear">Cancella i biglietti letti</string>
     <string name="settings_clear_desc">Le letture restano solo su questo telefono, per datare i viaggi e mostrare l\'ultimo biglietto</string>
     <string name="settings_clear_confirm">Dimenticare tutti i biglietti letti?</string>
-    <string name="settings_diag_desc">Verifica se questo telefono riesce a ottenere i tempi d\'attesa ATM</string>
+    <string name="settings_diag_desc">Verifica se questo telefono raggiunge i dati in tempo reale di ATM e dei treni</string>
     <string name="settings_about_desc">Avvertenze, privacy, licenza e codice sorgente</string>
 
-    <string name="diag_title">Prova tempi d\'attesa</string>
+    <string name="diag_title">Diagnostica</string>
     <string name="diag_intro">Verifica se questo telefono riesce a ottenere i tempi d\'attesa ATM di una fermata, provando ognuno dei modi di collegamento che l\'app conosce.</string>
     <string name="diag_stop">Codice fermata</string>
     <string name="diag_run">Prova</string>
@@ -273,7 +273,8 @@
     <string name="contribute_send_email">Invia in privato per email</string>
     <string name="contribute_send_github">Pubblica su GitHub</string>
     <string name="diag_survey_title">Indagine sugli avvisi ATM</string>
-    <string name="diag_survey_desc">Chiede a GiroMilano una fermata alla volta (circa 60 fermate, una ogni 4 secondi: circa 5 minuti; lo schermo resta acceso) per vedere se gli avvisi delle linee sono gli stessi dei cambiamenti programmati di ATM, e se arrivano anche in inglese. Si ferma prima se ATM smette di rispondere. Condividi il resoconto con lo sviluppatore.</string>
+    <string name="diag_survey_desc">Chiede a GiroMilano una fermata alla volta (circa 60 fermate, una ogni 4 secondi: circa 5 minuti; lo schermo resta acceso) per vedere se gli avvisi delle linee sono gli stessi dei cambiamenti programmati di ATM, e se arrivano anche in inglese. Si ferma prima se ATM smette di rispondere. Solo nelle versioni di debug. Condividi il resoconto con lo sviluppatore.</string>
     <string name="diag_survey_run">Avvia l\'indagine</string>
     <string name="diag_survey_share">Condividi il resoconto</string>
+    <string name="diag_clear">Cancella</string>
 </resources>
