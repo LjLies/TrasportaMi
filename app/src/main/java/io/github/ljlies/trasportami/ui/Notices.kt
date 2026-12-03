@@ -127,9 +127,13 @@ private fun ArticleBody(b: Bulletin) {
             loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             else -> Text(stringResource(R.string.notice_unavailable), style = MaterialTheme.typography.bodySmall, color = fg)
         }
-        if (b.url != null) TextButton(onClick = { try { uri.openUri(b.url) } catch (_: Exception) {} }) {
-            Text(stringResource(R.string.notice_open_site))
-        }
+        // A quiet way out to ATM's page, for pictures, maps and links the text doesn't carry
+        if (b.url != null) Text(
+            stringResource(R.string.notice_open_site), style = MaterialTheme.typography.labelSmall,
+            color = fg.copy(alpha = 0.7f), textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { try { uri.openUri(b.url) } catch (_: Exception) {} }
+                .padding(vertical = 6.dp),
+        )
     }
 }
 

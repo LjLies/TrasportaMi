@@ -242,7 +242,14 @@ class NewsJob : JobService() {
             // Metro disruptions and planned changes: one notification each (grouped), so each
             // can be opened on its own. The board's notices change often: one for all of them.
             val single = fresh.filter { it.kind != NewsItem.Kind.BOARD }
-            for (item in single) notifyOne(context, if (item.onWatchedLine) CHANNEL_LINE else CHANNEL, item)
+            for (item in single) {
+                // A planned change gets its article's text: the homepage only has a shortened title
+                val article = if (item.kind == NewsItem.Kind.CHANGE && item.url != null)
+                    io.github.ljlies.trasportami.realtime.InfoTraffico.article(item.url) else null
+                val told = if (article == null) item
+                else item.copy(text = "📅 ${article.title}\n${article.body}", title = article.title)
+                notifyOne(context, if (item.onWatchedLine) CHANNEL_LINE else CHANNEL, told)
+            }
             if (single.size > 1) notifySummary(context, single)
             val boardNews = fresh.filter { it.kind == NewsItem.Kind.BOARD }
             val onLine = boardNews.filter { it.onWatchedLine }
@@ -262,14 +269,16 @@ class NewsJob : JobService() {
             if (item.url != null) target.putExtra(MainActivity.EXTRA_NOTICE_URL, item.url).putExtra(MainActivity.EXTRA_NOTICE_TITLE, item.title)
             val open = PendingIntent.getActivity(context, id, target, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val first = item.text.lineSequence().first()
+            val rest = item.text.lineSequence().drop(1).joinToString("\n").trim()
             val n = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification))
                 .setContentTitle(first)
-                .setContentText(item.text.lineSequence().drop(1).joinToString(" ").ifEmpty {
+                .setContentText(rest.ifEmpty {
                     context.getString(if (item.kind == NewsItem.Kind.CHANGE) R.string.news_change_tap else R.string.news_metro_tap)
                 })
-                .setStyle(NotificationCompat.BigTextStyle().bigText(item.text.lineSequence().drop(1).joinToString("\n").ifEmpty { null }))
+                // Expanded: as much of the text as fits (Android shows about ten lines)
+                .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(first).bigText(rest.take(1200).ifEmpty { null }))
                 .setGroup(GROUP)
                 .setContentIntent(open)
                 .setAutoCancel(true)
