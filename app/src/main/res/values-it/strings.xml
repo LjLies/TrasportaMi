@@ -304,8 +304,6 @@
     <string name="lines_empty_title">Salva le tue linee</string>
     <string name="lines_empty">Salva una linea con la stella nei suoi dettagli in Vicino a te, o trovala con la ricerca qui sopra. Le sue notizie (avvisi ATM, cambiamenti programmati, stato della metro) saranno qui, e ti arriveranno col ritmo normale qualunque sia l\'impostazione delle notizie.</string>
     <string name="lines_no_live">I dati in tempo reale di ATM sono disattivati (Impostazioni), quindi qui non ci sono notizie.</string>
-    <string name="lines_unstarred">%1$s tolta</string>
-    <string name="undo">Annulla</string>
     <string name="line_unstar_short">Togli</string>
     <string name="mode_metro">Metro</string>
     <string name="mode_tram">Tram</string>

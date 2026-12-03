@@ -387,6 +387,15 @@ class NearbyTest {
     }
 
     @Test
+    fun routeNamesTidied() {
+        val r = { s: String -> io.github.ljlies.trasportami.ui.routeName(s) }
+        assertEquals("Lunigiana - 24 Maggio", r("Lunigiana -24 Maggio"))
+        assertEquals("Lambrate - Castelli", r("Lambrate - Castelli"))
+        assertEquals("Lambrate - Castelli", r("Lambrate-  Castelli"))
+        assertEquals("Sesto-Cinisello - Duomo", r("Sesto-Cinisello - Duomo"))
+    }
+
+    @Test
     fun walkingPaceIsLearnedFromTheWalkOnly() {
         val p = io.github.ljlies.trasportami.nearby.PaceLearner()
         p.onDistance(500.0, 0)

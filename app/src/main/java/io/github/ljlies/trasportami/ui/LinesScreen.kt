@@ -4,6 +4,7 @@
 package io.github.ljlies.trasportami.ui
 
 import android.app.Application
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,10 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -43,7 +40,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -80,7 +76,10 @@ import java.time.format.DateTimeFormatter
 
 /** The "My lines" pane: starred lines, the lines being travelled on now, and their news. */
 data class LinesState(
+    /** Starred lines, and the ones unstarred while on the pane (shown until leaving it). */
     val starred: List<Line> = emptyList(),
+    /** Of those, the ones that are starred now. */
+    val starredNow: Set<String> = starred.map { it.short }.toSet(),
     /** Lines of a ticket journey or a followed departure, checked often until [watchUntil]. */
     val watched: List<Line> = emptyList(),
     val watchUntil: Long = 0,
@@ -101,6 +100,9 @@ class LinesViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(LinesState())
     val state = _state.asStateFlow()
 
+    /** Lines unstarred on the pane: they stay, with an empty star, until the pane is left. */
+    private val unstarred = mutableSetOf<String>()
+
     private fun line(short: String): Line = db.atmLine(short) ?: Line(
         -1, Source.ATM, short, "", if (short.matches(Regex("M[1-5]"))) Mode.METRO else Mode.BUS, null,
     )
@@ -108,11 +110,13 @@ class LinesViewModel(app: Application) : AndroidViewModel(app) {
     /** The lines, from the settings. */
     fun reload() {
         viewModelScope.launch {
-            val starred = withContext(Dispatchers.IO) { settings.favoriteLines.map(::line) }
+            val now = settings.favoriteLines
+            val starred = withContext(Dispatchers.IO) { (now + unstarred).map(::line) }
             val watched = withContext(Dispatchers.IO) { NewsJob.watching(settings).map(::line) }
             _state.update {
                 it.copy(
                     starred = starred.sortedBy { l -> TransitDb.lineOrder(l.short) },
+                    starredNow = now,
                     watched = watched.sortedBy { l -> TransitDb.lineOrder(l.short) },
                     watchUntil = settings.watchUntil,
                     live = settings.liveTimes && settings.liveNoticeSeen,
@@ -142,7 +146,14 @@ class LinesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setStarred(short: String, on: Boolean) {
         settings.favoriteLines = if (on) settings.favoriteLines + short else settings.favoriteLines - short
+        if (on) unstarred -= short else unstarred += short
         NewsJob.schedule(getApplication())
+        reload()
+    }
+
+    /** Leaving the pane: the lines unstarred there go. */
+    fun forgetUnstarred() {
+        unstarred.clear()
         reload()
     }
 
@@ -168,21 +179,15 @@ fun LinesScreen(vm: LinesViewModel, onSettings: () -> Unit, insets: WindowInsets
             delay(120_000)
         }
     }
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val removed = stringResource(R.string.lines_unstarred)
-    val undo = stringResource(R.string.undo)
+    // An unstarred line stays (to star it again after a slip) until the pane is left
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.forgetUnstarred() } }
     LinesContent(
-        state, insets, snackbar, onSettings, vm::query,
-        onStar = { line, on ->
-            vm.setStarred(line.short, on)
-            // Unstarring can be undone, in case it was a slip of the finger
-            if (!on) scope.launch {
-                snackbar.currentSnackbarData?.dismiss()
-                if (snackbar.showSnackbar(removed.format(line.short), undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
-                    vm.setStarred(line.short, true)
-                }
-            }
+        state, insets, onSettings, vm::query,
+        onStar = { line, on -> vm.setStarred(line.short, on) },
+        onPick = { line ->
+            // Tapping a search result stars it and goes back to the list
+            if (line.short !in state.starredNow) vm.setStarred(line.short, true)
+            vm.query(null)
         },
         onStopWatching = vm::stopWatching,
     )
@@ -193,17 +198,16 @@ fun LinesScreen(vm: LinesViewModel, onSettings: () -> Unit, insets: WindowInsets
 fun LinesContent(
     state: LinesState,
     insets: WindowInsets,
-    snackbar: SnackbarHostState = remember { SnackbarHostState() },
     onSettings: () -> Unit = {},
     onQuery: (String?) -> Unit = {},
     onStar: (Line, Boolean) -> Unit = { _, _ -> },
+    onPick: (Line) -> Unit = {},
     onStopWatching: () -> Unit = {},
 ) {
     val searching = state.query != null
-    val starred = state.starred.map { it.short }.toSet()
+    val starred = state.starredNow
     Scaffold(
         contentWindowInsets = insets,
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = {
@@ -234,7 +238,7 @@ fun LinesContent(
         ) {
             if (searching) {
                 items(state.results, key = { "r" + it.short }) { line ->
-                    SoftCard { LineHeader(line, state, line.short in starred, onStar) }
+                    SoftCard(Modifier.clickable { onPick(line) }) { LineHeader(line, state, line.short in starred, onStar) }
                 }
                 return@LazyColumn
             }
@@ -276,11 +280,17 @@ fun LinesContent(
                         Text(stringResource(label), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
                     }
                 }
-                items(group, key = { "s" + it.short }) { line -> SoftCard { LineNews(line, state, true, onStar) } }
+                items(group, key = { "s" + it.short }) { line -> SoftCard { LineNews(line, state, line.short in starred, onStar) } }
             }
         }
     }
 }
+
+/**
+ * A route as "A - B": ATM's data sometimes has the dash spaced on one side only ("Lunigiana
+ * -24 Maggio"). A dash within a word ("Sesto-Cinisello") stays as it is.
+ */
+fun routeName(long: String): String = long.replace(Regex("""\s+-\s*|\s*-\s+"""), " - ").trim()
 
 private fun kindOf(line: Line): Int = when {
     line.mode and Mode.METRO != 0 -> Mode.METRO
@@ -295,7 +305,7 @@ private fun LineHeader(line: Line, state: LinesState, starred: Boolean, onStar: 
         LineBadge(line)
         Spacer(Modifier.width(10.dp))
         Text(
-            line.long.ifBlank { line.short }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+            routeName(line.long).ifBlank { line.short }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2,
         )
         state.metro?.lines?.firstOrNull { it.line.equals(line.short, ignoreCase = true) }
             ?.directions?.maxByOrNull { it.severity }?.takeIf { it.severity != Severity.OK }?.let {

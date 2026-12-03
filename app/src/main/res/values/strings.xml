@@ -303,8 +303,6 @@
     <string name="lines_empty_title">Star your lines</string>
     <string name="lines_empty">Star a line from its details in Nearby, or find it with the search above. Its news (ATM\'s notices, planned changes, metro status) will then be here, and will reach you at the regular pace whatever the news setting.</string>
     <string name="lines_no_live">Live data from ATM is off (Settings), so there\'s no news here.</string>
-    <string name="lines_unstarred">%1$s unstarred</string>
-    <string name="undo">Undo</string>
     <string name="line_unstar_short">Unstar</string>
     <string name="mode_metro">Metro</string>
     <string name="mode_tram">Tram</string>
