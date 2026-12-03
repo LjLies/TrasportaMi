@@ -257,6 +257,13 @@ class NearbyTest {
         val stop = db.stopsNear(45.4806, 9.1628, 300.0).first { s -> db.linesAt(s).any { it.line.short == "19" } }
         val row = Departures.rows(stop, db.linesAt(stop), wednesday, alerts = b).first { it.line.short == "19" }
         assertTrue(row.notices.any { it.body.contains("maggiori tempi") })
+        // With the planned changes: "Tram 19: deviazione" comes first, marked as planned, linked
+        val changes = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())
+        val both = Departures.rows(stop, db.linesAt(stop), wednesday, alerts = b, changes = changes).first { it.line.short == "19" }
+        assertTrue(both.notices.first().planned)
+        assertEquals("Tram 19: deviazione (01/12)", both.notices.first().title)
+        assertNotNull(both.notices.first().url)
+        assertEquals(1, both.notices.count { it.planned })
     }
 
     @Test

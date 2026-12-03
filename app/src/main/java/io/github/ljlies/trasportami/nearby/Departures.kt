@@ -53,10 +53,13 @@ object Departures {
     }.map { row ->
         // Planned changes and notices from ATM's board that name this line (strikes, which name
         // none, would be on every row: they're in the background news instead)
-        val extra = changes.orEmpty().filter { c -> c.lines.any { it.equals(row.line.short, ignoreCase = true) } }
-            .map { io.github.ljlies.trasportami.realtime.Bulletin(it.text, "", it.url) } +
-            alerts?.forLine(row.line.short).orEmpty().map { io.github.ljlies.trasportami.realtime.Bulletin("", it.text) }
-        if (extra.isEmpty() || row.line.mode == Mode.TRAIN) row else row.copy(notices = (row.notices + extra).distinctBy { it.title + "\n" + it.body })
+        // none, would be on every row: they're in the background news instead). Planned changes
+        // come first: they're about now or the next few days, the stop's own notices often last
+        val planned = changes.orEmpty().filter { c -> c.lines.any { it.equals(row.line.short, ignoreCase = true) } }
+            .map { io.github.ljlies.trasportami.realtime.Bulletin(it.text, "", it.url, planned = true) }
+        val board = alerts?.forLine(row.line.short).orEmpty().map { io.github.ljlies.trasportami.realtime.Bulletin("", it.text) }
+        if ((planned.isEmpty() && board.isEmpty()) || row.line.mode == Mode.TRAIN) row
+        else row.copy(notices = (planned + row.notices + board).distinctBy { it.title + "\n" + it.body })
     }.sortedWith(compareBy({ it.estimates.firstOrNull()?.inMinutes ?: Double.MAX_VALUE }, { it.line.short }))
 
     /** Bus and tram poles: one row per line, live time if ATM gave one, else the average. */

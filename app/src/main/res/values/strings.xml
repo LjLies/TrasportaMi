@@ -173,7 +173,7 @@
     <string name="wait_cancelled">cancelled</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
-    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · megaphone: service notice. Tap a line for details and to follow it.</string>
+    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · megaphone: service notice · calendar: planned change, tap to read it. Tap a line for details and to follow it.</string>
     <string name="track_start">Follow</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -275,4 +275,5 @@
     <string name="contribute_send_github">Post publicly on GitHub</string>
     <string name="diag_board">ATM\'s notice board</string>
     <string name="diag_news_last">Last background news check</string>
+    <string name="planned_change">Planned change to the service</string>
 </resources>

@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.LocationOn
@@ -353,6 +354,8 @@ private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onHold
         for (r in rows.take(6)) {
             val key = r.line.short + "/" + r.headsign
             DepartureLine(r, s.walkMin) { open = if (open == key) null else key }
+            // Planned changes for the line show without unfolding it
+            for (n in r.notices.filter { it.planned }) PlannedChange(n)
             androidx.compose.animation.AnimatedVisibility(open == key) { DepartureDetails(r, s.walkMin) { onFollow(r) } }
         }
         if (s.rows.isEmpty()) Text(
@@ -387,7 +390,7 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
                 Spacer(Modifier.width(6.dp))
                 StatusPill(it.severity, statusText(it.text))
             }
-            if (r.notices.isNotEmpty()) {
+            if (r.notices.any { !it.planned }) {
                 Spacer(Modifier.width(6.dp))
                 Icon(
                     Icons.Filled.Campaign, contentDescription = stringResource(R.string.notice_icon),
@@ -459,6 +462,27 @@ private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport
     }
 }
 
+/** A planned change for a line, under its row: one quiet line that opens ATM's page. */
+@Composable
+private fun PlannedChange(n: io.github.ljlies.trasportami.realtime.Bulletin) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    Row(
+        Modifier.fillMaxWidth().padding(start = 50.dp, bottom = 4.dp).clip(RoundedCornerShape(8.dp))
+            .then(if (n.url != null) Modifier.clickable { try { uri.openUri(n.url) } catch (_: Exception) {} } else Modifier),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            Icons.Filled.Event, contentDescription = stringResource(R.string.planned_change),
+            tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(16.dp).padding(top = 1.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            n.title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /** One of ATM's notices for a line, in a soft warm box. */
 @Composable
 private fun Notice(n: io.github.ljlies.trasportami.realtime.Bulletin) {
@@ -493,7 +517,7 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
         r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
             if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
             else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
-        for (n in r.notices) Notice(n)
+        for (n in r.notices.filter { !it.planned }) Notice(n)
         val trains = r.estimates.filter { it.kind == Kind.TRAIN }
         for (t in trains.take(4)) {
             val parts = listOfNotNull(
