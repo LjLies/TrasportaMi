@@ -187,8 +187,14 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
     private fun fetchMetro() {
         if (!live) return
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmHomepage.fetch() }?.let { h ->
-                _state.update { it.copy(metro = h.metro ?: it.metro, changes = h.changes) }
+            val home = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmHomepage.fetch() }
+            val all = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.InfoTraffico.fetchIndex() }
+            _state.update {
+                it.copy(
+                    metro = home?.metro ?: it.metro,
+                    changes = if (home == null && all == null) it.changes
+                    else io.github.ljlies.trasportami.realtime.InfoTraffico.merge(home?.changes, all),
+                )
             }
             withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmAlerts.fetch() }?.let { a ->
                 _state.update { it.copy(alerts = a) }

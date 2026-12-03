@@ -46,7 +46,10 @@ fun AppRoot(
     openStop: Long? = null,
     onStopOpened: () -> Unit = {},
     startTab: Tab = Tab.NEARBY,
+    openNotice: Pair<String, String>? = null,
+    onNoticeClosed: () -> Unit = {},
 ) {
+    openNotice?.let { (title, url) -> NoticeDialog(title, url, onNoticeClosed) }
     var screen by rememberSaveable { mutableStateOf(Screen.MAIN) }
     var tab by rememberSaveable { mutableStateOf(startTab) }
     val ticketState by tickets.state.collectAsState()

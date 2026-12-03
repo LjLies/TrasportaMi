@@ -393,18 +393,13 @@ private fun ExpiredCard(j: JourneyTimes) {
 @Composable
 private fun LineNewsCard(n: io.github.ljlies.trasportami.ticket.LineNews) {
     val calm = n.metro.isEmpty() && n.items.isEmpty() && n.changes.isEmpty()
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     SoftCard(container = if (calm) MaterialTheme.colorScheme.surfaceContainerLow else Color(0xFFFFD9A8)) {
         val fg = if (calm) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF4A2800)
         Text(stringResource(R.string.line_news_title, n.lines.joinToString(", ")), style = MaterialTheme.typography.titleSmall, color = fg)
         if (calm) Text(stringResource(R.string.line_news_none), style = MaterialTheme.typography.bodySmall, color = fg)
         for ((line, d) in n.metro) Text("$line: ${statusText(d.text)}", style = MaterialTheme.typography.bodyMedium, color = fg, fontWeight = FontWeight.SemiBold)
-        for (c in n.changes) Text(
-            c.text, style = MaterialTheme.typography.bodyMedium, color = fg,
-            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
-            modifier = Modifier.clickable { try { uri.openUri(c.url) } catch (_: Exception) {} },
-        )
         for (i in n.items) Text(i.text, style = MaterialTheme.typography.bodySmall, color = fg)
+        for (c in n.changes) ArticleEntry(io.github.ljlies.trasportami.realtime.Bulletin(c.text, "", c.url))
     }
 }
 

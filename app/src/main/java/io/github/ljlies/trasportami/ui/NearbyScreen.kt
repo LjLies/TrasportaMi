@@ -351,12 +351,17 @@ private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onHold
         val rows = if (open != null && keptOrder.isNotEmpty())
             sorted.sortedBy { r -> keptOrder.indexOf(r.line.short + "/" + r.headsign).let { if (it < 0) Int.MAX_VALUE else it } }
         else sorted.also { keptOrder = it.map { r -> r.line.short + "/" + r.headsign } }
+        // A board notice naming several lines here is shown under the first of them only
+        val boardShown = mutableSetOf<String>()
         for (r in rows.take(6)) {
             val key = r.line.short + "/" + r.headsign
             DepartureLine(r, s.walkMin) { open = if (open == key) null else key }
-            // Planned changes for the line show without unfolding it
-            for (n in r.notices.filter { it.planned }) PlannedChange(n)
             androidx.compose.animation.AnimatedVisibility(open == key) { DepartureDetails(r, s.walkMin) { onFollow(r) } }
+            // The line's notices show without unfolding the line: the board's, then articles
+            for (n in r.notices) when {
+                n.board -> if (boardShown.add(n.body)) BoardNote(n.body, Modifier.padding(start = 50.dp))
+                else -> ArticleEntry(n, Modifier.padding(start = 50.dp))
+            }
         }
         if (s.rows.isEmpty()) Text(
             stringResource(if (s.live == Live.LOADING) R.string.loading else R.string.no_service_soon),
@@ -389,13 +394,6 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
             r.status?.let {
                 Spacer(Modifier.width(6.dp))
                 StatusPill(it.severity, statusText(it.text))
-            }
-            if (r.notices.any { !it.planned }) {
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    Icons.Filled.Campaign, contentDescription = stringResource(R.string.notice_icon),
-                    tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp),
-                )
             }
         }
         Spacer(Modifier.width(8.dp))
@@ -462,27 +460,6 @@ private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport
     }
 }
 
-/** A planned change for a line, under its row: one quiet line that opens ATM's page. */
-@Composable
-private fun PlannedChange(n: io.github.ljlies.trasportami.realtime.Bulletin) {
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    Row(
-        Modifier.fillMaxWidth().padding(start = 50.dp, bottom = 4.dp).clip(RoundedCornerShape(8.dp))
-            .then(if (n.url != null) Modifier.clickable { try { uri.openUri(n.url) } catch (_: Exception) {} } else Modifier),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(
-            Icons.Filled.Event, contentDescription = stringResource(R.string.planned_change),
-            tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(16.dp).padding(top = 1.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            n.title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 /** One of ATM's notices for a line, in a soft warm box. */
 @Composable
 private fun Notice(n: io.github.ljlies.trasportami.realtime.Bulletin) {
@@ -517,7 +494,6 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
         r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
             if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
             else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
-        for (n in r.notices.filter { !it.planned }) Notice(n)
         val trains = r.estimates.filter { it.kind == Kind.TRAIN }
         for (t in trains.take(4)) {
             val parts = listOfNotNull(

@@ -257,13 +257,13 @@ class NearbyTest {
         val stop = db.stopsNear(45.4806, 9.1628, 300.0).first { s -> db.linesAt(s).any { it.line.short == "19" } }
         val row = Departures.rows(stop, db.linesAt(stop), wednesday, alerts = b).first { it.line.short == "19" }
         assertTrue(row.notices.any { it.body.contains("maggiori tempi") })
-        // With the planned changes: "Tram 19: deviazione" comes first, marked as planned, linked
+        // With the planned changes: the board's notice first, then the article, linked
         val changes = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())
         val both = Departures.rows(stop, db.linesAt(stop), wednesday, alerts = b, changes = changes).first { it.line.short == "19" }
-        assertTrue(both.notices.first().planned)
-        assertEquals("Tram 19: deviazione (01/12)", both.notices.first().title)
-        assertNotNull(both.notices.first().url)
-        assertEquals(1, both.notices.count { it.planned })
+        assertTrue(both.notices.first().board)
+        val article = both.notices.single { !it.board }
+        assertEquals("Tram 19: deviazione", article.title)
+        assertNotNull(article.url)
     }
 
     @Test
@@ -308,6 +308,39 @@ class NearbyTest {
         val all = n.relevant("all", setOf("19"), m, c, b)
         assertTrue(all.any { it.text.contains("parcheggi") })
         assertTrue(all.first { it.key.startsWith("alert:") && it.text.contains("Linee") }.onWatchedLine)
+    }
+
+    @Test
+    fun infoTrafficoArticlesAndList() {
+        val it = io.github.ljlies.trasportami.realtime.InfoTraffico
+        val html = javaClass.classLoader!!.getResource("atm/article.html")!!.readText()
+        val a = it.parseArticle(html)!!
+        assertEquals("Tram 19: deviazione", a.title)
+        assertEquals(
+            "Da lunedì i tram deviano tra Cenisio e Piazza Castelli.\nSono sospese queste fermate:\n" +
+                "via Mac Mahon/via Cenisio\nvia Mac Mahon/via Bramante\nVerso Lambrate il percorso non cambia.", a.body,
+        )
+        // The article's own English version, not the site header's English homepage
+        assertEquals("https://www.atm.it/en/ViaggiaConNoi/InfoTraffico/Pages/Tram19diverted.aspx", it.englishUrl(html))
+        assertNull(it.englishUrl(html.replace("Tram19diverted", "x").replace(">English</a> <br>", ">Altro</a> <br>")))
+        // The full list, merged with the homepage's newest (dates kept, full titles)
+        val list = it.parseIndex("""<a href="/it/ViaggiaConNoi/InfoTraffico/Pagine/default2.aspx">Cambiamenti</a>
+            <a href="/it/ViaggiaConNoi/InfoTraffico/Pagine/Linee.aspx">Linee 4, 96, 97 e N25: cambiano servizio nei giorni dei mercatini di Natale</a>
+            <a href="/it/ViaggiaConNoi/InfoTraffico/Pagine/M2sera.aspx">M2: ultime partenze serali da Gobba e Gessate</a>""")
+        assertEquals(2, list.size); assertEquals(setOf("M2"), list[1].lines)
+        val home = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())
+        val merged = it.merge(home, list)
+        assertEquals(5, merged.size)
+        val markets = merged.single { m -> "N25" in m.lines }
+        assertEquals("Linee 4, 96, 97 e N25: cambiano servizio nei giorni dei mercatini di Natale", markets.title)
+        assertEquals("30/11", markets.date)
+        assertEquals("M2: ultime partenze serali da Gobba e Gessate", merged.last().title)
+        // GiroMilano's notice is the same article: it gets the address, the list adds no copy;
+        // a metro line gets the articles naming it
+        val own = listOf(io.github.ljlies.trasportami.realtime.Bulletin("LINEE 4, 96, 97 e N25: cambiano servizio nei giorni dei mercatini di Natale", "Testo"))
+        val n = Departures.notices("96", own, merged, null)
+        assertEquals(1, n.size); assertEquals("Testo", n[0].body); assertEquals(markets.url, n[0].url)
+        assertEquals(listOf("M2: ultime partenze serali da Gobba e Gessate"), Departures.notices("M2", emptyList(), merged, null).map { b -> b.title })
     }
 
     @Test

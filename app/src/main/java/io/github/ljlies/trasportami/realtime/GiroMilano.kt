@@ -18,9 +18,12 @@ import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-/** A service notice ATM attaches to a line (diversions, strikes, works…). */
-/** [planned]: one of ATM's planned service changes, shown on the line's row without unfolding it. */
-data class Bulletin(val title: String, val body: String, val url: String? = null, val planned: Boolean = false)
+/**
+ * A notice about a line. Either an article about a change to the service (GiroMilano's line
+ * notices are InfoTraffico articles; [url] is the article's page, [body] may be empty until it's
+ * fetched), or, with [board], a short notice from ATM's notice board (text in [body]).
+ */
+data class Bulletin(val title: String, val body: String, val url: String? = null, val board: Boolean = false)
 
 /** ATM's live waiting time for one line at a stop, with the line's current notices. */
 data class AtmWait(

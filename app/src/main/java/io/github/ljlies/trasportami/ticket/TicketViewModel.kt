@@ -121,7 +121,8 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
                 val troubled = metro?.lines.orEmpty().filter { it.line in lines }
                     .flatMap { l -> l.directions.filter { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }.map { l.line to it } }
                 val items = lines.flatMap { board?.forLine(it).orEmpty() }.distinctBy { it.text }
-                val changes = home?.changes.orEmpty().filter { c -> lines.any { c.concerns(it) } }
+                val all = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.InfoTraffico.fetchIndex() }
+                val changes = io.github.ljlies.trasportami.realtime.InfoTraffico.merge(home?.changes, all).filter { c -> lines.any { c.concerns(it) } }
                 _state.update { it.copy(lineNews = LineNews(lines, troubled, items, changes)) }
                 kotlinx.coroutines.delay(120_000)
             }

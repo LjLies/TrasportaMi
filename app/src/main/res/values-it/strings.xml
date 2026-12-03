@@ -169,7 +169,7 @@
     <string name="wait_cancelled">soppressa</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">dalle %1$s</string>
-    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · megafono: avviso di servizio · calendario: cambiamento programmato, toccalo per leggerlo. Tocca una linea per i dettagli e per seguirla.</string>
+    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · calendario: cambiamento al servizio, toccalo per leggerlo. Tocca una linea per i dettagli e per seguirla.</string>
     <string name="track_start">Segui</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -276,4 +276,9 @@
     <string name="diag_board">Bacheca avvisi ATM</string>
     <string name="diag_news_last">Ultimo controllo delle notizie in background</string>
     <string name="planned_change">Cambiamento programmato al servizio</string>
+    <string name="close">Chiudi</string>
+    <string name="notice_unavailable">Non è stato possibile caricare la pagina di ATM in questo momento.</string>
+    <string name="notice_open_site">Apri sul sito di ATM</string>
+    <string name="news_change_tap">Cambiamento al servizio: tocca per leggerlo</string>
+    <string name="news_metro_tap">Disservizio della metro</string>
 </resources>

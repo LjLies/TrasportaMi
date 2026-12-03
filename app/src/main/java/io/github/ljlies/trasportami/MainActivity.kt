@@ -24,6 +24,9 @@ class MainActivity : AppCompatActivity() {
     /** A stop to show, from a notification. */
     private val openStop = mutableStateOf<Long?>(null)
 
+    /** An article to show (title, address), from a news notification. */
+    private val openNotice = mutableStateOf<Pair<String, String>?>(null)
+
     /** null: no NFC hardware; false: NFC switched off. */
     private val nfcState = mutableStateOf<Boolean?>(null)
 
@@ -32,11 +35,21 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             TrasportaMiTheme {
-                AppRoot(tickets, nearby, nfcState.value, openStop.value, onStopOpened = { openStop.value = null })
+                AppRoot(
+                    tickets, nearby, nfcState.value, openStop.value, onStopOpened = { openStop.value = null },
+                    openNotice = openNotice.value, onNoticeClosed = { openNotice.value = null },
+                )
             }
         }
         handleTagIntent(intent)
         handleStopIntent(intent)
+        handleNoticeIntent(intent)
+    }
+
+    private fun handleNoticeIntent(intent: Intent?) {
+        val url = intent?.getStringExtra(EXTRA_NOTICE_URL) ?: return
+        openNotice.value = (intent.getStringExtra(EXTRA_NOTICE_TITLE) ?: "") to url
+        intent.removeExtra(EXTRA_NOTICE_URL)
     }
 
     private fun handleStopIntent(intent: Intent?) {
@@ -49,12 +62,15 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_STOP = "stop"
+        const val EXTRA_NOTICE_URL = "notice_url"
+        const val EXTRA_NOTICE_TITLE = "notice_title"
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleTagIntent(intent)
         handleStopIntent(intent)
+        handleNoticeIntent(intent)
     }
 
     override fun onResume() {

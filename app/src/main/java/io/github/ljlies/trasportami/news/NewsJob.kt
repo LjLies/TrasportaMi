@@ -31,7 +31,17 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** A notice worth telling the user about, with a key to tell it from ones already told. */
-data class NewsItem(val key: String, val text: String, val onWatchedLine: Boolean, val url: String? = null)
+data class NewsItem(
+    val key: String,
+    val text: String,
+    val onWatchedLine: Boolean,
+    val url: String? = null,
+    val kind: Kind = Kind.BOARD,
+    /** The article's own title, for opening it in the app. */
+    val title: String = "",
+) {
+    enum class Kind { METRO, CHANGE, BOARD }
+}
 
 /**
  * What's on ATM's metro status, planned changes and notice board, for the user's choice of
@@ -61,13 +71,13 @@ object NewsCheck {
             if (d.severity == Severity.OK) continue
             val onWatched = l.line in watched
             if (m == "off" && !onWatched) continue
-            out += NewsItem("metro:${l.line}:${d.label}:${d.text}", "${l.line}${if (d.label.isEmpty()) "" else " → " + d.label}: ${d.text}" +
-                (metro?.message?.let { "\n$it" } ?: ""), onWatched)
+            out += NewsItem("metro:${l.line}:${d.label}:${d.text}", "Ⓜ️ ${l.line}${if (d.label.isEmpty()) "" else " → " + d.label}: ${d.text}" +
+                (metro?.message?.let { "\n$it" } ?: ""), onWatched, kind = NewsItem.Kind.METRO)
         }
         for (c in changes.orEmpty()) {
             val onWatched = watched.any { c.concerns(it) }
             if (m == "off" && !onWatched) continue
-            out += NewsItem(c.key, c.text, onWatched, c.url)
+            out += NewsItem(c.key, "📅 " + c.text, onWatched, c.url, NewsItem.Kind.CHANGE, c.title)
         }
         for (item in board?.items.orEmpty()) {
             val onWatched = item.lines.any { it in watched }
@@ -213,19 +223,77 @@ class NewsJob : JobService() {
             s.newsSeen = items.map { it.key }.toSet() + kept
             val fresh = items.filter { it.key !in seen }
             if (fresh.isEmpty()) return
-            val onLine = fresh.filter { it.onWatchedLine }
-            val other = fresh - onLine.toSet()
+            // Metro disruptions and planned changes: one notification each (grouped), so each
+            // can be opened on its own. The board's notices change often: one for all of them.
+            val single = fresh.filter { it.kind != NewsItem.Kind.BOARD }
+            for (item in single) notifyOne(context, if (item.onWatchedLine) CHANNEL_LINE else CHANNEL, item)
+            if (single.size > 1) notifySummary(context, single)
+            val boardNews = fresh.filter { it.kind == NewsItem.Kind.BOARD }
+            val onLine = boardNews.filter { it.onWatchedLine }
+            val other = boardNews - onLine.toSet()
             if (onLine.isNotEmpty()) notify(context, 4201, CHANNEL_LINE,
                 context.getString(R.string.news_on_your_line, watched.sorted().joinToString(", ")), onLine)
             if (other.isNotEmpty()) notify(context, 4202, CHANNEL,
                 context.resources.getQuantityString(R.plurals.news_title, other.size, other.size), other)
         }
 
-        private fun notify(context: Context, id: Int, channel: String, title: String, items: List<NewsItem>) {
-            // A single planned change opens its page on ATM's website; anything else, the app
-            val target = items.singleOrNull()?.url?.let { Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it)) }
-                ?: Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        private const val GROUP = "atm_news"
+
+        /** One metro disruption or planned change; a planned change opens its article in the app. */
+        private fun notifyOne(context: Context, channel: String, item: NewsItem) {
+            val id = 4300 + (item.key.hashCode() and 0x3FF)
+            val target = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            if (item.url != null) target.putExtra(MainActivity.EXTRA_NOTICE_URL, item.url).putExtra(MainActivity.EXTRA_NOTICE_TITLE, item.title)
             val open = PendingIntent.getActivity(context, id, target, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val first = item.text.lineSequence().first()
+            val n = NotificationCompat.Builder(context, channel)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(context, R.color.notification))
+                .setContentTitle(first)
+                .setContentText(item.text.lineSequence().drop(1).joinToString(" ").ifEmpty {
+                    context.getString(if (item.kind == NewsItem.Kind.CHANGE) R.string.news_change_tap else R.string.news_metro_tap)
+                })
+                .setStyle(NotificationCompat.BigTextStyle().bigText(item.text.lineSequence().drop(1).joinToString("\n").ifEmpty { null }))
+                .setGroup(GROUP)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            try {
+                NotificationManagerCompat.from(context).notify(id, n)
+            } catch (e: SecurityException) {
+            }
+        }
+
+        /** The group's summary, for when several arrive together. */
+        private fun notifySummary(context: Context, items: List<NewsItem>) {
+            val open = PendingIntent.getActivity(
+                context, 4299, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
+            )
+            val title = context.resources.getQuantityString(R.plurals.news_title, items.size, items.size)
+            val style = NotificationCompat.InboxStyle().setBigContentTitle(title)
+            for (i in items) style.addLine(i.text.lineSequence().first())
+            val n = NotificationCompat.Builder(context, if (items.any { it.onWatchedLine }) CHANNEL_LINE else CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(context, R.color.notification))
+                .setContentTitle(title)
+                .setStyle(style)
+                .setGroup(GROUP)
+                .setGroupSummary(true)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            try {
+                NotificationManagerCompat.from(context).notify(4299, n)
+            } catch (e: SecurityException) {
+            }
+        }
+
+        private fun notify(context: Context, id: Int, channel: String, title: String, items: List<NewsItem>) {
+            val open = PendingIntent.getActivity(
+                context, id, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
             val text = items.joinToString("\n\n") { it.text }
             val n = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notification)

@@ -173,7 +173,7 @@
     <string name="wait_cancelled">cancelled</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
-    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · megaphone: service notice · calendar: planned change, tap to read it. Tap a line for details and to follow it.</string>
+    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · calendar: change to the service, tap to read it. Tap a line for details and to follow it.</string>
     <string name="track_start">Follow</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -276,4 +276,9 @@
     <string name="diag_board">ATM\'s notice board</string>
     <string name="diag_news_last">Last background news check</string>
     <string name="planned_change">Planned change to the service</string>
+    <string name="close">Close</string>
+    <string name="notice_unavailable">ATM\'s page couldn\'t be loaded right now.</string>
+    <string name="notice_open_site">Open on ATM\'s website</string>
+    <string name="news_change_tap">Change to the service: tap to read it</string>
+    <string name="news_metro_tap">Metro disruption</string>
 </resources>
