@@ -89,7 +89,7 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
             ) { io.github.ljlies.trasportami.news.NewsJob.schedule(context) }
             Row2(stringResource(R.string.settings_news), newsLabel(news) + "\n" + stringResource(R.string.settings_news_desc)) { dialog = "news" }
             if (dialog == "news") ChoiceDialog(stringResource(R.string.settings_news), io.github.ljlies.trasportami.news.NewsCheck.MODES, news, { newsLabel(it) }) {
-                news = it; s.newsMode = it; s.newsSeen = emptySet()
+                news = it; s.newsMode = it // what was already told stays told
                 io.github.ljlies.trasportami.news.NewsJob.schedule(context)
                 if (it != "off" && Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
                         context, android.Manifest.permission.POST_NOTIFICATIONS,
