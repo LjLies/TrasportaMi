@@ -65,11 +65,11 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             }
             var lastCheck by remember { mutableStateOf(io.github.ljlies.trasportami.news.NewsJob.lastCheck(context)) }
             var checking by remember { mutableStateOf(false) }
-            if (lastCheck != null || io.github.ljlies.trasportami.BuildConfig.DEBUG) SoftCard {
+            SoftCard {
                 Text(stringResource(R.string.diag_news_last), style = MaterialTheme.typography.titleSmall)
                 lastCheck?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
-                // For trying the notifications out: tell everything current again, now
-                if (io.github.ljlies.trasportami.BuildConfig.DEBUG) OutlinedButton(enabled = !checking, onClick = {
+                // Tell everything current again, now (one full check, like opening Nearby)
+                OutlinedButton(enabled = !checking, onClick = {
                     checking = true
                     scope.launch {
                         withContext(Dispatchers.IO) {

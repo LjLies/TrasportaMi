@@ -286,5 +286,5 @@
         <item quantity="many">Servizio ATM: %1$d aggiornamenti</item>
         <item quantity="other">Servizio ATM: %1$d aggiornamenti</item>
     </plurals>
-    <string name="diag_news_again">Dimentica le notizie già notificate e controlla ora</string>
+    <string name="diag_news_again">Mostra di nuovo le notizie attuali</string>
 </resources>
