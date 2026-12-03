@@ -369,6 +369,24 @@ class NearbyTest {
     }
 
     @Test
+    fun noticeSurveyHelpers() {
+        val html = """<a href="/it/ViaggiaConNoi/InfoTraffico/Pagine/default2.aspx">Cambiamenti programmati al servizio</a>
+            <a title="x" href="/it/ViaggiaConNoi/InfoTraffico/Pagine/buscinquanta7.aspx">Bus 57: cambiamenti al servizio</a>
+            <a href="/it/ViaggiaConNoi/InfoTraffico/Pagine/Sciopero4dic.aspx">Sciopero generale nazionale venerd&igrave; 4 dicembre</a>
+            <a href="/it/ViaggiaConNoi/InfoTraffico/Pagine/default2.aspx#linkbody">1 - Contenuto pagina</a>"""
+        val a = io.github.ljlies.trasportami.diag.NoticeSurvey.parseIndex(html)
+        assertEquals(listOf("Bus 57: cambiamenti al servizio", "Sciopero generale nazionale venerdì 4 dicembre"), a.map { it.title })
+        assertEquals(setOf("57"), a[0].lines); assertTrue(a[1].lines.isEmpty())
+        assertEquals("https://www.atm.it/it/ViaggiaConNoi/InfoTraffico/Pagine/buscinquanta7.aspx", a[0].url)
+        assertTrue(io.github.ljlies.trasportami.diag.NoticeSurvey.same("Bus 57: cambiamenti al servizio", "BUS 57 - cambiamenti al servizio "))
+        assertFalse(io.github.ljlies.trasportami.diag.NoticeSurvey.same("Bus 57", "Bus 5"))
+        // Every ATM bus and tram line, from a few dozen stops
+        val cover = TransitDb.get(RuntimeEnvironment.getApplication()).stopsCoveringSurfaceLines()
+        assertTrue(cover.size in 20..120)
+        assertTrue(cover.flatMap { it.second }.containsAll(listOf("19", "57", "90", "91")))
+    }
+
+    @Test
     fun walkingPaceIsLearnedFromTheWalkOnly() {
         val p = io.github.ljlies.trasportami.nearby.PaceLearner()
         p.onDistance(500.0, 0)
