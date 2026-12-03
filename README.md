@@ -55,9 +55,8 @@ tickets done for this project (the layout is also documented in the `milan-ultra
 **Unknown stations.** When a ticket shows a code the app doesn't know, it asks whether you know
 the place. You can keep the name on the phone only, or send it: **privately by email** to the
 project's address (trasportami@ljlies.anonaddy.com, an alias only the maintainer reads), or as a
-**public GitHub issue** (label `station-data`). Either way the report holds the code and the name
-you give, never the ticket number; by email you can choose to add the time of the tap and its raw
-record (useful for decoding, but it says when you were there), which never go to GitHub.
+**public GitHub issue** (label `station-data`). By email you can choose to add the time of the
+tap and its raw record, which never go to GitHub.
 "Don't ask again" turns the question off (it can be turned back on in Settings).
 
 ### Stops and stations nearby
@@ -86,17 +85,9 @@ towards each one:
   with a sound if, at your walking pace, it would now leave before you reach the stop (it's early,
   or you're slower than planned), closing by itself when you reach the stop (both optional).
 
-The first time, a short screen explains where live waiting times come from, with an
-"Understood" button (or "Continue without live times"). GiroMilano, ATM's homepage and
-ViaggiaTreno aren't official services for apps: their own terms of use apply, and they may change or stop working at
-any time. ATM's waiting times are requested from inside GiroMilano's page in Android's system
-WebView, which is how they're available to a phone; **Settings → Waiting times test** checks this
-on a given phone.
-
 **Background news** (Settings, optional): ATM's notices for the metro or for every line, checked
 every 15 minutes or so (settable; Android may wait longer while the phone is idle), and every
-2 minutes for the line of a journey in progress or of a followed departure. There is no push
-service: the app asks ATM's website (platform JobScheduler).
+2 minutes for the line of a journey in progress or of a followed departure.
 
 The walking pace adjusts itself from the walks to followed stops (optional), and the list keeps
 still while you scroll or have a line unfolded. Tapping a notification opens its stop.
