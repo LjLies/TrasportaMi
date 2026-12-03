@@ -1,0 +1,5 @@
+• Le mie linee: salva una linea con la stella per vederne le notizie e riceverle in background; mostra anche le linee del viaggio in corso, per fermarle
+• Cambiamenti programmati ATM sotto ogni linea, col testo completo
+• Notizie in background: nuovo predefinito "Importanti" (metro, cambiamenti programmati); bacheca ATM a scelta, senza parcheggi
+• Le notifiche hanno il testo; tocca quella della bacheca per vederla tutta
+• "Prova tempi d'attesa" ora è Diagnostica

@@ -50,6 +50,10 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     var metro by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var board by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var trains by remember { mutableStateOf<List<io.github.ljlies.trasportami.realtime.ViaggiaTreno.Attempt>>(emptyList()) }
+    var surveying by remember { mutableStateOf(false) }
+    var surveyStep by remember { mutableStateOf("") }
+    var survey by remember { mutableStateOf<String?>(null) }
+    val view = androidx.compose.ui.platform.LocalView.current
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.diag_title), onBack) }) { padding ->
         Column(
@@ -57,10 +61,15 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.diag_intro), style = MaterialTheme.typography.bodyMedium)
-            io.github.ljlies.trasportami.news.NewsJob.lastError(context)?.let {
+            var newsError by remember { mutableStateOf(io.github.ljlies.trasportami.news.NewsJob.lastError(context)) }
+            newsError?.let {
                 SoftCard(container = MaterialTheme.colorScheme.errorContainer) {
                     Text(stringResource(R.string.diag_news_error), style = MaterialTheme.typography.titleSmall)
                     Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    OutlinedButton(onClick = {
+                        io.github.ljlies.trasportami.news.NewsJob.clearError(context)
+                        newsError = null
+                    }) { Text(stringResource(R.string.diag_clear)) }
                 }
             }
             var lastCheck by remember { mutableStateOf(io.github.ljlies.trasportami.news.NewsJob.lastCheck(context)) }
@@ -120,6 +129,40 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     t.entries.orEmpty().take(4).map { "${it.category} ${it.number} → ${it.destination}" to (if (it.delayMin > 0) "+${it.delayMin}′" else "") },
                     if (t.entries == null) t.excerpt else "", null),
             )
+
+            // Survey of ATM's notices: GiroMilano vs InfoTraffico, Italian vs English. It asks
+            // GiroMilano for a long while: for the developer's own builds only
+            if (io.github.ljlies.trasportami.BuildConfig.DEBUG) Text(stringResource(R.string.diag_survey_title), style = MaterialTheme.typography.titleMedium)
+            if (io.github.ljlies.trasportami.BuildConfig.DEBUG) Text(stringResource(R.string.diag_survey_desc), style = MaterialTheme.typography.bodySmall)
+            if (io.github.ljlies.trasportami.BuildConfig.DEBUG) Button(enabled = !surveying && !running, onClick = {
+                surveying = true; survey = null
+                view.keepScreenOn = true
+                scope.launch {
+                    try {
+                        survey = io.github.ljlies.trasportami.diag.NoticeSurvey.run(context) { surveyStep = it }
+                    } catch (e: Exception) {
+                        survey = e.toString()
+                    } finally {
+                        surveying = false
+                        view.keepScreenOn = false
+                    }
+                }
+            }) { Text(stringResource(R.string.diag_survey_run)) }
+            if (surveying) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.padding(end = 12.dp))
+                Text(surveyStep, style = MaterialTheme.typography.bodyMedium)
+            }
+            survey?.let { report ->
+                SoftCard {
+                    OutlinedButton(onClick = {
+                        context.startActivity(android.content.Intent.createChooser(
+                            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, report), null,
+                        ))
+                    }) { Text(stringResource(R.string.diag_survey_share)) }
+                    Text(report, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                }
+            }
         }
     }
 }

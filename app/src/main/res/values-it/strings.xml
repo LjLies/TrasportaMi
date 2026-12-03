@@ -124,10 +124,10 @@
     <string name="settings_clear">Cancella i biglietti letti</string>
     <string name="settings_clear_desc">Le letture restano solo su questo telefono, per datare i viaggi e mostrare l\'ultimo biglietto</string>
     <string name="settings_clear_confirm">Dimenticare tutti i biglietti letti?</string>
-    <string name="settings_diag_desc">Verifica se questo telefono riesce a ottenere i tempi d\'attesa ATM</string>
+    <string name="settings_diag_desc">Verifica se questo telefono raggiunge i dati in tempo reale di ATM e dei treni</string>
     <string name="settings_about_desc">Avvertenze, privacy, licenza e codice sorgente</string>
 
-    <string name="diag_title">Prova tempi d\'attesa</string>
+    <string name="diag_title">Diagnostica</string>
     <string name="diag_intro">Verifica se questo telefono riesce a ottenere i tempi d\'attesa ATM di una fermata, provando ognuno dei modi di collegamento che l\'app conosce.</string>
     <string name="diag_stop">Codice fermata</string>
     <string name="diag_run">Prova</string>
@@ -287,14 +287,25 @@
         <item quantity="other">Servizio ATM: %1$d aggiornamenti</item>
     </plurals>
     <string name="diag_news_again">Mostra di nuovo le notizie attuali</string>
-    <string name="line_star">Preferita</string>
-    <string name="line_starred">Preferita</string>
-    <string name="line_unstar">Togli %1$s dalle preferite</string>
-    <string name="settings_lines">Le tue linee</string>
-    <string name="settings_lines_none">Nessuna linea preferita. Segna una linea come preferita dai suoi dettagli in Vicino a te per avere le sue notizie col ritmo normale, qualunque sia l\'impostazione delle notizie qui sopra.</string>
-    <string name="settings_watching">Seguite ora: %1$s</string>
+    <string name="line_star">Salva</string>
     <string name="settings_watching_until">Dal biglietto o da una partenza seguita: controllate ogni 2 minuti fino alle %1$s</string>
     <string name="settings_watching_stop">Smetti</string>
     <string name="news_board_tap">Tocca per vedere tutta la bacheca</string>
     <string name="board_empty">Nessun avviso sulla bacheca ATM in questo momento.</string>
+    <string name="diag_survey_title">Indagine sugli avvisi ATM</string>
+    <string name="diag_survey_desc">Chiede a GiroMilano una fermata alla volta (circa 60 fermate, una ogni 4 secondi: circa 5 minuti; lo schermo resta acceso) per vedere se gli avvisi delle linee sono gli stessi dei cambiamenti programmati di ATM, e se arrivano anche in inglese. Si ferma prima se ATM smette di rispondere. Solo nelle versioni di debug. Condividi il resoconto con lo sviluppatore.</string>
+    <string name="diag_survey_run">Avvia l\'indagine</string>
+    <string name="diag_survey_share">Condividi il resoconto</string>
+    <string name="diag_clear">Cancella</string>
+    <string name="tab_lines">Le mie linee</string>
+    <string name="lines_search">Cerca linee</string>
+    <string name="lines_search_hint">Numero o percorso della linea</string>
+    <string name="lines_travelling">In viaggio ora</string>
+    <string name="lines_empty_title">Salva le tue linee</string>
+    <string name="lines_empty">Salva una linea con la stella nei suoi dettagli in Vicino a te, o trovala con la ricerca qui sopra. Le sue notizie (avvisi ATM, cambiamenti programmati, stato della metro) saranno qui, e ti arriveranno col ritmo normale qualunque sia l\'impostazione delle notizie.</string>
+    <string name="lines_no_live">I dati in tempo reale di ATM sono disattivati (Impostazioni), quindi qui non ci sono notizie.</string>
+    <string name="line_unstar_short">Togli</string>
+    <string name="mode_metro">Metro</string>
+    <string name="mode_tram">Tram</string>
+    <string name="mode_bus">Autobus e filobus</string>
 </resources>

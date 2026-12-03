@@ -125,11 +125,11 @@
     <string name="settings_clear">Clear scanned tickets</string>
     <string name="settings_clear_desc">Scans are kept on this phone only, to date journeys and show the last ticket</string>
     <string name="settings_clear_confirm">Forget all scanned tickets?</string>
-    <string name="settings_diag_desc">Check whether this phone can get ATM waiting times</string>
+    <string name="settings_diag_desc">Check whether this phone can reach ATM\'s and the railways\' live data</string>
     <string name="settings_about_desc">Disclaimer, privacy, licence and source code</string>
 
     <!-- Diagnostics -->
-    <string name="diag_title">Waiting times test</string>
+    <string name="diag_title">Diagnostics</string>
     <string name="diag_intro">Checks whether this phone can get ATM waiting times for one stop, trying each of the connection methods the app knows.</string>
     <string name="diag_stop">Stop code</string>
     <string name="diag_run">Test</string>
@@ -287,13 +287,24 @@
     </plurals>
     <string name="diag_news_again">Show current news again</string>
     <string name="line_star">Star</string>
-    <string name="line_starred">Starred</string>
-    <string name="line_unstar">Unstar %1$s</string>
-    <string name="settings_lines">Your lines</string>
-    <string name="settings_lines_none">No starred lines. Star a line from its details in Nearby to get its news at the regular pace, whatever the news setting above.</string>
-    <string name="settings_watching">Being watched now: %1$s</string>
     <string name="settings_watching_until">From your ticket or a followed departure: checked every 2 minutes until %1$s</string>
     <string name="settings_watching_stop">Stop</string>
     <string name="news_board_tap">Tap to see the whole board</string>
     <string name="board_empty">Nothing on ATM\'s board right now.</string>
+    <string name="diag_survey_title">ATM notices survey</string>
+    <string name="diag_survey_desc">Asks GiroMilano about one stop at a time (about 60 stops, one every 4 seconds: about 5 minutes; the screen stays on) to see whether its line notices are the same as ATM\'s planned changes, and whether they also come in English. Stops early if ATM stops answering. Only in debug builds. Share the report with the developer.</string>
+    <string name="diag_survey_run">Run the survey</string>
+    <string name="diag_survey_share">Share the report</string>
+    <string name="diag_clear">Clear</string>
+    <string name="tab_lines">My lines</string>
+    <string name="lines_search">Search lines</string>
+    <string name="lines_search_hint">Line number or route</string>
+    <string name="lines_travelling">Travelling now</string>
+    <string name="lines_empty_title">Star your lines</string>
+    <string name="lines_empty">Star a line from its details in Nearby, or find it with the search above. Its news (ATM\'s notices, planned changes, metro status) will then be here, and will reach you at the regular pace whatever the news setting.</string>
+    <string name="lines_no_live">Live data from ATM is off (Settings), so there\'s no news here.</string>
+    <string name="line_unstar_short">Unstar</string>
+    <string name="mode_metro">Metro</string>
+    <string name="mode_tram">Tram</string>
+    <string name="mode_bus">Bus and trolleybus</string>
 </resources>

@@ -109,6 +109,41 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
     /** ATM's line with this number ("19", "M2"), if there's one. */
     fun atmLine(short: String): Line? = lines.values.firstOrNull { it.source == Source.ATM && it.short.equals(short, ignoreCase = true) }
 
+    /** ATM lines (not trains) whose number starts with [query] or whose route has its words. */
+    fun searchLines(query: String, limit: Int = 40): List<Line> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val words = normalize(q).split(' ').filter { it.isNotEmpty() }
+        return lines.values.asSequence()
+            .filter { it.source == Source.ATM && it.mode != Mode.TRAIN }
+            .filter { it.short.startsWith(q, ignoreCase = true) || words.all { w -> normalize(it.long).contains(w) } }
+            .distinctBy { it.short }
+            .sortedWith(compareBy({ !it.short.equals(q, ignoreCase = true) }, { lineOrder(it.short) }, { it.short }))
+            .take(limit).toList()
+    }
+
+    /**
+     * ATM stop codes that between them serve every ATM bus and tram line (greedily, busiest
+     * first), with the lines each one serves: a small set of stops for surveying all lines.
+     */
+    fun stopsCoveringSurfaceLines(): List<Pair<String, Set<String>>> {
+        val by = HashMap<String, MutableSet<String>>()
+        db.rawQuery(
+            "SELECT DISTINCT s.code, l.short FROM stops s JOIN stop_lines sl ON sl.stop = s.id JOIN lines l ON l.id = sl.line " +
+                "WHERE l.source = ? AND l.mode IN (?, ?) AND s.code IS NOT NULL",
+            arrayOf(Source.ATM.ordinal.toString(), Mode.BUS.toString(), Mode.TRAM.toString()),
+        ).use { c -> while (c.moveToNext()) by.getOrPut(c.getString(0)) { mutableSetOf() } += c.getString(1) }
+        val uncovered = by.values.flatten().toMutableSet()
+        val out = mutableListOf<Pair<String, Set<String>>>()
+        while (uncovered.isNotEmpty()) {
+            val (code, lines) = by.maxBy { (it.value intersect uncovered).size }
+            if ((lines intersect uncovered).isEmpty()) break
+            out += code to lines.toSet()
+            uncovered -= lines
+        }
+        return out
+    }
+
     /** Scheduled train departures from [stop] between [fromSec] and [toSec] on [date]. */
     fun trainsFrom(stop: Stop, date: LocalDate, fromSec: Int, toSec: Int): List<TrainDeparture> {
         val start = meta["trenord_service_start"]?.let { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) } ?: return emptyList()
@@ -132,6 +167,12 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
 
     companion object {
         /** Lower case, no accents, punctuation as spaces: "P.ta Romana" -> "p ta romana". */
+        /** Lines in a natural order: M1…M5, then by number (2 before 10), then the rest. */
+        fun lineOrder(short: String): Int {
+            if (short.matches(Regex("M\\d"))) return short[1].digitToInt()
+            return 100 + (short.filter(Char::isDigit).take(4).toIntOrNull() ?: 9999)
+        }
+
         fun normalize(s: String): String =
             java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
                 .replace(Regex("\\p{M}+"), "")

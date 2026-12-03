@@ -226,6 +226,29 @@ class ScreenshotTest {
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
     }
 
+    private fun linesState(): io.github.ljlies.trasportami.ui.LinesState {
+        val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
+        val homepage = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
+        return io.github.ljlies.trasportami.ui.LinesState(
+            starred = listOf("M5", "19", "4", "57").mapNotNull { db.atmLine(it) },
+            watched = listOfNotNull(db.atmLine("M2")),
+            watchUntil = java.time.ZonedDateTime.of(2026, 11, 25, 19, 15, 0, 0, java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            metro = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(homepage),
+            alerts = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText()),
+            changes = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(homepage),
+            loaded = true,
+        )
+    }
+
+    @Test fun myLines() = shoot("15-my-lines") {
+        io.github.ljlies.trasportami.ui.LinesContent(linesState(), androidx.compose.foundation.layout.WindowInsets(0))
+    }
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun myLinesEmptyItalian() = shoot("15b-my-lines-empty-it", dark = true) {
+        io.github.ljlies.trasportami.ui.LinesContent(io.github.ljlies.trasportami.ui.LinesState(loaded = true), androidx.compose.foundation.layout.WindowInsets(0))
+    }
+
     @Test fun nearbySoonestDark() = nearby("13-nearby-soonest-dark", true, dark = true)
 
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
