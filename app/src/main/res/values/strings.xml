@@ -272,4 +272,8 @@
     <string name="contribute_details">By email, also include the time of the tap and its raw data (helps decode tickets, but says when you were there; never sent to GitHub)</string>
     <string name="contribute_send_email">Send privately by email</string>
     <string name="contribute_send_github">Post publicly on GitHub</string>
+    <string name="diag_survey_title">ATM notices survey</string>
+    <string name="diag_survey_desc">Asks GiroMilano about one stop at a time (about 60 stops, one every 4 seconds: about 5 minutes; the screen stays on) to see whether its line notices are the same as ATM\'s planned changes, and whether they also come in English. Stops early if ATM stops answering. Share the report with the developer.</string>
+    <string name="diag_survey_run">Run the survey</string>
+    <string name="diag_survey_share">Share the report</string>
 </resources>

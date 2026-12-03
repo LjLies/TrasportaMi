@@ -272,4 +272,8 @@
     <string name="contribute_details">Per email, includi anche l\'ora della validazione e i suoi dati grezzi (aiuta a decodificare i biglietti, ma dice quando eri lì; mai inviati a GitHub)</string>
     <string name="contribute_send_email">Invia in privato per email</string>
     <string name="contribute_send_github">Pubblica su GitHub</string>
+    <string name="diag_survey_title">Indagine sugli avvisi ATM</string>
+    <string name="diag_survey_desc">Chiede a GiroMilano una fermata alla volta (circa 60 fermate, una ogni 4 secondi: circa 5 minuti; lo schermo resta acceso) per vedere se gli avvisi delle linee sono gli stessi dei cambiamenti programmati di ATM, e se arrivano anche in inglese. Si ferma prima se ATM smette di rispondere. Condividi il resoconto con lo sviluppatore.</string>
+    <string name="diag_survey_run">Avvia l\'indagine</string>
+    <string name="diag_survey_share">Condividi il resoconto</string>
 </resources>

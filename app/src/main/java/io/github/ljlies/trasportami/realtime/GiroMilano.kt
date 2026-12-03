@@ -56,6 +56,12 @@ class GiroMilano private constructor(private val context: Context) {
         return waits
     }
 
+    /** Any GiroMilano API [path] (from the site's root), as text, or null. For Diagnostics. */
+    suspend fun raw(path: String): String? {
+        if (!ensureReady()) return null
+        return parallel.withPermit { request(path) }
+    }
+
     private suspend fun ensureReady(): Boolean {
         main.removeCallbacks(releaseLater)
         main.postDelayed(releaseLater, IDLE_MS)
