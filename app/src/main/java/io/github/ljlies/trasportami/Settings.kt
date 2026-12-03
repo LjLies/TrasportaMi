@@ -94,6 +94,11 @@ class Settings(context: Context) {
         get() = prefs.getStringSet("watch_lines", emptySet()) ?: emptySet()
         set(v) = prefs.edit().putStringSet("watch_lines", v).apply()
 
+    /** Lines starred by the user: their news comes at the regular pace, in any news mode. */
+    var favoriteLines: Set<String>
+        get() = prefs.getStringSet("favorite_lines", emptySet()) ?: emptySet()
+        set(v) = prefs.edit().putStringSet("favorite_lines", v).apply()
+
     var watchUntil: Long
         get() = prefs.getLong("watch_until", 0)
         set(v) = prefs.edit().putLong("watch_until", v).apply()

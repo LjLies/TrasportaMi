@@ -286,4 +286,14 @@
         <item quantity="other">ATM service: %1$d updates</item>
     </plurals>
     <string name="diag_news_again">Show current news again</string>
+    <string name="line_star">Star</string>
+    <string name="line_starred">Starred</string>
+    <string name="line_unstar">Unstar %1$s</string>
+    <string name="settings_lines">Your lines</string>
+    <string name="settings_lines_none">No starred lines. Star a line from its details in Nearby to get its news at the regular pace, whatever the news setting above.</string>
+    <string name="settings_watching">Being watched now: %1$s</string>
+    <string name="settings_watching_until">From your ticket or a followed departure: checked every 2 minutes until %1$s</string>
+    <string name="settings_watching_stop">Stop</string>
+    <string name="news_board_tap">Tap to see the whole board</string>
+    <string name="board_empty">Nothing on ATM\'s board right now.</string>
 </resources>

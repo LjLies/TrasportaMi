@@ -34,6 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.LocationOn
@@ -516,10 +518,30 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
                 style = small, color = soft,
             )
         }
-        FilledTonalButton(onClick = onFollow, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            Icon(Icons.Filled.NotificationsActive, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.track_start))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(onClick = onFollow, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                Icon(Icons.Filled.NotificationsActive, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.track_start))
+            }
+            // Starred lines get their news at the regular pace, whatever the news setting
+            if (r.line.mode != Mode.TRAIN) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val settings = remember { io.github.ljlies.trasportami.Settings(context) }
+                var starred by remember(r.line.short) { mutableStateOf(r.line.short in settings.favoriteLines) }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = {
+                        starred = !starred
+                        settings.favoriteLines = if (starred) settings.favoriteLines + r.line.short else settings.favoriteLines - r.line.short
+                        io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                    },
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Icon(if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(if (starred) R.string.line_starred else R.string.line_star))
+                }
+            }
         }
     }
 }

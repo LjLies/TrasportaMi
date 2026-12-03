@@ -27,6 +27,12 @@ class MainActivity : AppCompatActivity() {
     /** An article to show (title, address), from a news notification. */
     private val openNotice = mutableStateOf<Pair<String, String>?>(null)
 
+    /** Whether to show ATM's whole notice board, from its notification. */
+    private val openBoard = mutableStateOf(false)
+
+    /** Whether to show Settings, from a news notification's action. */
+    private val openSettings = mutableStateOf(false)
+
     /** null: no NFC hardware; false: NFC switched off. */
     private val nfcState = mutableStateOf<Boolean?>(null)
 
@@ -38,6 +44,8 @@ class MainActivity : AppCompatActivity() {
                 AppRoot(
                     tickets, nearby, nfcState.value, openStop.value, onStopOpened = { openStop.value = null },
                     openNotice = openNotice.value, onNoticeClosed = { openNotice.value = null },
+                    openBoard = openBoard.value, onBoardClosed = { openBoard.value = false },
+                    openSettings = openSettings.value, onSettingsOpened = { openSettings.value = false },
                 )
             }
         }
@@ -47,6 +55,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleNoticeIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_SETTINGS, false) == true) {
+            openSettings.value = true
+            intent.removeExtra(EXTRA_SETTINGS)
+        }
+        if (intent?.getBooleanExtra(EXTRA_BOARD, false) == true) {
+            openBoard.value = true
+            intent.removeExtra(EXTRA_BOARD)
+        }
         val url = intent?.getStringExtra(EXTRA_NOTICE_URL) ?: return
         openNotice.value = (intent.getStringExtra(EXTRA_NOTICE_TITLE) ?: "") to url
         intent.removeExtra(EXTRA_NOTICE_URL)
@@ -64,6 +80,8 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_STOP = "stop"
         const val EXTRA_NOTICE_URL = "notice_url"
         const val EXTRA_NOTICE_TITLE = "notice_title"
+        const val EXTRA_BOARD = "board"
+        const val EXTRA_SETTINGS = "settings"
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -308,6 +308,13 @@ class NearbyTest {
         val all = n.relevant("all", setOf("19"), m, c, b)
         assertTrue(all.any { it.text.contains("parcheggi") })
         assertTrue(all.first { it.key.startsWith("alert:") && it.text.contains("Linee") }.onWatchedLine)
+        // A starred line: its news in any mode, at the regular pace (not "on your line")
+        val starred = n.relevant("off", emptySet(), m, c, b, favorites = setOf("19"))
+        assertTrue(starred.any { it.key.startsWith("alert:") && it.text.contains("Linee") })
+        assertTrue(starred.any { it.key.startsWith("change:") && it.text.contains("Tram 19") })
+        assertTrue(starred.none { it.onWatchedLine })
+        assertTrue(starred.none { it.key.startsWith("metro:") })
+        assertTrue(n.relevant("important", emptySet(), m, c, b, favorites = setOf("19")).any { it.key.startsWith("alert:") })
     }
 
     @Test

@@ -287,4 +287,14 @@
         <item quantity="other">Servizio ATM: %1$d aggiornamenti</item>
     </plurals>
     <string name="diag_news_again">Mostra di nuovo le notizie attuali</string>
+    <string name="line_star">Preferita</string>
+    <string name="line_starred">Preferita</string>
+    <string name="line_unstar">Togli %1$s dalle preferite</string>
+    <string name="settings_lines">Le tue linee</string>
+    <string name="settings_lines_none">Nessuna linea preferita. Segna una linea come preferita dai suoi dettagli in Vicino a te per avere le sue notizie col ritmo normale, qualunque sia l\'impostazione delle notizie qui sopra.</string>
+    <string name="settings_watching">Seguite ora: %1$s</string>
+    <string name="settings_watching_until">Dal biglietto o da una partenza seguita: controllate ogni 2 minuti fino alle %1$s</string>
+    <string name="settings_watching_stop">Smetti</string>
+    <string name="news_board_tap">Tocca per vedere tutta la bacheca</string>
+    <string name="board_empty">Nessun avviso sulla bacheca ATM in questo momento.</string>
 </resources>

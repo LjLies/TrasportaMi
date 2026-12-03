@@ -211,9 +211,9 @@ class ScreenshotTest {
         // The line's notices show folded under it: unfold the stop's own article
         compose.onNode(androidx.compose.ui.test.hasScrollAction())
             .performScrollToNode(androidx.compose.ui.test.hasText("Linea 19: deviazione"))
-        compose.onNodeWithText("Linea 19: deviazione").performClick()
+        compose.onAllNodesWithText("Linea 19: deviazione")[0].performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Per lavori in via Mac Mahon", substring = true).assertExists()
+        compose.onAllNodesWithText("Per lavori in via Mac Mahon", substring = true)[0].assertExists()
         save(File(System.getProperty("screenshots")!!, "12c-nearby-notice.png"))
     }
 

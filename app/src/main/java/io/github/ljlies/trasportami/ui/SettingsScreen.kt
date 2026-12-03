@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -106,6 +107,42 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
                 io.github.ljlies.trasportami.news.NewsJob.schedule(context)
                 dialog = null
             }
+
+            // The user's lines: starred ones (from a line's details), and the ones being watched
+            SectionTitle(stringResource(R.string.settings_lines))
+            var starred by remember { mutableStateOf(s.favoriteLines.sorted()) }
+            if (starred.isEmpty()) Text(
+                stringResource(R.string.settings_lines_none), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            for (line in starred) ListItem(
+                headlineContent = { Text("★ $line") },
+                trailingContent = {
+                    androidx.compose.material3.IconButton(onClick = {
+                        s.favoriteLines = s.favoriteLines - line
+                        starred = s.favoriteLines.sorted()
+                        io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                    }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Clear, stringResource(R.string.line_unstar, line)) }
+                },
+                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            )
+            var watched by remember { mutableStateOf(io.github.ljlies.trasportami.news.NewsJob.watching(s)) }
+            if (watched.isNotEmpty()) ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_watching, watched.sorted().joinToString(", "))) },
+                supportingContent = {
+                    Text(stringResource(R.string.settings_watching_until,
+                        java.time.Instant.ofEpochMilli(s.watchUntil).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+                            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))))
+                },
+                trailingContent = {
+                    TextButton(onClick = {
+                        s.watchUntil = 0
+                        watched = emptySet()
+                        io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                    }) { Text(stringResource(R.string.settings_watching_stop)) }
+                },
+                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            )
 
             SectionTitle(stringResource(R.string.settings_reminders))
             SwitchRow(stringResource(R.string.settings_reminder), stringResource(R.string.settings_reminder_desc), reminder) {

@@ -150,3 +150,36 @@ fun NoticeDialog(title: String, url: String, onDismiss: () -> Unit) {
         },
     )
 }
+
+/**
+ * ATM's whole notice board, from its notification (which can only show so much): the notices
+ * about the user's lines (followed, travelled on or starred) first.
+ */
+@Composable
+fun BoardDialog(onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var board by androidx.compose.runtime.remember { mutableStateOf<io.github.ljlies.trasportami.realtime.AlertBoard?>(null) }
+    var loading by androidx.compose.runtime.remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        board = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmAlerts.fetch() }
+        loading = false
+    }
+    val s = io.github.ljlies.trasportami.Settings(context)
+    val mine = io.github.ljlies.trasportami.news.NewsJob.watching(s) + s.favoriteLines
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+        title = { Text(stringResource(R.string.diag_board)) },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val items = board?.items.orEmpty().sortedBy { i -> if (i.lines.any { it in mine }) 0 else 1 }
+                when {
+                    items.isNotEmpty() -> for (i in items) Text(i.text, style = MaterialTheme.typography.bodyMedium)
+                    loading -> CircularProgressIndicator(Modifier.size(24.dp))
+                    board != null -> Text(stringResource(R.string.board_empty), style = MaterialTheme.typography.bodyMedium)
+                    else -> Text(stringResource(R.string.notice_unavailable), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+    )
+}
