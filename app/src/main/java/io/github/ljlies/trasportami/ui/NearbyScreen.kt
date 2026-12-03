@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.LocationOn
@@ -135,6 +139,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
     }
     var pendingFollow by remember { mutableStateOf<Tracked?>(null) }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        io.github.ljlies.trasportami.news.NewsJob.schedule(context)
         // Follow anyway: without the permission the departure is still tracked, just quietly
         pendingFollow?.let { t -> TrackingService.start(context, t) }
         pendingFollow = null
@@ -348,10 +353,17 @@ private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onHold
         val rows = if (open != null && keptOrder.isNotEmpty())
             sorted.sortedBy { r -> keptOrder.indexOf(r.line.short + "/" + r.headsign).let { if (it < 0) Int.MAX_VALUE else it } }
         else sorted.also { keptOrder = it.map { r -> r.line.short + "/" + r.headsign } }
+        // A board notice naming several lines here is shown under the first of them only
+        val boardShown = mutableSetOf<String>()
         for (r in rows.take(6)) {
             val key = r.line.short + "/" + r.headsign
             DepartureLine(r, s.walkMin) { open = if (open == key) null else key }
             androidx.compose.animation.AnimatedVisibility(open == key) { DepartureDetails(r, s.walkMin) { onFollow(r) } }
+            // The line's notices show without unfolding the line: the board's, then articles
+            for (n in r.notices) when {
+                n.board -> if (boardShown.add(n.body)) BoardNote(n.body, Modifier.padding(start = 50.dp))
+                else -> ArticleEntry(n, Modifier.padding(start = 50.dp))
+            }
         }
         if (s.rows.isEmpty()) Text(
             stringResource(if (s.live == Live.LOADING) R.string.loading else R.string.no_service_soon),
@@ -384,13 +396,6 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
             r.status?.let {
                 Spacer(Modifier.width(6.dp))
                 StatusPill(it.severity, statusText(it.text))
-            }
-            if (r.notices.isNotEmpty()) {
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    Icons.Filled.Campaign, contentDescription = stringResource(R.string.notice_icon),
-                    tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp),
-                )
             }
         }
         Spacer(Modifier.width(8.dp))
@@ -460,14 +465,18 @@ private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport
 /** One of ATM's notices for a line, in a soft warm box. */
 @Composable
 private fun Notice(n: io.github.ljlies.trasportami.realtime.Bulletin) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     Column(
         Modifier.fillMaxWidth().padding(vertical = 2.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .then(if (n.url != null) Modifier.clickable { try { uri.openUri(n.url) } catch (_: Exception) {} } else Modifier)
             .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (n.title.isNotEmpty()) Text(
             n.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer,
+            textDecoration = if (n.url != null) androidx.compose.ui.text.style.TextDecoration.Underline else null,
         )
         if (n.body.isNotEmpty() && n.body != n.title) Text(
             n.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -487,7 +496,6 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
         r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
             if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
             else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
-        for (n in r.notices) Notice(n)
         val trains = r.estimates.filter { it.kind == Kind.TRAIN }
         for (t in trains.take(4)) {
             val parts = listOfNotNull(
@@ -510,10 +518,30 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
                 style = small, color = soft,
             )
         }
-        FilledTonalButton(onClick = onFollow, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            Icon(Icons.Filled.NotificationsActive, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.track_start))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(onClick = onFollow, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                Icon(Icons.Filled.NotificationsActive, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.track_start))
+            }
+            // Starred lines get their news at the regular pace, whatever the news setting
+            if (r.line.mode != Mode.TRAIN) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val settings = remember { io.github.ljlies.trasportami.Settings(context) }
+                var starred by remember(r.line.short) { mutableStateOf(r.line.short in settings.favoriteLines) }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = {
+                        starred = !starred
+                        settings.favoriteLines = if (starred) settings.favoriteLines + r.line.short else settings.favoriteLines - r.line.short
+                        io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                    },
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Icon(if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(if (starred) R.string.line_starred else R.string.line_star))
+                }
+            }
         }
     }
 }

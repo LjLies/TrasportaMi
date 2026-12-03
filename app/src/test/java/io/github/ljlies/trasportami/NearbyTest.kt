@@ -257,24 +257,115 @@ class NearbyTest {
         val stop = db.stopsNear(45.4806, 9.1628, 300.0).first { s -> db.linesAt(s).any { it.line.short == "19" } }
         val row = Departures.rows(stop, db.linesAt(stop), wednesday, alerts = b).first { it.line.short == "19" }
         assertTrue(row.notices.any { it.body.contains("maggiori tempi") })
+        // With the planned changes: the board's notice first, then the article, linked
+        val changes = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())
+        val both = Departures.rows(stop, db.linesAt(stop), wednesday, alerts = b, changes = changes).first { it.line.short == "19" }
+        assertTrue(both.notices.first().board)
+        val article = both.notices.single { !it.board }
+        assertEquals("Tram 19: deviazione", article.title)
+        assertNotNull(article.url)
+    }
+
+    @Test
+    fun plannedChangesFromTheHomepage() {
+        val c = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())
+        assertEquals(4, c.size)
+        assertEquals("Tram 19: deviazione", c[0].title); assertEquals("01/12", c[0].date); assertEquals(setOf("19"), c[0].lines)
+        assertEquals("https://www.atm.it/it/ViaggiaConNoi/InfoTraffico/Pagine/Tram19deviazione%201_2.aspx", c[0].url)
+        assertEquals(setOf("4", "96", "97", "N25"), c[1].lines)
+        assertEquals("https://www.atm.it/it/ViaggiaConNoi/InfoTraffico/Pagine/Linee.aspx", c[1].url)
+        // No colon, no lines: "4 dicembre" is not tram 4. A strike concerns every line anyway
+        assertTrue(c[2].lines.isEmpty()); assertTrue(c[2].isStrike); assertTrue(c[2].concerns("M3"))
+        assertEquals("Sciopero generale nazionale venerdì 4 dicembre", c[2].title)
+        assertTrue(c[3].lines.isEmpty()); assertFalse(c[3].concerns("19"))
     }
 
     @Test
     fun backgroundNewsSelection() {
         val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText())!!
-        val m = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())!!
+        val html = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
+        val m = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(html)!!
+        val c = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(html)
         val n = io.github.ljlies.trasportami.news.NewsCheck
         // Off, nothing watched: nothing
-        assertTrue(n.relevant("off", emptySet(), m, b).isEmpty())
-        // Off, travelling on M5: the M5 slowdown only, as on your line
-        val onM5 = n.relevant("off", setOf("M5"), m, b)
-        assertEquals(1, onM5.size); assertTrue(onM5.single().onWatchedLine)
-        // Metro mode: metro disruptions, not the bus notices
-        assertTrue(n.relevant("metro", emptySet(), m, b).all { it.key.startsWith("metro:") })
-        // All: everything, the line-19 notice flagged when watching 19
-        val all = n.relevant("all", setOf("19"), m, b)
-        assertTrue(all.size > 5)
-        assertTrue(all.first { it.text.contains("Linee") }.onWatchedLine)
+        assertTrue(n.relevant("off", emptySet(), m, c, b).isEmpty())
+        // Off, travelling on M5: the M5 slowdown and the strike, as on your line
+        val onM5 = n.relevant("off", setOf("M5"), m, c, b)
+        assertEquals(2, onM5.size); assertTrue(onM5.all { it.onWatchedLine })
+        assertNotNull(onM5.first { it.key.startsWith("change:") }.url)
+        // Important (and the old "metro"): metro disruptions and planned changes, no board notices
+        for (mode in listOf("important", "metro")) {
+            val imp = n.relevant(mode, emptySet(), m, c, b)
+            assertTrue(imp.all { it.key.startsWith("metro:") || it.key.startsWith("change:") })
+            assertEquals(4, imp.count { it.key.startsWith("change:") })
+        }
+        // ...but the board's notices for a watched line still come
+        assertTrue(n.relevant("important", setOf("19"), m, c, b).any { it.key.startsWith("alert:") && it.onWatchedLine })
+        // Board: the notices, without the car parks
+        val board = n.relevant("board", emptySet(), m, c, b).filter { it.key.startsWith("alert:") }
+        assertTrue(board.isNotEmpty()); assertTrue(board.none { it.text.contains("parcheggi") })
+        // All: the car parks too, the line-19 notice flagged when watching 19
+        val all = n.relevant("all", setOf("19"), m, c, b)
+        assertTrue(all.any { it.text.contains("parcheggi") })
+        assertTrue(all.first { it.key.startsWith("alert:") && it.text.contains("Linee") }.onWatchedLine)
+        // A starred line: its news in any mode, at the regular pace (not "on your line")
+        val starred = n.relevant("off", emptySet(), m, c, b, favorites = setOf("19"))
+        assertTrue(starred.any { it.key.startsWith("alert:") && it.text.contains("Linee") })
+        assertTrue(starred.any { it.key.startsWith("change:") && it.text.contains("Tram 19") })
+        assertTrue(starred.none { it.onWatchedLine })
+        assertTrue(starred.none { it.key.startsWith("metro:") })
+        assertTrue(n.relevant("important", emptySet(), m, c, b, favorites = setOf("19")).any { it.key.startsWith("alert:") })
+    }
+
+    @Test
+    fun infoTrafficoArticlesAndList() {
+        val it = io.github.ljlies.trasportami.realtime.InfoTraffico
+        val html = javaClass.classLoader!!.getResource("atm/article.html")!!.readText()
+        val a = it.parseArticle(html)!!
+        assertEquals("Tram 19: deviazione", a.title)
+        assertEquals(
+            "Da lunedì i tram deviano tra Cenisio e Piazza Castelli.\nSono sospese queste fermate:\n" +
+                "via Mac Mahon/via Cenisio\nvia Mac Mahon/via Bramante\nVerso Lambrate il percorso non cambia.", a.body,
+        )
+        // The article's own English version, not the site header's English homepage
+        assertEquals("https://www.atm.it/en/ViaggiaConNoi/InfoTraffico/Pages/Tram19diverted.aspx", it.englishUrl(html))
+        assertNull(it.englishUrl(html.replace("Tram19diverted", "x").replace(">English</a> <br>", ">Altro</a> <br>")))
+        // The full list, merged with the homepage's newest (dates kept, full titles)
+        val list = it.parseIndex("""<a href="/it/ViaggiaConNoi/InfoTraffico/Pagine/default2.aspx">Cambiamenti</a>
+            <a href="/it/ViaggiaConNoi/InfoTraffico/Pagine/Linee.aspx">Linee 4, 96, 97 e N25: cambiano servizio nei giorni dei mercatini di Natale</a>
+            <a href="/it/ViaggiaConNoi/InfoTraffico/Pagine/M2sera.aspx">M2: ultime partenze serali da Gobba e Gessate</a>""")
+        assertEquals(2, list.size); assertEquals(setOf("M2"), list[1].lines)
+        val home = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())
+        val merged = it.merge(home, list)
+        assertEquals(5, merged.size)
+        val markets = merged.single { m -> "N25" in m.lines }
+        assertEquals("Linee 4, 96, 97 e N25: cambiano servizio nei giorni dei mercatini di Natale", markets.title)
+        assertEquals("30/11", markets.date)
+        assertEquals("M2: ultime partenze serali da Gobba e Gessate", merged.last().title)
+        // GiroMilano's notice is the same article: it gets the address, the list adds no copy;
+        // a metro line gets the articles naming it
+        val own = listOf(io.github.ljlies.trasportami.realtime.Bulletin("LINEE 4, 96, 97 e N25: cambiano servizio nei giorni dei mercatini di Natale", "Testo"))
+        val n = Departures.notices("96", own, merged, null)
+        assertEquals(1, n.size); assertEquals("Testo", n[0].body); assertEquals(markets.url, n[0].url)
+        assertEquals(listOf("M2: ultime partenze serali da Gobba e Gessate"), Departures.notices("M2", emptyList(), merged, null).map { b -> b.title })
+    }
+
+    @Test
+    fun articlesRetitledOnOneSide() {
+        val it = io.github.ljlies.trasportami.realtime.InfoTraffico
+        // Seen in December 2026: GiroMilano and the InfoTraffico list titling the same article differently
+        assertTrue(it.sameArticle("Linee 4, 7 e 86: cambia servizio", "Linea 86: cambia servizio"))
+        assertTrue(it.sameArticle("Bus 700, 707, 709, 713 e 727: cambiamenti al servizio", "Bus 700, 713, 727, 728 e 729: cambiamenti al servizio"))
+        assertTrue(it.sameArticle("Linee 4, B4, 42, 51, 52, 83, 166 e 172: deviano dal 6 ottobre", "Linee 4, B4, 42, 51, 52, 83, 166 e 172: deviazioni"))
+        // ...but different articles about the same line stay apart
+        assertFalse(it.sameArticle("Bus 44: fermata spostata", "Bus 44 e Q44: fermate sospese"))
+        assertFalse(it.sameArticle("Bus 65 e 79: fermata sospesa", "Bus 65: deviazione"))
+        assertFalse(it.sameArticle("Bus 47: deviazione", "Bus 47 e 95: deviazioni"))
+        // GiroMilano's text can start with a link to the English version
+        val b = io.github.ljlies.trasportami.realtime.GiroMilano.bulletins(org.json.JSONArray(
+            """[{"Title": "Tram 16: devia e cambia capolinea", "Body": "<p><a href=\"/en/ViaggiaConNoi/InfoTraffico/Pages/Tram16.aspx\">English version</a></p><p>Continuano i lavori.</p>"}]"""))
+        assertEquals("Continuano i lavori.", b.single().body)
+        assertEquals("https://www.atm.it/en/ViaggiaConNoi/InfoTraffico/Pages/Tram16.aspx", b.single().englishUrl)
     }
 
     @Test

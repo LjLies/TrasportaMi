@@ -35,6 +35,7 @@ object Departures {
         schedule: List<TrainDeparture> = emptyList(),
         metro: List<MetroLine>? = null,
         alerts: io.github.ljlies.trasportami.realtime.AlertBoard? = null,
+        changes: List<io.github.ljlies.trasportami.realtime.ServiceChange>? = null,
     ): List<DepartureRow> = when {
         stop.mode and Mode.TRAIN != 0 -> trainRows(lines, now, board, schedule)
         stop.mode and Mode.METRO != 0 -> lines.mapNotNull { sl ->
@@ -49,11 +50,29 @@ object Departures {
             }
         }
         else -> surfaceRows(lines, now, atm)
-    }.map { row ->
-        // Notices from ATM's board that name this line
-        val extra = alerts?.forLine(row.line.short).orEmpty().map { io.github.ljlies.trasportami.realtime.Bulletin("", it.text) }
-        if (extra.isEmpty() || row.line.mode == Mode.TRAIN) row else row.copy(notices = (row.notices + extra).distinctBy { it.body })
-    }.sortedWith(compareBy({ it.estimates.firstOrNull()?.inMinutes ?: Double.MAX_VALUE }, { it.line.short }))
+    }.map { row -> if (row.line.mode == Mode.TRAIN) row else row.copy(notices = notices(row.line.short, row.notices, changes, alerts)) }
+        .sortedWith(compareBy({ it.estimates.firstOrNull()?.inMinutes ?: Double.MAX_VALUE }, { it.line.short }))
+
+    /**
+     * A line's notices: the board's (short, for the coming minutes) first, then the articles
+     * about changes to its service. GiroMilano's own notices ([own]) are articles from ATM's
+     * InfoTraffico list: they get the article's address, and the list adds the ones GiroMilano
+     * didn't give (metro lines, stops without live data). Strikes name no line: not here.
+     */
+    fun notices(
+        line: String,
+        own: List<io.github.ljlies.trasportami.realtime.Bulletin>,
+        changes: List<io.github.ljlies.trasportami.realtime.ServiceChange>?,
+        alerts: io.github.ljlies.trasportami.realtime.AlertBoard?,
+    ): List<io.github.ljlies.trasportami.realtime.Bulletin> {
+        val same = io.github.ljlies.trasportami.realtime.InfoTraffico::sameArticle
+        val articles = changes.orEmpty().filter { c -> c.lines.any { it.equals(line, ignoreCase = true) } }
+        val mine = own.map { b -> articles.firstOrNull { same(it.title, b.title) }?.let { b.copy(url = it.url) } ?: b }
+        val more = articles.filter { a -> mine.none { same(it.title, a.title) } }
+            .map { io.github.ljlies.trasportami.realtime.Bulletin(it.title, "", it.url) }
+        val board = alerts?.forLine(line).orEmpty().map { io.github.ljlies.trasportami.realtime.Bulletin("", it.text, board = true) }
+        return (board + mine + more).distinctBy { it.title + "\n" + it.body }
+    }
 
     /** Bus and tram poles: one row per line, live time if ATM gave one, else the average. */
     private fun surfaceRows(lines: List<StopLine>, now: ZonedDateTime, atm: List<AtmWait>?): List<DepartureRow> =

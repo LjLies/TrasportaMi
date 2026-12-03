@@ -58,6 +58,8 @@ data class NearbyState(
     val metro: io.github.ljlies.trasportami.realtime.MetroReport? = null,
     /** ATM's notice board, when known. */
     val alerts: io.github.ljlies.trasportami.realtime.AlertBoard? = null,
+    /** ATM's planned service changes, when known. */
+    val changes: List<io.github.ljlies.trasportami.realtime.ServiceChange>? = null,
 )
 
 /**
@@ -185,8 +187,14 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
     private fun fetchMetro() {
         if (!live) return
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.MetroStatus.fetch() }?.let { m ->
-                _state.update { it.copy(metro = m) }
+            val home = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmHomepage.fetch() }
+            val all = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.InfoTraffico.fetchIndex() }
+            _state.update {
+                it.copy(
+                    metro = home?.metro ?: it.metro,
+                    changes = if (home == null && all == null) it.changes
+                    else io.github.ljlies.trasportami.realtime.InfoTraffico.merge(home?.changes, all),
+                )
             }
             withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmAlerts.fetch() }?.let { a ->
                 _state.update { it.copy(alerts = a) }
@@ -297,7 +305,7 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
             s, d,
             loc?.let { Geo.bearing(it.latitude, it.longitude, s.lat, s.lon) } ?: 0.0,
             if (d.isNaN()) 0.0 else Geo.walkMinutes(d, kmh),
-            Departures.rows(s, db.linesAt(s), now, atm[s.id], boards[s.id], schedule, _state.value.metro?.lines, _state.value.alerts), liveState,
+            Departures.rows(s, db.linesAt(s), now, atm[s.id], boards[s.id], schedule, _state.value.metro?.lines, _state.value.alerts, _state.value.changes), liveState,
         )
     }
 

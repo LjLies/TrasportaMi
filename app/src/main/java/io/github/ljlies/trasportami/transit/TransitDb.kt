@@ -106,6 +106,9 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
             }
         }
 
+    /** ATM's line with this number ("19", "M2"), if there's one. */
+    fun atmLine(short: String): Line? = lines.values.firstOrNull { it.source == Source.ATM && it.short.equals(short, ignoreCase = true) }
+
     /** Scheduled train departures from [stop] between [fromSec] and [toSec] on [date]. */
     fun trainsFrom(stop: Stop, date: LocalDate, fromSec: Int, toSec: Int): List<TrainDeparture> {
         val start = meta["trenord_service_start"]?.let { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) } ?: return emptyList()

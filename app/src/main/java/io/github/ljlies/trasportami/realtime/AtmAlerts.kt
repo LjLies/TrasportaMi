@@ -3,7 +3,6 @@
 
 package io.github.ljlies.trasportami.realtime
 
-import io.github.ljlies.trasportami.BuildConfig
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -12,6 +11,14 @@ import java.net.URL
 data class AlertItem(val text: String, val lines: Set<String>) {
     /** Stable key, to tell new items from ones already seen. */
     val key: String get() = text.hashCode().toUInt().toString(16)
+
+    /** About car parks (full, closed…): ATM starts those with the blue P sign. */
+    val isParking: Boolean get() {
+        val t = text.trimStart()
+        if (t.codePointAt(0) == 0x1F17F) return true
+        val words = t.dropWhile { !it.isLetter() }.lowercase()
+        return listOf("parchegg", "i parchegg", "il parchegg", "parking", "the parking", "car park").any { words.startsWith(it) }
+    }
 }
 
 data class AlertBoard(val id: Long, val title: String, val items: List<AlertItem>) {
@@ -25,6 +32,7 @@ data class AlertBoard(val id: Long, val title: String, val items: List<AlertItem
  */
 object AtmAlerts {
     const val URL_IT = "https://alert.atm.it/it"
+    const val URL_EN = "https://alert.atm.it/en"
 
     private val BLOCK = Regex("""<(p|li)\b[^>]*>(.*?)</\1>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
     private val BOLD = Regex("""<strong[^>]*>(.*?)</strong>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
@@ -54,20 +62,30 @@ object AtmAlerts {
         null
     }
 
-    @Volatile private var cached: Pair<Long, AlertBoard>? = null
+    @Volatile private var cached: Triple<Long, Boolean, AlertBoard>? = null
+
+    /** How the last fetch went ("HTTP 200", or the error), for Diagnostics. */
+    @Volatile var lastOutcome: String? = null
+        private set
 
     /** The board (cached for [maxAgeMs]), or null if it can't be had. */
-    fun fetch(maxAgeMs: Long = 120_000): AlertBoard? {
-        cached?.let { (t, b) -> if (System.currentTimeMillis() - t < maxAgeMs) return b }
+    fun fetch(maxAgeMs: Long = 120_000, english: Boolean = AppLanguage.english()): AlertBoard? {
+        cached?.let { (t, en, b) -> if (en == english && System.currentTimeMillis() - t < maxAgeMs) return b }
         return try {
-            val conn = URL(URL_IT).openConnection() as HttpURLConnection
+            val conn = URL(if (english) URL_EN else URL_IT).openConnection() as HttpURLConnection
             conn.connectTimeout = 10_000
             conn.readTimeout = 15_000
             conn.setRequestProperty("Accept", "application/json")
-            conn.setRequestProperty("User-Agent", "TrasportaMi/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.SOURCE_URL})")
-            if (conn.responseCode != 200) null
-            else parse(conn.inputStream.bufferedReader().use { it.readText() })?.also { cached = System.currentTimeMillis() to it }
+            conn.setRequestProperty("User-Agent", AtmHomepage.userAgent())
+            val code = conn.responseCode
+            lastOutcome = "HTTP $code"
+            if (code != 200) null
+            else parse(conn.inputStream.bufferedReader().use { it.readText() }).also {
+                if (it == null) lastOutcome = "HTTP 200, but not the expected JSON"
+                else cached = Triple(System.currentTimeMillis(), english, it)
+            }
         } catch (e: Exception) {
+            lastOutcome = e.toString()
             null
         }
     }

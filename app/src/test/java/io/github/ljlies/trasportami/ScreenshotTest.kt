@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.assertIsDisplayed
@@ -160,8 +161,10 @@ class ScreenshotTest {
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
         val now = java.time.ZonedDateTime.of(2026, 11, 25, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
         val lat = 45.4806; val lon = 9.1628
-        val report = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(
-            javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())!!
+        val homepage = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
+        val report = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(homepage)!!
+        val changes = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(homepage)
+        val alerts = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText())
         val metro = report.lines
         val loc = android.location.Location("test").apply { latitude = lat; longitude = lon }
         val views = db.stopsNear(lat, lon, 700.0).filter { it.mode != io.github.ljlies.trasportami.transit.Mode.BUS || it.code in setOf("12110", "12111", "11040") }
@@ -178,7 +181,7 @@ class ScreenshotTest {
                     now.toLocalDate().atStartOfDay(now.zone).plusSeconds(t.departureSec.toLong()).toInstant(), listOf(0, 3, 0, 7)[i % 4], "1", false) }
                 io.github.ljlies.trasportami.nearby.StopView(s, d, io.github.ljlies.trasportami.transit.Geo.bearing(lat, lon, s.lat, s.lon),
                     io.github.ljlies.trasportami.transit.Geo.walkMinutes(d, 4.5),
-                    io.github.ljlies.trasportami.nearby.Departures.rows(s, lines, now, atm, if (sched.isEmpty()) null else board, sched, metro),
+                    io.github.ljlies.trasportami.nearby.Departures.rows(s, lines, now, atm, if (sched.isEmpty()) null else board, sched, metro, alerts, changes),
                     io.github.ljlies.trasportami.nearby.Live.OK)
             }.filter { it.rows.isNotEmpty() }
         return io.github.ljlies.trasportami.nearby.NearbyState(loc, if (soonest) views.sortedBy { it.soonest } else views.sortedBy { it.distanceM }, soonest, 1, metro = report)
@@ -205,8 +208,12 @@ class ScreenshotTest {
     @Test fun nearbyNotice() {
         nearby("12c-nearby-notice", false)
         compose.mainClock.autoAdvance = true
-        compose.onAllNodesWithText("19")[0].performClick()
+        // The line's notices show folded under it: unfold the stop's own article
+        compose.onNode(androidx.compose.ui.test.hasScrollAction())
+            .performScrollToNode(androidx.compose.ui.test.hasText("Linea 19: deviazione"))
+        compose.onAllNodesWithText("Linea 19: deviazione")[0].performClick()
         compose.waitForIdle()
+        compose.onAllNodesWithText("Per lavori in via Mac Mahon", substring = true)[0].assertExists()
         save(File(System.getProperty("screenshots")!!, "12c-nearby-notice.png"))
     }
 

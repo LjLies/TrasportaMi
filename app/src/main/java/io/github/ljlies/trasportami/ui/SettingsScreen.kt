@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -63,6 +64,46 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings), onBack) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+            // The user's lines: starred ones (from a line's details), and the ones being watched
+            SectionTitle(stringResource(R.string.settings_lines))
+            var starred by remember { mutableStateOf(s.favoriteLines.sorted()) }
+            if (starred.isEmpty()) Text(
+                stringResource(R.string.settings_lines_none), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            val db = remember { io.github.ljlies.trasportami.transit.TransitDb.get(context) }
+            for (line in starred) ListItem(
+                // The line's pill, as in Nearby, and where it runs
+                leadingContent = { LineBadge(db.atmLine(line) ?: io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, line, "",
+                    if (line.matches(Regex("M[1-5]"))) io.github.ljlies.trasportami.transit.Mode.METRO else io.github.ljlies.trasportami.transit.Mode.BUS, null)) },
+                headlineContent = { Text(db.atmLine(line)?.long?.takeIf { it.isNotBlank() } ?: line, maxLines = 2) },
+                trailingContent = {
+                    androidx.compose.material3.IconButton(onClick = {
+                        s.favoriteLines = s.favoriteLines - line
+                        starred = s.favoriteLines.sorted()
+                        io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                    }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Clear, stringResource(R.string.line_unstar, line)) }
+                },
+                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            )
+            var watched by remember { mutableStateOf(io.github.ljlies.trasportami.news.NewsJob.watching(s)) }
+            if (watched.isNotEmpty()) ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_watching, watched.sorted().joinToString(", "))) },
+                supportingContent = {
+                    Text(stringResource(R.string.settings_watching_until,
+                        java.time.Instant.ofEpochMilli(s.watchUntil).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+                            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))))
+                },
+                trailingContent = {
+                    TextButton(onClick = {
+                        s.watchUntil = 0
+                        watched = emptySet()
+                        io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                    }) { Text(stringResource(R.string.settings_watching_stop)) }
+                },
+                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            )
+
             SectionTitle(stringResource(R.string.settings_nearby))
             SwitchRow(stringResource(R.string.settings_live), stringResource(R.string.atm_notice), live) {
                 live = it; s.liveTimes = it
@@ -84,10 +125,17 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
             }
 
             var news by remember { mutableStateOf(s.newsMode) }
+            val notifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+            ) { io.github.ljlies.trasportami.news.NewsJob.schedule(context) }
             Row2(stringResource(R.string.settings_news), newsLabel(news) + "\n" + stringResource(R.string.settings_news_desc)) { dialog = "news" }
-            if (dialog == "news") ChoiceDialog(stringResource(R.string.settings_news), listOf("off", "metro", "all"), news, { newsLabel(it) }) {
-                news = it; s.newsMode = it; s.newsSeen = emptySet()
+            if (dialog == "news") ChoiceDialog(stringResource(R.string.settings_news), io.github.ljlies.trasportami.news.NewsCheck.MODES, news, { newsLabel(it) }) {
+                news = it; s.newsMode = it // what was already told stays told
                 io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                if (it != "off" && Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                        context, android.Manifest.permission.POST_NOTIFICATIONS,
+                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 dialog = null
             }
 
@@ -177,7 +225,8 @@ fun validityLabel(minutes: Int): String {
 @Composable
 private fun newsLabel(mode: String): String = stringResource(
     when (mode) {
-        "metro" -> R.string.news_metro
+        "important" -> R.string.news_important
+        "board" -> R.string.news_board
         "all" -> R.string.news_all
         else -> R.string.news_off
     },

@@ -67,13 +67,37 @@ object AtmProbe {
             conn.setRequestProperty("User-Agent", "TrasportaMi/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.SOURCE_URL})")
             val status = conn.responseCode
             val body = (if (status in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-            val report = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(body)
+            val home = io.github.ljlies.trasportami.realtime.AtmHomepage.parse(body)
+            val report = home.metro
             Result(
                 status, conn.contentType, System.currentTimeMillis() - started,
                 report?.let { "Metro" },
                 report?.lines.orEmpty().map { it.line to it.directions.joinToString { d -> d.text } } +
-                    listOfNotNull(report?.message?.let { "" to it }),
+                    listOfNotNull(report?.message?.let { "" to it }) +
+                    home.changes.map { (it.date ?: "") to it.title },
                 if (report == null) body.take(400) else "", null,
+            )
+        } catch (e: Exception) {
+            Result(null, null, System.currentTimeMillis() - started, null, emptyList(), "", e.toString())
+        }
+    }
+
+    /** ATM's notice board (alert.atm.it, an ordinary request). */
+    fun runBoard(): Result {
+        val started = System.currentTimeMillis()
+        return try {
+            val conn = URL(io.github.ljlies.trasportami.realtime.AtmAlerts.URL_IT).openConnection() as HttpURLConnection
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("User-Agent", io.github.ljlies.trasportami.realtime.AtmHomepage.userAgent())
+            val status = conn.responseCode
+            val body = (if (status in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            val board = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(body)
+            Result(
+                status, conn.contentType, System.currentTimeMillis() - started, board?.title,
+                board?.items.orEmpty().map { (if (it.isParking) "P" else it.lines.joinToString(" ")) to it.text },
+                if (board == null) body.take(400) else "", null,
             )
         } catch (e: Exception) {
             Result(null, null, System.currentTimeMillis() - started, null, emptyList(), "", e.toString())

@@ -46,13 +46,28 @@ fun AppRoot(
     openStop: Long? = null,
     onStopOpened: () -> Unit = {},
     startTab: Tab = Tab.NEARBY,
+    openNotice: Pair<String, String>? = null,
+    onNoticeClosed: () -> Unit = {},
+    openBoard: Boolean = false,
+    onBoardClosed: () -> Unit = {},
+    openSettings: Boolean = false,
+    onSettingsOpened: () -> Unit = {},
 ) {
+    openNotice?.let { (title, url) -> NoticeDialog(title, url, onNoticeClosed) }
+    if (openBoard) BoardDialog(onBoardClosed)
     var screen by rememberSaveable { mutableStateOf(Screen.MAIN) }
     var tab by rememberSaveable { mutableStateOf(startTab) }
     val ticketState by tickets.state.collectAsState()
     // Reading a ticket shows it, whatever was on screen
     LaunchedEffect(ticketState.scanCount, ticketState.reading) {
         if (ticketState.scanCount > 0 || ticketState.reading) { tab = Tab.TICKET; screen = Screen.MAIN }
+    }
+    // A news notification's "Settings" action: where its lines can be unstarred or unwatched
+    LaunchedEffect(openSettings) {
+        if (openSettings) {
+            screen = Screen.SETTINGS
+            onSettingsOpened()
+        }
     }
     // A notification about a stop opens it in Nearby
     LaunchedEffect(openStop) {

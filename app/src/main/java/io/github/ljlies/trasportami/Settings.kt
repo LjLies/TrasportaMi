@@ -94,13 +94,18 @@ class Settings(context: Context) {
         get() = prefs.getStringSet("watch_lines", emptySet()) ?: emptySet()
         set(v) = prefs.edit().putStringSet("watch_lines", v).apply()
 
+    /** Lines starred by the user: their news comes at the regular pace, in any news mode. */
+    var favoriteLines: Set<String>
+        get() = prefs.getStringSet("favorite_lines", emptySet()) ?: emptySet()
+        set(v) = prefs.edit().putStringSet("favorite_lines", v).apply()
+
     var watchUntil: Long
         get() = prefs.getLong("watch_until", 0)
         set(v) = prefs.edit().putLong("watch_until", v).apply()
 
-    /** Background news about ATM's service: "off", "metro" (metro status only) or "all". */
+    /** Background news about ATM's service: see [io.github.ljlies.trasportami.news.NewsCheck]. */
     var newsMode: String
-        get() = prefs.getString("news_mode", "off") ?: "off"
+        get() = io.github.ljlies.trasportami.news.NewsCheck.normalize(prefs.getString("news_mode", "important") ?: "important")
         set(v) = prefs.edit().putString("news_mode", v).apply()
 
     /** News items already notified (keys), and the metro statuses last seen. */

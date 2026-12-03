@@ -79,7 +79,7 @@ class TrackingService : Service() {
         val t = intent?.let { fromIntent(it) } ?: run { stopSelf(); return START_NOT_STICKY }
         tracked = t
         // News about this line while on the way (and for a while after)
-        io.github.ljlies.trasportami.news.NewsJob.watch(this, t.line, t.departure.toEpochMilli() + 30 * 60_000L)
+        io.github.ljlies.trasportami.news.NewsJob.watch(this, t.line, t.departure.toEpochMilli() + WATCH_AFTER_DEPARTURE_MS)
         wasAway = false
         distance = null
         hurryCheck = HurryCheck()
@@ -237,6 +237,12 @@ class TrackingService : Service() {
     }
 
     companion object {
+        /**
+         * How long a followed line's news is watched after its departure: the ride itself (most
+         * rides on one line in Milan take well under 45 minutes), until another line is followed
+         * or a ticket scan shows a different one. Arriving at the stop doesn't end it.
+         */
+        const val WATCH_AFTER_DEPARTURE_MS = 45 * 60_000L
         private const val CHANNEL = "tracking"
         private const val CHANNEL_HURRY = "hurry_horn"
         private const val HURRY_ID = 4

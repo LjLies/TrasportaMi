@@ -169,7 +169,7 @@
     <string name="wait_cancelled">soppressa</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">dalle %1$s</string>
-    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · megafono: avviso di servizio. Tocca una linea per i dettagli e per seguirla.</string>
+    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · calendario: cambiamento al servizio, toccalo per leggerlo. Tocca una linea per i dettagli e per seguirla.</string>
     <string name="track_start">Segui</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -214,7 +214,7 @@
     <string name="metro_part_suspended">tratta sospesa</string>
     <string name="metro_suspended">sospesa</string>
     <string name="metro_direction_status">%1$s direzione %2$s: %3$s</string>
-    <string name="diag_metro">Stato metro, dal sito di ATM</string>
+    <string name="diag_metro">Stato metro e cambiamenti programmati, dal sito di ATM</string>
     <string name="metro_line_status">%1$s: %2$s</string>
     <plurals name="metro_troubled">
         <item quantity="one">Metro: %1$d linea con disservizi</item>
@@ -244,15 +244,11 @@
     <string name="channel_news_line_desc">Avvisi sulla linea su cui viaggi o che stai seguendo</string>
     <string name="news_on_your_line">Sulla tua linea (%1$s)</string>
     <string name="settings_news">Notizie ATM in background</string>
-    <string name="settings_news_desc">Controllate circa ogni 15 minuti (Android può aspettare di più quando il telefono è inattivo). Durante un viaggio (dal biglietto) o mentre segui una partenza, la sua linea viene controllata comunque ogni 2 minuti.</string>
-    <string name="news_off">Solo per la linea su cui viaggio</string>
-    <string name="news_metro">Disservizi della metro</string>
-    <string name="news_all">Tutti gli avvisi ATM</string>
-    <plurals name="news_title">
-        <item quantity="one">Un nuovo avviso ATM</item>
-        <item quantity="many">%1$d nuovi avvisi ATM</item>
-        <item quantity="other">%1$d nuovi avvisi ATM</item>
-    </plurals>
+    <string name="settings_news_desc">Controllate circa ogni 15 minuti (Android può aspettare di più quando il telefono è inattivo). Durante un viaggio (dal biglietto), o dopo che segui una partenza (fino a circa 45 minuti dopo che parte), gli avvisi della bacheca e lo stato della metro per quella linea vengono controllati comunque ogni 2 minuti.</string>
+    <string name="news_off">Solo per le linee su cui viaggio</string>
+    <string name="news_important">Importanti: disservizi della metro e cambiamenti programmati (scioperi, deviazioni)</string>
+    <string name="news_board">Anche la bacheca avvisi ATM, senza i parcheggi</string>
+    <string name="news_all">Anche tutta la bacheca avvisi ATM</string>
     <string name="settings_news_interval">Ogni quanto controllare</string>
     <string name="every_minutes">Ogni %1$d minuti</string>
     <string name="history_title">Biglietti letti in precedenza</string>
@@ -272,4 +268,33 @@
     <string name="contribute_details">Per email, includi anche l\'ora della validazione e i suoi dati grezzi (aiuta a decodificare i biglietti, ma dice quando eri lì; mai inviati a GitHub)</string>
     <string name="contribute_send_email">Invia in privato per email</string>
     <string name="contribute_send_github">Pubblica su GitHub</string>
+    <string name="diag_board">Bacheca avvisi ATM</string>
+    <string name="diag_news_last">Ultimo controllo delle notizie in background</string>
+    <string name="planned_change">Cambiamento programmato al servizio</string>
+    <string name="close">Chiudi</string>
+    <string name="notice_unavailable">Non è stato possibile caricare la pagina di ATM in questo momento.</string>
+    <string name="notice_open_site">Apri sul sito di ATM</string>
+    <string name="news_change_tap">Cambiamento al servizio: tocca per leggerlo</string>
+    <string name="news_metro_tap">Disservizio della metro</string>
+    <plurals name="news_board_title">
+        <item quantity="one">Un avviso dalla bacheca ATM</item>
+        <item quantity="many">%1$d avvisi dalla bacheca ATM</item>
+        <item quantity="other">%1$d avvisi dalla bacheca ATM</item>
+    </plurals>
+    <plurals name="news_summary_title">
+        <item quantity="one">Servizio ATM: un aggiornamento</item>
+        <item quantity="many">Servizio ATM: %1$d aggiornamenti</item>
+        <item quantity="other">Servizio ATM: %1$d aggiornamenti</item>
+    </plurals>
+    <string name="diag_news_again">Mostra di nuovo le notizie attuali</string>
+    <string name="line_star">Preferita</string>
+    <string name="line_starred">Preferita</string>
+    <string name="line_unstar">Togli %1$s dalle preferite</string>
+    <string name="settings_lines">Le tue linee</string>
+    <string name="settings_lines_none">Nessuna linea preferita. Segna una linea come preferita dai suoi dettagli in Vicino a te per avere le sue notizie col ritmo normale, qualunque sia l\'impostazione delle notizie qui sopra.</string>
+    <string name="settings_watching">Seguite ora: %1$s</string>
+    <string name="settings_watching_until">Dal biglietto o da una partenza seguita: controllate ogni 2 minuti fino alle %1$s</string>
+    <string name="settings_watching_stop">Smetti</string>
+    <string name="news_board_tap">Tocca per vedere tutta la bacheca</string>
+    <string name="board_empty">Nessun avviso sulla bacheca ATM in questo momento.</string>
 </resources>

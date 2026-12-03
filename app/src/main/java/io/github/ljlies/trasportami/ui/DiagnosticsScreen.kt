@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +48,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     var web by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var page by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var metro by remember { mutableStateOf<AtmProbe.Result?>(null) }
+    var board by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var trains by remember { mutableStateOf<List<io.github.ljlies.trasportami.realtime.ViaggiaTreno.Attempt>>(emptyList()) }
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.diag_title), onBack) }) { padding ->
@@ -61,6 +63,24 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }
             }
+            var lastCheck by remember { mutableStateOf(io.github.ljlies.trasportami.news.NewsJob.lastCheck(context)) }
+            var checking by remember { mutableStateOf(false) }
+            SoftCard {
+                Text(stringResource(R.string.diag_news_last), style = MaterialTheme.typography.titleSmall)
+                lastCheck?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+                // Tell everything current again, now (one full check, like opening Nearby)
+                OutlinedButton(enabled = !checking, onClick = {
+                    checking = true
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            io.github.ljlies.trasportami.Settings(context).newsSeen = emptySet()
+                            io.github.ljlies.trasportami.news.NewsJob.check(context)
+                        }
+                        lastCheck = io.github.ljlies.trasportami.news.NewsJob.lastCheck(context)
+                        checking = false
+                    }
+                }) { Text(stringResource(R.string.diag_news_again)) }
+            }
             Text(
                 stringResource(R.string.atm_notice), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -74,12 +94,13 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 )
             }
             Button(enabled = !running && stop.isNotEmpty(), onClick = {
-                running = true; plain = null; web = null; page = null; metro = null; trains = emptyList()
+                running = true; plain = null; web = null; page = null; metro = null; board = null; trains = emptyList()
                 scope.launch {
                     plain = withContext(Dispatchers.IO) { AtmProbe.run(stop) }
                     web = AtmProbe.runWebView(context, stop)
                     page = AtmProbe.runWebViewPage(context, stop)
                     metro = withContext(Dispatchers.IO) { AtmProbe.runMetro() }
+                    board = withContext(Dispatchers.IO) { AtmProbe.runBoard() }
                     for (m in io.github.ljlies.trasportami.realtime.ViaggiaTreno.Method.entries) {
                         trains = trains + io.github.ljlies.trasportami.realtime.ViaggiaTreno.attempt(context, m, "S01067")
                     }
@@ -91,6 +112,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             web?.let { ProbeCard(stringResource(R.string.diag_webview), it) }
             page?.let { ProbeCard(stringResource(R.string.diag_webview_page), it) }
             metro?.let { ProbeCard(stringResource(R.string.diag_metro), it) }
+            board?.let { ProbeCard(stringResource(R.string.diag_board), it) }
             for (t in trains) ProbeCard(
                 stringResource(R.string.diag_trains, t.method.name.lowercase()),
                 AtmProbe.Result(t.status ?: if (t.entries != null) 200 else null, null, 0,

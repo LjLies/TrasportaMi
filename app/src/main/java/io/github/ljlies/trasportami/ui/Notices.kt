@@ -1,0 +1,185 @@
+// SPDX-FileCopyrightText: 2026 LjL
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package io.github.ljlies.trasportami.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.ljlies.trasportami.R
+import io.github.ljlies.trasportami.realtime.AppLanguage
+import io.github.ljlies.trasportami.realtime.Bulletin
+import io.github.ljlies.trasportami.realtime.InfoTraffico
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** A notice from ATM's board under a line: short, always shown, with ATM's own emoji. */
+@Composable
+fun BoardNote(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
+    )
+}
+
+/**
+ * An article about a change to a line's service: one line with its title, unfolding in place
+ * to its text. The text is GiroMilano's when we have it; otherwise (or for ATM's English
+ * version, when the app is in English) it's fetched from the article's page on unfolding.
+ */
+@Composable
+fun ArticleEntry(b: Bulletin, modifier: Modifier = Modifier, startOpen: Boolean = false) {
+    var open by rememberSaveable(b.url ?: b.title) { mutableStateOf(startOpen) }
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { open = !open }.padding(vertical = 3.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                Icons.Filled.Event, contentDescription = stringResource(R.string.planned_change),
+                tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(16.dp).padding(top = 1.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                b.title.ifEmpty { b.body.lineSequence().first() }, Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary,
+                maxLines = if (open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+            )
+            Icon(
+                if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp),
+            )
+        }
+        AnimatedVisibility(open) { ArticleBody(b) }
+    }
+}
+
+@Composable
+private fun ArticleBody(b: Bulletin) {
+    val english = AppLanguage.english()
+    // Fetch when there's no text yet, or for ATM's English version
+    val fetch = b.url != null && b.body.isEmpty() || english && (b.englishUrl != null || b.url != null)
+    val key = b.url ?: b.englishUrl ?: b.title
+    var loading by rememberSaveable(key) { mutableStateOf(fetch) }
+    var fetched by rememberSaveable(key) { mutableStateOf<String?>(null) }
+    var fetchedTitle by rememberSaveable(key) { mutableStateOf<String?>(null) }
+    if (fetch) LaunchedEffect(key) {
+        if (fetched == null) {
+            val a = withContext(Dispatchers.IO) {
+                b.englishUrl?.takeIf { english }?.let { InfoTraffico.englishArticle(it) }
+                    ?: b.url?.let { InfoTraffico.article(it, english) }
+            }
+            // An Italian article doesn't replace GiroMilano's (same) Italian text
+            if (a != null && (b.body.isEmpty() || a.english)) {
+                fetched = a.body
+                if (a.english) fetchedTitle = a.title
+            }
+        }
+        loading = false
+    }
+    val uri = LocalUriHandler.current
+    Column(
+        Modifier.fillMaxWidth().padding(start = 22.dp, top = 2.dp, bottom = 6.dp)
+            .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val fg = MaterialTheme.colorScheme.onTertiaryContainer
+        fetchedTitle?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = fg) }
+        val text = fetched ?: b.body
+        when {
+            text.isNotEmpty() -> Text(text, style = MaterialTheme.typography.bodySmall, color = fg)
+            loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else -> Text(stringResource(R.string.notice_unavailable), style = MaterialTheme.typography.bodySmall, color = fg)
+        }
+        // A quiet way out to ATM's page, for pictures, maps and links the text doesn't carry
+        if (b.url != null) Text(
+            stringResource(R.string.notice_open_site), style = MaterialTheme.typography.labelSmall,
+            color = fg.copy(alpha = 0.7f), textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { try { uri.openUri(b.url) } catch (_: Exception) {} }
+                .padding(vertical = 6.dp),
+        )
+    }
+}
+
+/** An article opened from a notification. */
+@Composable
+fun NoticeDialog(title: String, url: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                ArticleEntry(Bulletin(title, "", url), startOpen = true)
+            }
+        },
+    )
+}
+
+/**
+ * ATM's whole notice board, from its notification (which can only show so much): the notices
+ * about the user's lines (followed, travelled on or starred) first.
+ */
+@Composable
+fun BoardDialog(onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var board by androidx.compose.runtime.remember { mutableStateOf<io.github.ljlies.trasportami.realtime.AlertBoard?>(null) }
+    var loading by androidx.compose.runtime.remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        board = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmAlerts.fetch() }
+        loading = false
+    }
+    val s = io.github.ljlies.trasportami.Settings(context)
+    val mine = io.github.ljlies.trasportami.news.NewsJob.watching(s) + s.favoriteLines
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+        title = { Text(stringResource(R.string.diag_board)) },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val items = board?.items.orEmpty().sortedBy { i -> if (i.lines.any { it in mine }) 0 else 1 }
+                when {
+                    items.isNotEmpty() -> for (i in items) Text(i.text, style = MaterialTheme.typography.bodyMedium)
+                    loading -> CircularProgressIndicator(Modifier.size(24.dp))
+                    board != null -> Text(stringResource(R.string.board_empty), style = MaterialTheme.typography.bodyMedium)
+                    else -> Text(stringResource(R.string.notice_unavailable), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+    )
+}

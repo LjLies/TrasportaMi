@@ -173,7 +173,7 @@
     <string name="wait_cancelled">cancelled</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
-    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · megaphone: service notice. Tap a line for details and to follow it.</string>
+    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · calendar: change to the service, tap to read it. Tap a line for details and to follow it.</string>
     <string name="track_start">Follow</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -218,7 +218,7 @@
     <string name="metro_part_suspended">part suspended</string>
     <string name="metro_suspended">suspended</string>
     <string name="metro_direction_status">%1$s towards %2$s: %3$s</string>
-    <string name="diag_metro">Metro status, from ATM\'s website</string>
+    <string name="diag_metro">Metro status and planned changes, from ATM\'s website</string>
     <string name="metro_line_status">%1$s: %2$s</string>
     <plurals name="metro_troubled">
         <item quantity="one">Metro: %1$d line with disruptions</item>
@@ -246,14 +246,11 @@
     <string name="channel_news_line_desc">Notices about the line you\'re travelling on or following</string>
     <string name="news_on_your_line">On your line (%1$s)</string>
     <string name="settings_news">ATM news in the background</string>
-    <string name="settings_news_desc">Checked every 15 minutes or so (Android may wait longer while the phone is idle). During a journey (from your ticket) or while following a departure, its line is checked every 2 minutes anyway.</string>
-    <string name="news_off">Only for the line I\'m on</string>
-    <string name="news_metro">Metro disruptions</string>
-    <string name="news_all">All ATM notices</string>
-    <plurals name="news_title">
-        <item quantity="one">A new ATM notice</item>
-        <item quantity="other">%1$d new ATM notices</item>
-    </plurals>
+    <string name="settings_news_desc">Checked every 15 minutes or so (Android may wait longer while the phone is idle). During a journey (from your ticket), or after you follow a departure (until about 45 minutes after it leaves), that line\'s board notices and metro status are checked every 2 minutes anyway.</string>
+    <string name="news_off">Only for the lines I\'m on</string>
+    <string name="news_important">Important: metro disruptions and planned changes (strikes, diversions)</string>
+    <string name="news_board">Also ATM\'s notice board, without car parks</string>
+    <string name="news_all">Also ATM\'s whole notice board</string>
     <string name="settings_news_interval">How often to check</string>
     <string name="every_minutes">Every %1$d minutes</string>
     <string name="history_title">Tickets read before</string>
@@ -272,4 +269,31 @@
     <string name="contribute_details">By email, also include the time of the tap and its raw data (helps decode tickets, but says when you were there; never sent to GitHub)</string>
     <string name="contribute_send_email">Send privately by email</string>
     <string name="contribute_send_github">Post publicly on GitHub</string>
+    <string name="diag_board">ATM\'s notice board</string>
+    <string name="diag_news_last">Last background news check</string>
+    <string name="planned_change">Planned change to the service</string>
+    <string name="close">Close</string>
+    <string name="notice_unavailable">ATM\'s page couldn\'t be loaded right now.</string>
+    <string name="notice_open_site">Open on ATM\'s website</string>
+    <string name="news_change_tap">Change to the service: tap to read it</string>
+    <string name="news_metro_tap">Metro disruption</string>
+    <plurals name="news_board_title">
+        <item quantity="one">A notice from ATM\'s board</item>
+        <item quantity="other">%1$d notices from ATM\'s board</item>
+    </plurals>
+    <plurals name="news_summary_title">
+        <item quantity="one">ATM service: one update</item>
+        <item quantity="other">ATM service: %1$d updates</item>
+    </plurals>
+    <string name="diag_news_again">Show current news again</string>
+    <string name="line_star">Star</string>
+    <string name="line_starred">Starred</string>
+    <string name="line_unstar">Unstar %1$s</string>
+    <string name="settings_lines">Your lines</string>
+    <string name="settings_lines_none">No starred lines. Star a line from its details in Nearby to get its news at the regular pace, whatever the news setting above.</string>
+    <string name="settings_watching">Being watched now: %1$s</string>
+    <string name="settings_watching_until">From your ticket or a followed departure: checked every 2 minutes until %1$s</string>
+    <string name="settings_watching_stop">Stop</string>
+    <string name="news_board_tap">Tap to see the whole board</string>
+    <string name="board_empty">Nothing on ATM\'s board right now.</string>
 </resources>

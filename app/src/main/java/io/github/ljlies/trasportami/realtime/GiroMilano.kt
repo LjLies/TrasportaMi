@@ -18,8 +18,19 @@ import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-/** A service notice ATM attaches to a line (diversions, strikes, works…). */
-data class Bulletin(val title: String, val body: String)
+/**
+ * A notice about a line. Either an article about a change to the service (GiroMilano's line
+ * notices are InfoTraffico articles; [url] is the article's page, [body] may be empty until it's
+ * fetched), or, with [board], a short notice from ATM's notice board (text in [body]).
+ */
+data class Bulletin(
+    val title: String,
+    val body: String,
+    val url: String? = null,
+    val board: Boolean = false,
+    /** The article's English version, when GiroMilano's text links it. */
+    val englishUrl: String? = null,
+)
 
 /** ATM's live waiting time for one line at a stop, with the line's current notices. */
 data class AtmWait(
@@ -121,6 +132,9 @@ class GiroMilano private constructor(private val context: Context) {
             instance ?: GiroMilano(context.applicationContext).also { instance = it }
         }
 
+        private val ENGLISH_LINK = Regex("""<a\b[^>]*href="([^"]+)"[^>]*>\s*English(?:\s+version)?\s*</a>""", RegexOption.IGNORE_CASE)
+        private val ENGLISH_LEAD = Regex("""^\s*English(?:\s+version)?\s+""")
+
         private val MINUTES = Regex("""^\s*(\d+)\s*min""", RegexOption.IGNORE_CASE)
 
         /** Notices still in force, as plain text (the body can carry HTML). */
@@ -131,8 +145,12 @@ class GiroMilano private constructor(private val context: Context) {
                 val expires = parseDate(b.optString("ExpirationDate"))
                 if (expires != null && expires.isBefore(now)) return@mapNotNull null
                 val title = plain(b.optString("Title"))
-                val body = plain(b.optString("Body"))
-                if (title.isEmpty() && body.isEmpty()) null else Bulletin(title, body)
+                val html = b.optString("Body")
+                // The article's text, which may start with a link to its English version
+                val english = ENGLISH_LINK.find(html)?.groupValues?.get(1)?.let { decodeEntities(it) }
+                    ?.let { if (it.startsWith("/")) "https://www.atm.it$it" else it }?.replace(" ", "%20")
+                val body = plain(html).replace(ENGLISH_LEAD, "")
+                if (title.isEmpty() && body.isEmpty()) null else Bulletin(title, body, englishUrl = english)
             }.distinct()
         }
 
