@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -62,11 +63,23 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }
             }
-            io.github.ljlies.trasportami.news.NewsJob.lastCheck(context)?.let {
-                SoftCard {
-                    Text(stringResource(R.string.diag_news_last), style = MaterialTheme.typography.titleSmall)
-                    Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                }
+            var lastCheck by remember { mutableStateOf(io.github.ljlies.trasportami.news.NewsJob.lastCheck(context)) }
+            var checking by remember { mutableStateOf(false) }
+            if (lastCheck != null || io.github.ljlies.trasportami.BuildConfig.DEBUG) SoftCard {
+                Text(stringResource(R.string.diag_news_last), style = MaterialTheme.typography.titleSmall)
+                lastCheck?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+                // For trying the notifications out: tell everything current again, now
+                if (io.github.ljlies.trasportami.BuildConfig.DEBUG) OutlinedButton(enabled = !checking, onClick = {
+                    checking = true
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            io.github.ljlies.trasportami.Settings(context).newsSeen = emptySet()
+                            io.github.ljlies.trasportami.news.NewsJob.check(context)
+                        }
+                        lastCheck = io.github.ljlies.trasportami.news.NewsJob.lastCheck(context)
+                        checking = false
+                    }
+                }) { Text(stringResource(R.string.diag_news_again)) }
             }
             Text(
                 stringResource(R.string.atm_notice), style = MaterialTheme.typography.bodySmall,

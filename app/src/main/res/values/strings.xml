@@ -285,4 +285,5 @@
         <item quantity="one">ATM service: one update</item>
         <item quantity="other">ATM service: %1$d updates</item>
     </plurals>
+    <string name="diag_news_again">Forget notified news and check now</string>
 </resources>
