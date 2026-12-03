@@ -41,6 +41,7 @@ data class LineNews(
     val lines: List<String>,
     val metro: List<Pair<String, io.github.ljlies.trasportami.realtime.MetroDirection>>,
     val items: List<io.github.ljlies.trasportami.realtime.AlertItem>,
+    val changes: List<io.github.ljlies.trasportami.realtime.ServiceChange> = emptyList(),
 )
 
 /** A ticket is worth showing straight away while valid, and for a while after it expires. */
@@ -114,12 +115,14 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
             settings.watchUntil = journey.end.toInstant().toEpochMilli()
             io.github.ljlies.trasportami.news.NewsJob.schedule(app)
             while (journey.isActive(java.time.Instant.now())) {
-                val metro = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.MetroStatus.fetch() }
+                val home = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmHomepage.fetch() }
+                val metro = home?.metro
                 val board = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmAlerts.fetch() }
                 val troubled = metro?.lines.orEmpty().filter { it.line in lines }
                     .flatMap { l -> l.directions.filter { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }.map { l.line to it } }
                 val items = lines.flatMap { board?.forLine(it).orEmpty() }.distinctBy { it.text }
-                _state.update { it.copy(lineNews = LineNews(lines, troubled, items)) }
+                val changes = home?.changes.orEmpty().filter { c -> lines.any { c.concerns(it) } }
+                _state.update { it.copy(lineNews = LineNews(lines, troubled, items, changes)) }
                 kotlinx.coroutines.delay(120_000)
             }
         }

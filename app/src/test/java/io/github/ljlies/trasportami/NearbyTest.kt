@@ -260,21 +260,47 @@ class NearbyTest {
     }
 
     @Test
+    fun plannedChangesFromTheHomepage() {
+        val c = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())
+        assertEquals(4, c.size)
+        assertEquals("Tram 19: deviazione", c[0].title); assertEquals("01/12", c[0].date); assertEquals(setOf("19"), c[0].lines)
+        assertEquals("https://www.atm.it/it/ViaggiaConNoi/InfoTraffico/Pagine/Tram19deviazione%201_2.aspx", c[0].url)
+        assertEquals(setOf("4", "96", "97", "N25"), c[1].lines)
+        assertEquals("https://www.atm.it/it/ViaggiaConNoi/InfoTraffico/Pagine/Linee.aspx", c[1].url)
+        // No colon, no lines: "4 dicembre" is not tram 4. A strike concerns every line anyway
+        assertTrue(c[2].lines.isEmpty()); assertTrue(c[2].isStrike); assertTrue(c[2].concerns("M3"))
+        assertEquals("Sciopero generale nazionale venerdì 4 dicembre", c[2].title)
+        assertTrue(c[3].lines.isEmpty()); assertFalse(c[3].concerns("19"))
+    }
+
+    @Test
     fun backgroundNewsSelection() {
         val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText())!!
-        val m = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())!!
+        val html = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
+        val m = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(html)!!
+        val c = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(html)
         val n = io.github.ljlies.trasportami.news.NewsCheck
         // Off, nothing watched: nothing
-        assertTrue(n.relevant("off", emptySet(), m, b).isEmpty())
-        // Off, travelling on M5: the M5 slowdown only, as on your line
-        val onM5 = n.relevant("off", setOf("M5"), m, b)
-        assertEquals(1, onM5.size); assertTrue(onM5.single().onWatchedLine)
-        // Metro mode: metro disruptions, not the bus notices
-        assertTrue(n.relevant("metro", emptySet(), m, b).all { it.key.startsWith("metro:") })
-        // All: everything, the line-19 notice flagged when watching 19
-        val all = n.relevant("all", setOf("19"), m, b)
-        assertTrue(all.size > 5)
-        assertTrue(all.first { it.text.contains("Linee") }.onWatchedLine)
+        assertTrue(n.relevant("off", emptySet(), m, c, b).isEmpty())
+        // Off, travelling on M5: the M5 slowdown and the strike, as on your line
+        val onM5 = n.relevant("off", setOf("M5"), m, c, b)
+        assertEquals(2, onM5.size); assertTrue(onM5.all { it.onWatchedLine })
+        assertNotNull(onM5.first { it.key.startsWith("change:") }.url)
+        // Important (and the old "metro"): metro disruptions and planned changes, no board notices
+        for (mode in listOf("important", "metro")) {
+            val imp = n.relevant(mode, emptySet(), m, c, b)
+            assertTrue(imp.all { it.key.startsWith("metro:") || it.key.startsWith("change:") })
+            assertEquals(4, imp.count { it.key.startsWith("change:") })
+        }
+        // ...but the board's notices for a watched line still come
+        assertTrue(n.relevant("important", setOf("19"), m, c, b).any { it.key.startsWith("alert:") && it.onWatchedLine })
+        // Board: the notices, without the car parks
+        val board = n.relevant("board", emptySet(), m, c, b).filter { it.key.startsWith("alert:") }
+        assertTrue(board.isNotEmpty()); assertTrue(board.none { it.text.contains("parcheggi") })
+        // All: the car parks too, the line-19 notice flagged when watching 19
+        val all = n.relevant("all", setOf("19"), m, c, b)
+        assertTrue(all.any { it.text.contains("parcheggi") })
+        assertTrue(all.first { it.key.startsWith("alert:") && it.text.contains("Linee") }.onWatchedLine)
     }
 
     @Test

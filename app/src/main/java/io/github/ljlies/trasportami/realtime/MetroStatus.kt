@@ -70,22 +70,6 @@ object MetroStatus {
         return MetroReport(lines, message)
     }
 
-    @Volatile private var cached: Pair<Long, MetroReport>? = null
-
     /** The current status (cached for [maxAgeMs]), or null if the page can't be had. */
-    fun fetch(maxAgeMs: Long = 120_000): MetroReport? {
-        cached?.let { (t, r) -> if (System.currentTimeMillis() - t < maxAgeMs) return r }
-        return try {
-            val conn = java.net.URL(HOMEPAGE).openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = 10_000
-            conn.readTimeout = 15_000
-            conn.setRequestProperty("User-Agent", "TrasportaMi/${io.github.ljlies.trasportami.BuildConfig.VERSION_NAME} (Android; ${io.github.ljlies.trasportami.BuildConfig.SOURCE_URL})")
-            if (conn.responseCode != 200) null
-            else parseHomepage(conn.inputStream.bufferedReader().use { it.readText() })?.also {
-                cached = System.currentTimeMillis() to it
-            }
-        } catch (e: Exception) {
-            null
-        }
-    }
+    fun fetch(maxAgeMs: Long = 120_000): MetroReport? = AtmHomepage.fetch(maxAgeMs)?.metro
 }

@@ -22,7 +22,8 @@ import io.github.ljlies.trasportami.Settings
 import io.github.ljlies.trasportami.realtime.AlertBoard
 import io.github.ljlies.trasportami.realtime.AtmAlerts
 import io.github.ljlies.trasportami.realtime.MetroReport
-import io.github.ljlies.trasportami.realtime.MetroStatus
+import io.github.ljlies.trasportami.realtime.AtmHomepage
+import io.github.ljlies.trasportami.realtime.ServiceChange
 import io.github.ljlies.trasportami.realtime.Severity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,25 +31,48 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** A notice worth telling the user about, with a key to tell it from ones already told. */
-data class NewsItem(val key: String, val text: String, val onWatchedLine: Boolean)
+data class NewsItem(val key: String, val text: String, val onWatchedLine: Boolean, val url: String? = null)
 
 /**
- * What's new on ATM's metro status and notice board, for the user's choice ("metro" or "all")
- * and the lines they're travelling on or following ([watched]). Only what isn't in [seen].
+ * What's on ATM's metro status, planned changes and notice board, for the user's choice of
+ * [mode] and the lines they're travelling on or following ([watched]):
+ *  - "off": only what concerns the watched lines;
+ *  - "important": metro disruptions and planned changes (strikes, diversions…);
+ *  - "board": that, plus the notice board without car parks;
+ *  - "all": that, plus the whole notice board.
+ * The watched lines always get their metro status, planned changes and board notices.
  */
 object NewsCheck {
-    fun relevant(mode: String, watched: Set<String>, metro: MetroReport?, board: AlertBoard?): List<NewsItem> {
+    val MODES = listOf("off", "important", "board", "all")
+
+    /** Older versions' "metro" is now "important". */
+    fun normalize(mode: String): String = if (mode == "metro") "important" else mode.takeIf { it in MODES } ?: "important"
+
+    fun relevant(
+        mode: String,
+        watched: Set<String>,
+        metro: MetroReport?,
+        changes: List<ServiceChange>?,
+        board: AlertBoard?,
+    ): List<NewsItem> {
+        val m = normalize(mode)
         val out = mutableListOf<NewsItem>()
         for (l in metro?.lines.orEmpty()) for (d in l.directions) {
             if (d.severity == Severity.OK) continue
             val onWatched = l.line in watched
-            if (mode == "off" && !onWatched) continue
+            if (m == "off" && !onWatched) continue
             out += NewsItem("metro:${l.line}:${d.label}:${d.text}", "${l.line}${if (d.label.isEmpty()) "" else " → " + d.label}: ${d.text}" +
                 (metro?.message?.let { "\n$it" } ?: ""), onWatched)
         }
+        for (c in changes.orEmpty()) {
+            val onWatched = watched.any { c.concerns(it) }
+            if (m == "off" && !onWatched) continue
+            out += NewsItem(c.key, c.text, onWatched, c.url)
+        }
         for (item in board?.items.orEmpty()) {
             val onWatched = item.lines.any { it in watched }
-            if (mode != "all" && !onWatched) continue
+            val wanted = onWatched || m == "all" || (m == "board" && !item.isParking)
+            if (!wanted) continue
             out += NewsItem("alert:${item.key}", item.text, onWatched)
         }
         return out
@@ -123,7 +147,7 @@ class NewsJob : JobService() {
                         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build(),
                 )
             } else js.cancel(ID_SOON)
-            if (s.newsMode != "off") {
+            if (NewsCheck.normalize(s.newsMode) != "off" && notificationsOn(context)) {
                 val period = s.newsInterval.coerceAtLeast(15) * 60_000L
                 if (js.getPendingJob(ID_PERIODIC)?.intervalMillis != period) js.schedule(
                     JobInfo.Builder(ID_PERIODIC, service)
@@ -155,20 +179,40 @@ class NewsJob : JobService() {
             )
         }
 
+        private fun notificationsOn(context: Context) = NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+        /** What the sources answered at the last check, for the Diagnostics screen. */
+        fun lastCheck(context: Context): String? =
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("news_last", null)
+
         /** One check: fetch, compare with what was already told, notify what's new. */
         fun check(context: Context) {
             val s = Settings(context)
             val watched = watching(s)
-            if (s.newsMode == "off" && watched.isEmpty()) return
-            val metro = MetroStatus.fetch(0)
-            val board = AtmAlerts.fetch(0)
-            if (metro == null && board == null) return
-            val items = NewsCheck.relevant(s.newsMode, watched, metro, board)
+            val mode = NewsCheck.normalize(s.newsMode)
+            if (mode == "off" && watched.isEmpty()) return
+            // Nothing could be told: don't spend data and battery
+            if (!notificationsOn(context)) return
+            val home = AtmHomepage.fetch(0)
+            val wantsBoard = mode == "board" || mode == "all" || watched.isNotEmpty()
+            val board = if (wantsBoard) AtmAlerts.fetch(0) else null
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(
+                "news_last",
+                "${java.time.LocalDateTime.now().withNano(0)}: homepage ${AtmHomepage.lastOutcome}" +
+                    (home?.let { " (${it.metro?.lines?.size ?: 0} metro lines, ${it.changes.size} planned changes)" } ?: "") +
+                    if (wantsBoard) "; board ${AtmAlerts.lastOutcome}" + (board?.let { " (${it.items.size} notices)" } ?: "") else "",
+            ).apply()
+            if (home == null && board == null) return
+            val items = NewsCheck.relevant(mode, watched, home?.metro, home?.changes, board)
             val seen = s.newsSeen
-            // Only current items are remembered, so a notice that comes back is told again
-            s.newsSeen = items.map { it.key }.toSet()
+            // Only current items are remembered, so a notice that comes back is told again.
+            // A source that failed this time keeps its items, so they aren't told again later.
+            val kept = seen.filter { k ->
+                (home == null && (k.startsWith("metro:") || k.startsWith("change:"))) || (board == null && k.startsWith("alert:"))
+            }
+            s.newsSeen = items.map { it.key }.toSet() + kept
             val fresh = items.filter { it.key !in seen }
-            if (fresh.isEmpty() || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+            if (fresh.isEmpty()) return
             val onLine = fresh.filter { it.onWatchedLine }
             val other = fresh - onLine.toSet()
             if (onLine.isNotEmpty()) notify(context, 4201, CHANNEL_LINE,
@@ -178,10 +222,10 @@ class NewsJob : JobService() {
         }
 
         private fun notify(context: Context, id: Int, channel: String, title: String, items: List<NewsItem>) {
-            val open = PendingIntent.getActivity(
-                context, id, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE,
-            )
+            // A single planned change opens its page on ATM's website; anything else, the app
+            val target = items.singleOrNull()?.url?.let { Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it)) }
+                ?: Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val open = PendingIntent.getActivity(context, id, target, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val text = items.joinToString("\n\n") { it.text }
             val n = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notification)

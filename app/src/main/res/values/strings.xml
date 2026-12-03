@@ -218,7 +218,7 @@
     <string name="metro_part_suspended">part suspended</string>
     <string name="metro_suspended">suspended</string>
     <string name="metro_direction_status">%1$s towards %2$s: %3$s</string>
-    <string name="diag_metro">Metro status, from ATM\'s website</string>
+    <string name="diag_metro">Metro status and planned changes, from ATM\'s website</string>
     <string name="metro_line_status">%1$s: %2$s</string>
     <plurals name="metro_troubled">
         <item quantity="one">Metro: %1$d line with disruptions</item>
@@ -247,9 +247,10 @@
     <string name="news_on_your_line">On your line (%1$s)</string>
     <string name="settings_news">ATM news in the background</string>
     <string name="settings_news_desc">Checked every 15 minutes or so (Android may wait longer while the phone is idle). During a journey (from your ticket) or while following a departure, its line is checked every 2 minutes anyway.</string>
-    <string name="news_off">Only for the line I\'m on</string>
-    <string name="news_metro">Metro disruptions</string>
-    <string name="news_all">All ATM notices</string>
+    <string name="news_off">Only for the lines I\'m on</string>
+    <string name="news_important">Important: metro disruptions and planned changes (strikes, diversions)</string>
+    <string name="news_board">Also ATM\'s notice board, without car parks</string>
+    <string name="news_all">Also ATM\'s whole notice board</string>
     <plurals name="news_title">
         <item quantity="one">A new ATM notice</item>
         <item quantity="other">%1$d new ATM notices</item>
@@ -272,4 +273,6 @@
     <string name="contribute_details">By email, also include the time of the tap and its raw data (helps decode tickets, but says when you were there; never sent to GitHub)</string>
     <string name="contribute_send_email">Send privately by email</string>
     <string name="contribute_send_github">Post publicly on GitHub</string>
+    <string name="diag_board">ATM\'s notice board</string>
+    <string name="diag_news_last">Last background news check</string>
 </resources>

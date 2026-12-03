@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /** A service notice ATM attaches to a line (diversions, strikes, works…). */
-data class Bulletin(val title: String, val body: String)
+data class Bulletin(val title: String, val body: String, val url: String? = null)
 
 /** ATM's live waiting time for one line at a stop, with the line's current notices. */
 data class AtmWait(

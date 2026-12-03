@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -135,6 +136,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
     }
     var pendingFollow by remember { mutableStateOf<Tracked?>(null) }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        io.github.ljlies.trasportami.news.NewsJob.schedule(context)
         // Follow anyway: without the permission the departure is still tracked, just quietly
         pendingFollow?.let { t -> TrackingService.start(context, t) }
         pendingFollow = null
@@ -460,14 +462,18 @@ private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport
 /** One of ATM's notices for a line, in a soft warm box. */
 @Composable
 private fun Notice(n: io.github.ljlies.trasportami.realtime.Bulletin) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     Column(
         Modifier.fillMaxWidth().padding(vertical = 2.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .then(if (n.url != null) Modifier.clickable { try { uri.openUri(n.url) } catch (_: Exception) {} } else Modifier)
             .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (n.title.isNotEmpty()) Text(
             n.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer,
+            textDecoration = if (n.url != null) androidx.compose.ui.text.style.TextDecoration.Underline else null,
         )
         if (n.body.isNotEmpty() && n.body != n.title) Text(
             n.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer,

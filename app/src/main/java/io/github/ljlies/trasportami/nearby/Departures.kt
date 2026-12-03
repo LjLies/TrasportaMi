@@ -35,6 +35,7 @@ object Departures {
         schedule: List<TrainDeparture> = emptyList(),
         metro: List<MetroLine>? = null,
         alerts: io.github.ljlies.trasportami.realtime.AlertBoard? = null,
+        changes: List<io.github.ljlies.trasportami.realtime.ServiceChange>? = null,
     ): List<DepartureRow> = when {
         stop.mode and Mode.TRAIN != 0 -> trainRows(lines, now, board, schedule)
         stop.mode and Mode.METRO != 0 -> lines.mapNotNull { sl ->
@@ -50,9 +51,12 @@ object Departures {
         }
         else -> surfaceRows(lines, now, atm)
     }.map { row ->
-        // Notices from ATM's board that name this line
-        val extra = alerts?.forLine(row.line.short).orEmpty().map { io.github.ljlies.trasportami.realtime.Bulletin("", it.text) }
-        if (extra.isEmpty() || row.line.mode == Mode.TRAIN) row else row.copy(notices = (row.notices + extra).distinctBy { it.body })
+        // Planned changes and notices from ATM's board that name this line (strikes, which name
+        // none, would be on every row: they're in the background news instead)
+        val extra = changes.orEmpty().filter { c -> c.lines.any { it.equals(row.line.short, ignoreCase = true) } }
+            .map { io.github.ljlies.trasportami.realtime.Bulletin(it.text, "", it.url) } +
+            alerts?.forLine(row.line.short).orEmpty().map { io.github.ljlies.trasportami.realtime.Bulletin("", it.text) }
+        if (extra.isEmpty() || row.line.mode == Mode.TRAIN) row else row.copy(notices = (row.notices + extra).distinctBy { it.title + "\n" + it.body })
     }.sortedWith(compareBy({ it.estimates.firstOrNull()?.inMinutes ?: Double.MAX_VALUE }, { it.line.short }))
 
     /** Bus and tram poles: one row per line, live time if ATM gave one, else the average. */

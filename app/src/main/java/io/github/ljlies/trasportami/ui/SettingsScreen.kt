@@ -84,10 +84,17 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
             }
 
             var news by remember { mutableStateOf(s.newsMode) }
+            val notifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+            ) { io.github.ljlies.trasportami.news.NewsJob.schedule(context) }
             Row2(stringResource(R.string.settings_news), newsLabel(news) + "\n" + stringResource(R.string.settings_news_desc)) { dialog = "news" }
-            if (dialog == "news") ChoiceDialog(stringResource(R.string.settings_news), listOf("off", "metro", "all"), news, { newsLabel(it) }) {
+            if (dialog == "news") ChoiceDialog(stringResource(R.string.settings_news), io.github.ljlies.trasportami.news.NewsCheck.MODES, news, { newsLabel(it) }) {
                 news = it; s.newsMode = it; s.newsSeen = emptySet()
                 io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                if (it != "off" && Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                        context, android.Manifest.permission.POST_NOTIFICATIONS,
+                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 dialog = null
             }
 
@@ -177,7 +184,8 @@ fun validityLabel(minutes: Int): String {
 @Composable
 private fun newsLabel(mode: String): String = stringResource(
     when (mode) {
-        "metro" -> R.string.news_metro
+        "important" -> R.string.news_important
+        "board" -> R.string.news_board
         "all" -> R.string.news_all
         else -> R.string.news_off
     },
