@@ -307,12 +307,12 @@ class NewsJob : JobService() {
 
         private const val GROUP = "atm_news"
 
-        /** The "Settings" action of news notifications: starred and watched lines are there. */
+        /** The "My lines" action of news notifications: starred and watched lines are there. */
         private fun NotificationCompat.Builder.settingsAction(context: Context): NotificationCompat.Builder = addAction(
-            0, context.getString(R.string.settings),
+            0, context.getString(R.string.tab_lines),
             PendingIntent.getActivity(
                 context, 4298,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_SETTINGS, true),
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_LINES, true),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ),
         )

@@ -1,0 +1,5 @@
+• My lines: star a line to see its news here and get it in the background; also shows what you're travelling on, to stop it
+• ATM's planned changes under each line, unfolding to the full text (in English when ATM has it)
+• Background news: new default "Important" (metro trouble, planned changes); ATM's board optional, without car parks
+• News notifications carry the text; tap the board's to see it all
+• "Waiting times test" is now Diagnostics

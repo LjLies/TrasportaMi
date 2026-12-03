@@ -306,7 +306,7 @@ private fun Hint(text: String) {
     }
 }
 
-private fun modeIcon(mode: Int) = when {
+fun modeIcon(mode: Int) = when {
     mode and Mode.TRAIN != 0 -> Icons.Filled.Train
     mode and Mode.METRO != 0 -> Icons.Filled.Subway
     mode and Mode.TRAM != 0 && mode and Mode.BUS == 0 -> Icons.Filled.Tram
@@ -425,14 +425,14 @@ fun statusText(text: String): String {
 }
 
 @Composable
-private fun severityColors(sev: io.github.ljlies.trasportami.realtime.Severity) = when (sev) {
+fun severityColors(sev: io.github.ljlies.trasportami.realtime.Severity) = when (sev) {
     io.github.ljlies.trasportami.realtime.Severity.OK -> Color(0xFFCFE9D6) to Color(0xFF1E5631)
     io.github.ljlies.trasportami.realtime.Severity.WARN -> Color(0xFFFFD9A8) to Color(0xFF4A2800)
     io.github.ljlies.trasportami.realtime.Severity.ALERT -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
 }
 
 @Composable
-private fun StatusPill(sev: io.github.ljlies.trasportami.realtime.Severity, text: String) {
+fun StatusPill(sev: io.github.ljlies.trasportami.realtime.Severity, text: String) {
     val (bg, fg) = severityColors(sev)
     Text(
         text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1,
@@ -529,17 +529,17 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
                 val context = androidx.compose.ui.platform.LocalContext.current
                 val settings = remember { io.github.ljlies.trasportami.Settings(context) }
                 var starred by remember(r.line.short) { mutableStateOf(r.line.short in settings.favoriteLines) }
-                androidx.compose.material3.OutlinedButton(
-                    onClick = {
-                        starred = !starred
-                        settings.favoriteLines = if (starred) settings.favoriteLines + r.line.short else settings.favoriteLines - r.line.short
-                        io.github.ljlies.trasportami.news.NewsJob.schedule(context)
-                    },
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    Icon(if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (starred) R.string.line_starred else R.string.line_star))
+                // Just the star, as in most apps; its meaning is told in My lines
+                IconButton(onClick = {
+                    starred = !starred
+                    settings.favoriteLines = if (starred) settings.favoriteLines + r.line.short else settings.favoriteLines - r.line.short
+                    io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                }) {
+                    Icon(
+                        if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                        stringResource(if (starred) R.string.line_unstar_short else R.string.line_star),
+                        tint = if (starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

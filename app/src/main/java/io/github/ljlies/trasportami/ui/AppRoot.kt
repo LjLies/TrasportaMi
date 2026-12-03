@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -36,7 +37,7 @@ import io.github.ljlies.trasportami.nearby.NearbyViewModel
 import io.github.ljlies.trasportami.ticket.TicketViewModel
 
 enum class Screen { MAIN, SETTINGS, DIAGNOSTICS, ABOUT }
-enum class Tab { NEARBY, TICKET }
+enum class Tab { NEARBY, LINES, TICKET }
 
 @Composable
 fun AppRoot(
@@ -50,8 +51,9 @@ fun AppRoot(
     onNoticeClosed: () -> Unit = {},
     openBoard: Boolean = false,
     onBoardClosed: () -> Unit = {},
-    openSettings: Boolean = false,
-    onSettingsOpened: () -> Unit = {},
+    openLines: Boolean = false,
+    onLinesOpened: () -> Unit = {},
+    lines: LinesViewModel? = null,
 ) {
     openNotice?.let { (title, url) -> NoticeDialog(title, url, onNoticeClosed) }
     if (openBoard) BoardDialog(onBoardClosed)
@@ -62,11 +64,12 @@ fun AppRoot(
     LaunchedEffect(ticketState.scanCount, ticketState.reading) {
         if (ticketState.scanCount > 0 || ticketState.reading) { tab = Tab.TICKET; screen = Screen.MAIN }
     }
-    // A news notification's "Settings" action: where its lines can be unstarred or unwatched
-    LaunchedEffect(openSettings) {
-        if (openSettings) {
-            screen = Screen.SETTINGS
-            onSettingsOpened()
+    // A news notification's "My lines" action: where its lines can be unstarred or unwatched
+    LaunchedEffect(openLines) {
+        if (openLines) {
+            tab = Tab.LINES
+            screen = Screen.MAIN
+            onLinesOpened()
         }
     }
     // A notification about a stop opens it in Nearby
@@ -91,6 +94,10 @@ fun AppRoot(
                             icon = { Icon(Icons.Filled.NearMe, null) }, label = { Text(stringResource(R.string.tab_nearby)) },
                         )
                         NavigationBarItem(
+                            selected = tab == Tab.LINES, onClick = { tab = Tab.LINES },
+                            icon = { Icon(Icons.Filled.Star, null) }, label = { Text(stringResource(R.string.tab_lines)) },
+                        )
+                        NavigationBarItem(
                             selected = tab == Tab.TICKET, onClick = { tab = Tab.TICKET },
                             icon = { Icon(Icons.Filled.ConfirmationNumber, null) }, label = { Text(stringResource(R.string.tab_ticket)) },
                         )
@@ -101,6 +108,7 @@ fun AppRoot(
                 Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
                     when (tab) {
                         Tab.NEARBY -> NearbyScreen(nearby, onSettings = { screen = Screen.SETTINGS }, insets = insets)
+                        Tab.LINES -> if (lines != null) LinesScreen(lines, onSettings = { screen = Screen.SETTINGS }, insets = insets)
                         Tab.TICKET -> TicketScreen(tickets, nfcEnabled, onSettings = { screen = Screen.SETTINGS }, insets = insets)
                     }
                 }
