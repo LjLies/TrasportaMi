@@ -249,11 +249,6 @@
     <string name="news_important">Importanti: disservizi della metro e cambiamenti programmati (scioperi, deviazioni)</string>
     <string name="news_board">Anche la bacheca avvisi ATM, senza i parcheggi</string>
     <string name="news_all">Anche tutta la bacheca avvisi ATM</string>
-    <plurals name="news_title">
-        <item quantity="one">Un nuovo avviso ATM</item>
-        <item quantity="many">%1$d nuovi avvisi ATM</item>
-        <item quantity="other">%1$d nuovi avvisi ATM</item>
-    </plurals>
     <string name="settings_news_interval">Ogni quanto controllare</string>
     <string name="every_minutes">Ogni %1$d minuti</string>
     <string name="history_title">Biglietti letti in precedenza</string>
@@ -281,4 +276,14 @@
     <string name="notice_open_site">Apri sul sito di ATM</string>
     <string name="news_change_tap">Cambiamento al servizio: tocca per leggerlo</string>
     <string name="news_metro_tap">Disservizio della metro</string>
+    <plurals name="news_board_title">
+        <item quantity="one">Un avviso dalla bacheca ATM</item>
+        <item quantity="many">%1$d avvisi dalla bacheca ATM</item>
+        <item quantity="other">%1$d avvisi dalla bacheca ATM</item>
+    </plurals>
+    <plurals name="news_summary_title">
+        <item quantity="one">Servizio ATM: un aggiornamento</item>
+        <item quantity="many">Servizio ATM: %1$d aggiornamenti</item>
+        <item quantity="other">Servizio ATM: %1$d aggiornamenti</item>
+    </plurals>
 </resources>

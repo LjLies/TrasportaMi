@@ -251,10 +251,6 @@
     <string name="news_important">Important: metro disruptions and planned changes (strikes, diversions)</string>
     <string name="news_board">Also ATM\'s notice board, without car parks</string>
     <string name="news_all">Also ATM\'s whole notice board</string>
-    <plurals name="news_title">
-        <item quantity="one">A new ATM notice</item>
-        <item quantity="other">%1$d new ATM notices</item>
-    </plurals>
     <string name="settings_news_interval">How often to check</string>
     <string name="every_minutes">Every %1$d minutes</string>
     <string name="history_title">Tickets read before</string>
@@ -281,4 +277,12 @@
     <string name="notice_open_site">Open on ATM\'s website</string>
     <string name="news_change_tap">Change to the service: tap to read it</string>
     <string name="news_metro_tap">Metro disruption</string>
+    <plurals name="news_board_title">
+        <item quantity="one">A notice from ATM\'s board</item>
+        <item quantity="other">%1$d notices from ATM\'s board</item>
+    </plurals>
+    <plurals name="news_summary_title">
+        <item quantity="one">ATM service: one update</item>
+        <item quantity="other">ATM service: %1$d updates</item>
+    </plurals>
 </resources>

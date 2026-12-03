@@ -250,7 +250,7 @@ class NewsJob : JobService() {
             if (onLine.isNotEmpty()) notify(context, 4201, CHANNEL_LINE,
                 context.getString(R.string.news_on_your_line, watched.sorted().joinToString(", ")), onLine)
             if (other.isNotEmpty()) notify(context, 4202, CHANNEL,
-                context.resources.getQuantityString(R.plurals.news_title, other.size, other.size), other)
+                context.resources.getQuantityString(R.plurals.news_board_title, other.size, other.size), other)
         }
 
         private const val GROUP = "atm_news"
@@ -285,7 +285,7 @@ class NewsJob : JobService() {
             val open = PendingIntent.getActivity(
                 context, 4299, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
             )
-            val title = context.resources.getQuantityString(R.plurals.news_title, items.size, items.size)
+            val title = context.resources.getQuantityString(R.plurals.news_summary_title, items.size, items.size)
             val style = NotificationCompat.InboxStyle().setBigContentTitle(title)
             for (i in items) style.addLine(i.text.lineSequence().first())
             val n = NotificationCompat.Builder(context, if (items.any { it.onWatchedLine }) CHANNEL_LINE else CHANNEL)
