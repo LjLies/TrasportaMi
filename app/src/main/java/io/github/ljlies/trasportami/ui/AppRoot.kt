@@ -3,10 +3,17 @@
 
 package io.github.ljlies.trasportami.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -36,7 +44,12 @@ import io.github.ljlies.trasportami.R
 import io.github.ljlies.trasportami.nearby.NearbyViewModel
 import io.github.ljlies.trasportami.ticket.TicketViewModel
 
-enum class Screen { MAIN, SETTINGS, DIAGNOSTICS, ABOUT }
+enum class Screen {
+    MAIN, SETTINGS, DIAGNOSTICS, ABOUT;
+
+    /** Where back leads from here */
+    val parent get() = when (this) { MAIN, SETTINGS -> MAIN; DIAGNOSTICS, ABOUT -> SETTINGS }
+}
 enum class Tab { NEARBY, LINES, TICKET }
 
 @Composable
@@ -81,10 +94,11 @@ fun AppRoot(
             onStopOpened()
         }
     }
-    BackHandler(enabled = screen != Screen.MAIN) {
-        screen = if (screen == Screen.SETTINGS) Screen.MAIN else Screen.SETTINGS
+    fun back() {
+        if (screen == Screen.SETTINGS) tickets.refresh()
+        screen = screen.parent
     }
-    AnimatedContent(screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { s ->
+    ScreenHost(screen, ::back) { s ->
         when (s) {
             Screen.MAIN -> Scaffold(
                 bottomBar = {
@@ -114,13 +128,49 @@ fun AppRoot(
                 }
             }
             Screen.SETTINGS -> SettingsScreen(
-                onBack = { screen = Screen.MAIN; tickets.refresh() },
+                onBack = ::back,
                 onDiagnostics = { screen = Screen.DIAGNOSTICS },
                 onAbout = { screen = Screen.ABOUT },
                 onClearHistory = { tickets.clearHistory() },
             )
-            Screen.DIAGNOSTICS -> DiagnosticsScreen(onBack = { screen = Screen.SETTINGS })
-            Screen.ABOUT -> AboutScreen(onBack = { screen = Screen.SETTINGS })
+            Screen.DIAGNOSTICS -> DiagnosticsScreen(onBack = ::back)
+            Screen.ABOUT -> AboutScreen(onBack = ::back)
         }
     }
+}
+
+/**
+ * Shows [screen], with predictive back: while the back gesture is held, the screen shrinks and
+ * fades towards the one behind it, following the finger. Letting go completes it ([onBack]),
+ * cancelling puts it back. Forward moves just cross-fade.
+ */
+private const val BACK_MS = 300
+
+@Composable
+internal fun ScreenHost(screen: Screen, onBack: () -> Unit, content: @Composable (Screen) -> Unit) {
+    val screens = remember { SeekableTransitionState(screen) }
+    LaunchedEffect(screen) { screens.animateTo(screen) }
+    PredictiveBackHandler(enabled = screen != Screen.MAIN) { progress ->
+        try {
+            progress.collect { screens.seekTo(it.progress, screen.parent) }
+            onBack()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // The gesture was cancelled, and so is this coroutine: the way back must not be
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { screens.animateTo(screen) }
+            throw e
+        }
+    }
+    rememberTransition(screens, label = "screen").AnimatedContent(
+        transitionSpec = {
+            // Back: the screen behind is already there, underneath; this one shrinks, staying
+            // solid until near the end, so mid-gesture it reads as a card being pulled away
+            if (targetState.ordinal < initialState.ordinal) ContentTransform(
+                EnterTransition.None,
+                scaleOut(tween(BACK_MS, easing = LinearEasing), targetScale = 0.9f) +
+                    fadeOut(tween(BACK_MS / 3, delayMillis = BACK_MS * 2 / 3, easing = LinearEasing)),
+                targetContentZIndex = -1f,
+            )
+            else fadeIn() togetherWith fadeOut()
+        },
+    ) { content(it) }
 }
