@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -41,20 +43,40 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.ljlies.trasportami.R
 import io.github.ljlies.trasportami.realtime.AppLanguage
+import io.github.ljlies.trasportami.realtime.AtmAlerts
 import io.github.ljlies.trasportami.realtime.Bulletin
 import io.github.ljlies.trasportami.realtime.InfoTraffico
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A notice from ATM's board under a line: short, always shown, with ATM's own emoji. */
+/**
+ * A notice from ATM's board: short, always shown. Like the articles' calendar, it has a mark
+ * in a slot of its own: ATM's emoji when it gave one (on the notice or on its heading), else a
+ * quiet "i" (the ℹ️ that stands in for it in notifications isn't shown here).
+ */
 @Composable
-fun BoardNote(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
-    )
+fun BoardNote(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    // ℹ️ counts as a letter for Unicode: looked for by itself
+    val emoji = if (text.startsWith(AtmAlerts.DEFAULT_EMOJI)) AtmAlerts.DEFAULT_EMOJI else AtmAlerts.leadingEmoji(text)
+    val body = if (emoji == null) text else text.removePrefix(emoji).trimStart()
+    Row(modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
+        Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) {
+            if (emoji == null || emoji == AtmAlerts.DEFAULT_EMOJI) Icon(
+                Icons.Outlined.Info, contentDescription = null, tint = color.copy(alpha = 0.7f),
+                modifier = Modifier.size(16.dp).padding(top = 1.dp),
+            ) else Text(emoji, style = style.copy(fontSize = 12.sp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(body, style = style, color = color, modifier = Modifier.weight(1f))
+    }
 }
 
 /**
@@ -179,7 +201,7 @@ fun BoardDialog(onDismiss: () -> Unit) {
                         board?.title?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
                         if (yours.isNotEmpty()) {
                             BoardHeading(stringResource(R.string.board_mine))
-                            for (i in yours) Text(i.text, style = MaterialTheme.typography.bodyMedium)
+                            for (i in yours) BoardNote(i.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                         }
                         // The rest in ATM's order, under ATM's headings
                         val rest = items - yours.toSet()
@@ -188,7 +210,7 @@ fun BoardDialog(onDismiss: () -> Unit) {
                         for (i in rest) {
                             if (i.section != null && i.section != section) BoardHeading(i.section)
                             section = i.section
-                            Text(i.text, style = MaterialTheme.typography.bodyMedium)
+                            BoardNote(i.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                     loading -> CircularProgressIndicator(Modifier.size(24.dp))

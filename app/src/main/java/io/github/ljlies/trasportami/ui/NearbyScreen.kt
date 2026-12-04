@@ -456,27 +456,27 @@ private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport
     if (troubled.isEmpty() && noticed.isEmpty()) return
     val worst = (troubled.map { it.severity } + if (noticed.isEmpty()) emptyList() else listOf(io.github.ljlies.trasportami.realtime.Severity.WARN)).max()
     val (bg, fg) = severityColors(worst)
-    @Composable
-    fun lineRow(line: String, text: String) = Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, line, "", Mode.METRO, null))
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = MaterialTheme.typography.titleSmall, color = fg, modifier = Modifier.weight(1f))
+    // One row per status, with the pills of the lines in it ("M1 M2 M3 Chiusa"); a status
+    // for one direction keeps a row of its own
+    val rows = mutableListOf<Pair<List<String>, String>>()
+    val whole = mutableMapOf<String, MutableList<String>>()
+    for (l in troubled) for (d in l.directions.filter { it.severity != ok }) {
+        val status = statusText(d.text).replaceFirstChar { it.uppercase() }
+        if (d.label.isEmpty()) whole.getOrPut(status) { mutableListOf<String>().also { rows += it to status } } += l.line
+        else rows += listOf(l.line) to "→ ${d.label}  $status"
     }
+    if (noticed.isNotEmpty()) rows += noticed to stringResource(R.string.metro_board_notice)
     SoftCard(container = bg) {
-        for (l in troubled) for (d in l.directions.filter { it.severity != ok }) {
-            lineRow(l.line, (if (d.label.isEmpty()) "" else "→ ${d.label}  ") + statusText(d.text).replaceFirstChar { it.uppercase() })
-        }
-        // The lines only the board talks about: their pills on one row
-        if (noticed.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            for (l in noticed) {
+        for ((lines, text) in rows) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            for (l in lines) {
                 LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, l, "", Mode.METRO, null))
                 Spacer(Modifier.width(6.dp))
             }
             Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.metro_board_notice), style = MaterialTheme.typography.titleSmall, color = fg, modifier = Modifier.weight(1f))
+            Text(text, style = MaterialTheme.typography.titleSmall, color = fg, modifier = Modifier.weight(1f))
         }
         report?.message?.takeIf { troubled.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = fg) }
-        for (n in notices) Text(n.text, style = MaterialTheme.typography.bodySmall, color = fg)
+        for (n in notices) BoardNote(n.text, color = fg)
     }
 }
 
