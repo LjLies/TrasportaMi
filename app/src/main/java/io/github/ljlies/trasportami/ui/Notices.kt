@@ -87,6 +87,9 @@ fun BoardNote(
     }
 }
 
+/** Whether the app draws [emoji] as an icon of its own (not the fallback "i"). */
+fun hasBoardIcon(emoji: String): Boolean = boardIcon(emoji) != Icons.Outlined.Info
+
 /** The icon for the emoji ATM starts a notice with. */
 private fun boardIcon(emoji: String?): androidx.compose.ui.graphics.vector.ImageVector =
     when (emoji?.codePointAt(0)) {

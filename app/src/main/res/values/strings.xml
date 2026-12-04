@@ -273,6 +273,8 @@
     <string name="contribute_send_email">Send privately by email</string>
     <string name="contribute_send_github">Post publicly on GitHub</string>
     <string name="diag_board">ATM\'s notice board</string>
+    <string name="diag_board_emoji">Emoji seen on ATM\'s board</string>
+    <string name="diag_board_emoji_hint">Recorded by the background news checks. Those marked ? are shown as a plain “i” in the app, for lack of a matching icon.</string>
     <string name="diag_news_last">Last background news check</string>
     <string name="planned_change">Planned change to the service</string>
     <string name="close">Close</string>

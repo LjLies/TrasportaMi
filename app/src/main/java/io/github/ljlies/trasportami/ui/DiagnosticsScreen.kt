@@ -90,6 +90,13 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     }
                 }) { Text(stringResource(R.string.diag_news_again)) }
             }
+            // Which of ATM's board emoji have been met, and which have no icon here yet
+            val emoji = remember { io.github.ljlies.trasportami.news.NewsJob.emojiSeen(context).sorted() }
+            if (emoji.isNotEmpty()) SoftCard {
+                Text(stringResource(R.string.diag_board_emoji), style = MaterialTheme.typography.titleSmall)
+                Text(emoji.joinToString("  ") { if (hasBoardIcon(it)) it else "$it?" }, style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.diag_board_emoji_hint), style = MaterialTheme.typography.bodySmall)
+            }
             Text(
                 stringResource(R.string.atm_notice), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
