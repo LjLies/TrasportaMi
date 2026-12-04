@@ -1,0 +1,2 @@
+• Better battery use: location, compass and live updates now stop when the app isn't on screen (they kept running with the screen locked on Nearby)
+• Fewer requests to ATM's servers for the same reason

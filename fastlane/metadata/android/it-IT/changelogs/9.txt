@@ -1,0 +1,2 @@
+• Meno consumo di batteria: posizione, bussola e aggiornamenti dal vivo ora si fermano quando l'app non è sullo schermo (continuavano col telefono bloccato su Vicino a te)
+• Meno richieste ai server ATM per lo stesso motivo
