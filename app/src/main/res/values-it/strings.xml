@@ -170,7 +170,6 @@
     <string name="wait_no_service">non in servizio</string>
     <string name="board_mine">Le tue linee</string>
     <string name="board_other">Altri avvisi</string>
-    <string name="metro_board_notice">Avviso ATM</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">dalle %1$s</string>
     <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · calendario: cambiamento al servizio, toccalo per leggerlo. Tocca una linea per i dettagli e per seguirla.</string>

@@ -238,10 +238,12 @@ class ScreenshotTest {
         save(File(System.getProperty("screenshots")!!, "12f-metro-closed-it.png"))
     }
 
-    private fun metroStrike() = shoot("12e-metro-strike-it", dark = true) {
+    @Test fun metroStrikeLight() = metroStrike("12g-metro-strike-light", false)
+
+    private fun metroStrike(file: String = "12e-metro-strike-it", dark: Boolean = true) = shoot(file, dark) {
         val html = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
             .replace(Regex("Circolazione rallentata\\s*"), "Regolare")
-            .replace(Regex("(_lb_M5_Stato\"[^>]*>)Regolare"), "$1Chiusa")
+            .replace(Regex("(_lb_M[35]_Stato\"[^>]*>)Regolare"), "$1Chiusa")
             .replace(Regex("Messaggio\"> <td colspan=\"2\">.*?</td>", RegexOption.DOT_MATCHES_ALL), "Messaggio\"> <td colspan=\"2\"> </td>")
         io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(false, html, "atm/alerts_strike.json"), true, 40f,
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })

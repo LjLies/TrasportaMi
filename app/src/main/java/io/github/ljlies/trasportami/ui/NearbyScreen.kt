@@ -444,38 +444,32 @@ private fun metroTrouble(report: io.github.ljlies.trasportami.realtime.MetroRepo
 
 /**
  * Only when a metro line isn't running normally: that line, its status and ATM's message. ATM's
- * board can say so before the status table does ("M1, M2 e M3 chiudono alle 18"): the lines
- * its notices name are listed too, as a notice, with the notice's text.
+ * board can say so before the status table does ("M1, M2 e M3 chiudono alle 18"): its notices
+ * about the metro are shown as they are, unless the table has ATM's own message, which says the
+ * same (the board is written alongside it).
  */
 @Composable
 private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport?, board: io.github.ljlies.trasportami.realtime.AlertBoard?) {
     val ok = io.github.ljlies.trasportami.realtime.Severity.OK
     val troubled = report?.lines.orEmpty().filter { it.severity != ok }
-    val notices = board?.metro.orEmpty()
-    val noticed = notices.flatMap { it.metroLines }.distinct().sorted().filter { l -> troubled.none { it.line.equals(l, true) } }
-    if (troubled.isEmpty() && noticed.isEmpty()) return
-    val worst = (troubled.map { it.severity } + if (noticed.isEmpty()) emptyList() else listOf(io.github.ljlies.trasportami.realtime.Severity.WARN)).max()
+    val message = report?.message?.takeIf { troubled.isNotEmpty() }
+    val notices = if (message != null) emptyList() else board?.metro.orEmpty()
+    if (troubled.isEmpty() && notices.isEmpty()) return
+    val worst = (troubled.map { it.severity } + if (notices.isEmpty()) emptyList() else listOf(io.github.ljlies.trasportami.realtime.Severity.WARN)).max()
     val (bg, fg) = severityColors(worst)
-    // One row per status, with the pills of the lines in it ("M1 M2 M3 Chiusa"); a status
-    // for one direction keeps a row of its own
-    val rows = mutableListOf<Pair<List<String>, String>>()
-    val whole = mutableMapOf<String, MutableList<String>>()
-    for (l in troubled) for (d in l.directions.filter { it.severity != ok }) {
-        val status = statusText(d.text).replaceFirstChar { it.uppercase() }
-        if (d.label.isEmpty()) whole.getOrPut(status) { mutableListOf<String>().also { rows += it to status } } += l.line
-        else rows += listOf(l.line) to "→ ${d.label}  $status"
-    }
-    if (noticed.isNotEmpty()) rows += noticed to stringResource(R.string.metro_board_notice)
     SoftCard(container = bg) {
-        for ((lines, text) in rows) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            for (l in lines) {
-                LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, l, "", Mode.METRO, null))
-                Spacer(Modifier.width(6.dp))
+        // One row per line, so the status needn't agree with several ("Chiusa", not "Chiuse")
+        for (l in troubled) for (d in l.directions.filter { it.severity != ok }) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, l.line, "", Mode.METRO, null))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    (if (d.label.isEmpty()) "" else "→ ${d.label}  ") + statusText(d.text).replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.titleSmall, color = fg, modifier = Modifier.weight(1f),
+                )
             }
-            Spacer(Modifier.width(4.dp))
-            Text(text, style = MaterialTheme.typography.titleSmall, color = fg, modifier = Modifier.weight(1f))
         }
-        report?.message?.takeIf { troubled.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = fg) }
+        message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = fg) }
         for (n in notices) BoardNote(n.text, color = fg)
     }
 }
