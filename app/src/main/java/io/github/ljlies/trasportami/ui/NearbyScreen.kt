@@ -590,7 +590,7 @@ fun LineBadge(line: Line) {
         line.mode == Mode.METRO -> when (line.short.uppercase()) {
             "M1" -> Color(0xFFF2B8B5) to Color(0xFF5C1A16)
             "M2" -> Color(0xFFBFE3B4) to Color(0xFF173B12)
-            "M3" -> Color(0xFFF6E3A1) to Color(0xFF453500)
+            "M3" -> Color(0xFFF0D483) to Color(0xFF453500)
             "M4" -> Color(0xFFB9CCF2) to Color(0xFF13285A)
             "M5" -> Color(0xFFD9C6EA) to Color(0xFF3A2352)
             else -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
