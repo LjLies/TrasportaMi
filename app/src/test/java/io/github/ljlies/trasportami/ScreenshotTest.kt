@@ -249,6 +249,17 @@ class ScreenshotTest {
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
     }
 
+    /** The board's notices, as in its dialog: every mark an icon in the same style. */
+    @Test fun boardNotes() = shoot("16-board-notes") {
+        val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText())!!
+        val strike = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts_strike.json")!!.readText())!!
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
+            for (i in b.items + strike.items) io.github.ljlies.trasportami.ui.BoardNote(i.text,
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+        }
+    }
+
     private fun linesState(): io.github.ljlies.trasportami.ui.LinesState {
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
         val homepage = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()

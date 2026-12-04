@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +22,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Construction
+import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.outlined.Elevator
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocalParking
+import androidx.compose.material.icons.outlined.Subway
+import androidx.compose.material.icons.outlined.Traffic
+import androidx.compose.material.icons.outlined.Train
+import androidx.compose.material.icons.outlined.Tram
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -43,7 +53,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.ljlies.trasportami.R
 import io.github.ljlies.trasportami.realtime.AppLanguage
 import io.github.ljlies.trasportami.realtime.AtmAlerts
@@ -54,8 +63,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * A notice from ATM's board: short, always shown. Like the articles' calendar, it has a mark
- * in a slot of its own: ATM's emoji when it gave one (on the notice or on its heading), else a
- * quiet "i" (the ℹ️ that stands in for it in notifications isn't shown here).
+ * in a slot of its own: ATM's emoji (on the notice or on its heading) drawn as the matching
+ * icon, so that every mark is in the same quiet style; a plain "i" when there's no emoji, or
+ * one we have no icon for. Notifications keep ATM's emoji.
  */
 @Composable
 fun BoardNote(
@@ -68,16 +78,31 @@ fun BoardNote(
     val emoji = if (text.startsWith(AtmAlerts.DEFAULT_EMOJI)) AtmAlerts.DEFAULT_EMOJI else AtmAlerts.leadingEmoji(text)
     val body = if (emoji == null) text else text.removePrefix(emoji).trimStart()
     Row(modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) {
-            if (emoji == null || emoji == AtmAlerts.DEFAULT_EMOJI) Icon(
-                Icons.Outlined.Info, contentDescription = null, tint = color.copy(alpha = 0.7f),
-                modifier = Modifier.size(16.dp).padding(top = 1.dp),
-            ) else Text(emoji, style = style.copy(fontSize = 12.sp))
-        }
+        Icon(
+            boardIcon(emoji), contentDescription = null, tint = color.copy(alpha = 0.7f),
+            modifier = Modifier.size(16.dp).padding(top = 1.dp),
+        )
         Spacer(Modifier.width(6.dp))
         Text(body, style = style, color = color, modifier = Modifier.weight(1f))
     }
 }
+
+/** The icon for the emoji ATM starts a notice with. */
+private fun boardIcon(emoji: String?): androidx.compose.ui.graphics.vector.ImageVector =
+    when (emoji?.codePointAt(0)) {
+        0x1F6A6, 0x1F6A5 -> Icons.Outlined.Traffic              // 🚦 🚥
+        0x1F6A7 -> Icons.Outlined.Construction                   // 🚧
+        0x1F17F -> Icons.Outlined.LocalParking                   // 🅿️
+        0x26A0 -> Icons.Outlined.WarningAmber                    // ⚠️
+        0x1F687, 0x1F689, 0x24C2 -> Icons.Outlined.Subway        // 🚇 Ⓜ️
+        0x1F68B, 0x1F68A -> Icons.Outlined.Tram         // 🚋 🚊
+        0x1F68C, 0x1F68D, 0x1F68E -> Icons.Outlined.DirectionsBus // 🚌 🚍 🚎
+        0x1F686, 0x1F683 -> Icons.Outlined.Train                 // 🚆
+        0x1F6D7 -> Icons.Outlined.Elevator                       // 🛗
+        0x26D4, 0x1F6AB -> Icons.Outlined.Block                  // ⛔ 🚫
+        0x1F4E2, 0x1F4E3 -> Icons.Outlined.Campaign              // 📢
+        else -> Icons.Outlined.Info
+    }
 
 /**
  * An article about a change to a line's service: one line with its title, unfolding in place
