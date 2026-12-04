@@ -37,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -173,10 +174,14 @@ class LinesViewModel(app: Application) : AndroidViewModel(app) {
 fun LinesScreen(vm: LinesViewModel, onSettings: () -> Unit, insets: WindowInsets) {
     val state by vm.state.collectAsState()
     // Fresh while on screen: the board changes by the minute
+    // (only while seen: not with the app in the background or the screen off)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) {
-        while (true) {
-            vm.refresh()
-            delay(120_000)
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                vm.refresh()
+                delay(120_000)
+            }
         }
     }
     // An unstarred line stays (to star it again after a slip) until the pane is left
