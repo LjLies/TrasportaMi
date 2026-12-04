@@ -62,6 +62,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -106,11 +107,20 @@ fun TicketScreen(tickets: TicketViewModel, nfcEnabled: Boolean?, onSettings: () 
     val settings = remember { Settings(context) }
     var reminderOn by remember { mutableStateOf(settings.reminderEnabled) }
     var now by remember { mutableStateOf(Instant.now()) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) {
-        while (true) {
-            now = Instant.now()
-            delay(1000)
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                now = Instant.now()
+                delay(1000)
+            }
         }
+    }
+    // The journey's line news is fetched only while this screen is seen (the background
+    // check looks after notifications)
+    androidx.lifecycle.compose.LifecycleStartEffect(Unit) {
+        tickets.setVisible(true)
+        onStopOrDispose { tickets.setVisible(false) }
     }
 
     // Ask for the notification permission the first time a scan has something to remind about

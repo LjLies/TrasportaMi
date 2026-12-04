@@ -62,6 +62,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -128,12 +129,14 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
         return
     }
 
-    DisposableEffect(hasPermission) {
+    // Location, live times and the compass only while the screen is actually seen: a
+    // composition outlives the app going to the background or the screen turning off
+    androidx.lifecycle.compose.LifecycleStartEffect(hasPermission) {
         if (hasPermission) vm.start()
-        onDispose { vm.stop() }
+        onStopOrDispose { vm.stop() }
     }
     val state by vm.state.collectAsState()
-    val heading by remember { Compass.headings(context) }.collectAsState(initial = null)
+    val heading by remember { Compass.headings(context) }.collectAsStateWithLifecycle(initialValue = null)
     val declination = remember(state.location?.latitude?.roundToInt(), state.location?.longitude?.roundToInt()) {
         state.location?.let { Compass.declination(it) } ?: 0f
     }
