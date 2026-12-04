@@ -156,15 +156,15 @@ class ScreenshotTest {
     }
 
     /** Around Domodossola on a weekday evening, with made-up live times. */
-    private fun nearbyState(soonest: Boolean): io.github.ljlies.trasportami.nearby.NearbyState {
+    private fun nearbyState(soonest: Boolean, homepageHtml: String? = null, alertsFile: String = "atm/alerts.json"): io.github.ljlies.trasportami.nearby.NearbyState {
         val app = RuntimeEnvironment.getApplication()
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
         val now = java.time.ZonedDateTime.of(2026, 11, 25, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
         val lat = 45.4806; val lon = 9.1628
-        val homepage = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
+        val homepage = homepageHtml ?: javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
         val report = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(homepage)!!
         val changes = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(homepage)
-        val alerts = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText())
+        val alerts = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource(alertsFile)!!.readText())
         val metro = report.lines
         val loc = android.location.Location("test").apply { latitude = lat; longitude = lon }
         val views = db.stopsNear(lat, lon, 700.0).filter { it.mode != io.github.ljlies.trasportami.transit.Mode.BUS || it.code in setOf("12110", "12111", "11040") }
@@ -184,7 +184,7 @@ class ScreenshotTest {
                     io.github.ljlies.trasportami.nearby.Departures.rows(s, lines, now, atm, if (sched.isEmpty()) null else board, sched, metro, alerts, changes),
                     io.github.ljlies.trasportami.nearby.Live.OK)
             }.filter { it.rows.isNotEmpty() }
-        return io.github.ljlies.trasportami.nearby.NearbyState(loc, if (soonest) views.sortedBy { it.soonest } else views.sortedBy { it.distanceM }, soonest, 1, metro = report)
+        return io.github.ljlies.trasportami.nearby.NearbyState(loc, if (soonest) views.sortedBy { it.soonest } else views.sortedBy { it.distanceM }, soonest, 1, metro = report, alerts = alerts)
     }
 
     private fun nearby(file: String, soonest: Boolean, dark: Boolean = false) = shoot(file, dark) {
@@ -223,6 +223,27 @@ class ScreenshotTest {
             .replace("Circolazione rallentata", "Regolare").replace(Regex("Messaggio\"> <td colspan=\"2\">.*?</td>", RegexOption.DOT_MATCHES_ALL), "Messaggio\"> <td colspan=\"2\"> </td>")
         val st = nearbyState(false)
         io.github.ljlies.trasportami.ui.NearbyScaffold(st.copy(metro = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(html)), true, 40f,
+            androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+    }
+
+    /** A strike: the board says M1–M3 close, the status table has only caught up on M5 (made up). */
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun metroStrikeItalian() {
+        metroStrike()
+        // ...and the closed line's rows, further down: not running, no wait
+        compose.mainClock.autoAdvance = true
+        compose.onNode(androidx.compose.ui.test.hasScrollAction())
+            .performScrollToNode(androidx.compose.ui.test.hasText("non in servizio"))
+        compose.waitForIdle()
+        save(File(System.getProperty("screenshots")!!, "12f-metro-closed-it.png"))
+    }
+
+    private fun metroStrike() = shoot("12e-metro-strike-it", dark = true) {
+        val html = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
+            .replace(Regex("Circolazione rallentata\\s*"), "Regolare")
+            .replace(Regex("(_lb_M5_Stato\"[^>]*>)Regolare"), "$1Chiusa")
+            .replace(Regex("Messaggio\"> <td colspan=\"2\">.*?</td>", RegexOption.DOT_MATCHES_ALL), "Messaggio\"> <td colspan=\"2\"> </td>")
+        io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(false, html, "atm/alerts_strike.json"), true, 40f,
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
     }
 

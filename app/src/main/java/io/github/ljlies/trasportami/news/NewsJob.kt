@@ -82,9 +82,13 @@ object NewsCheck {
             if (m == "off" && mine.none { c.concerns(it) }) continue
             out += NewsItem(c.key, "📅 " + c.text, onWatched, c.url, NewsItem.Kind.CHANGE, c.title)
         }
+        val metroNotices = board?.metro.orEmpty()
         for (item in board?.items.orEmpty()) {
             val onWatched = item.lines.any { it in watched }
-            val wanted = item.lines.any { it in mine } || m == "all" || (m == "board" && !item.isParking)
+            // "Important" also has the board's notices on how the metro runs (closures often
+            // come there before the status table has them)
+            val wanted = item.lines.any { it in mine } || m == "all" || (m == "board" && !item.isParking) ||
+                (m == "important" && item in metroNotices)
             if (!wanted) continue
             out += NewsItem("alert:${item.key}", item.text, onWatched)
         }
@@ -225,7 +229,8 @@ class NewsJob : JobService() {
             if (!notificationsOn(context)) return
             val needsHome = !quick || watched.any { it.matches(Regex("M[1-5]")) }
             val home = if (needsHome) AtmHomepage.fetch(0) else null
-            val wantsBoard = mode == "board" || mode == "all" || watched.isNotEmpty() || favorites.isNotEmpty()
+            // Small; "important" looks in it for the metro too
+            val wantsBoard = mode != "off" || watched.isNotEmpty() || favorites.isNotEmpty()
             val board = if (wantsBoard) AtmAlerts.fetch(0) else null
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(
                 "news_last",

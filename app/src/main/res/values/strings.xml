@@ -171,6 +171,10 @@
     <string name="wait_minutes">%1$d min</string>
     <string name="wait_arriving">arriving</string>
     <string name="wait_cancelled">cancelled</string>
+    <string name="wait_no_service">not running</string>
+    <string name="board_mine">Your lines</string>
+    <string name="board_other">Other notices</string>
+    <string name="metro_board_notice">ATM notice</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
     <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · calendar: change to the service, tap to read it. Tap a line for details and to follow it.</string>

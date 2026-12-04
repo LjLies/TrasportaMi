@@ -172,9 +172,25 @@ fun BoardDialog(onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.diag_board)) },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val items = board?.items.orEmpty().sortedBy { i -> if (i.lines.any { it in mine }) 0 else 1 }
+                val items = board?.items.orEmpty()
+                val yours = items.filter { i -> i.lines.any { it in mine } }
                 when {
-                    items.isNotEmpty() -> for (i in items) Text(i.text, style = MaterialTheme.typography.bodyMedium)
+                    items.isNotEmpty() -> {
+                        board?.title?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                        if (yours.isNotEmpty()) {
+                            BoardHeading(stringResource(R.string.board_mine))
+                            for (i in yours) Text(i.text, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        // The rest in ATM's order, under ATM's headings
+                        val rest = items - yours.toSet()
+                        if (yours.isNotEmpty() && rest.firstOrNull()?.section == null && rest.isNotEmpty()) BoardHeading(stringResource(R.string.board_other))
+                        var section: String? = null
+                        for (i in rest) {
+                            if (i.section != null && i.section != section) BoardHeading(i.section)
+                            section = i.section
+                            Text(i.text, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                     loading -> CircularProgressIndicator(Modifier.size(24.dp))
                     board != null -> Text(stringResource(R.string.board_empty), style = MaterialTheme.typography.bodyMedium)
                     else -> Text(stringResource(R.string.notice_unavailable), style = MaterialTheme.typography.bodyMedium)
@@ -183,3 +199,9 @@ fun BoardDialog(onDismiss: () -> Unit) {
         },
     )
 }
+
+@Composable
+private fun BoardHeading(text: String) = Text(
+    text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.padding(top = 6.dp),
+)

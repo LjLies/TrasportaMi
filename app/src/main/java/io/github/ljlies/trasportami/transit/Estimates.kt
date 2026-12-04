@@ -37,6 +37,8 @@ data class Estimate(
     val cancelled: Boolean = false,
     /** No service in the current hour: the average applies from [clock]. */
     val laterService: Boolean = false,
+    /** The line isn't running (a metro line ATM says is closed): no wait to show. */
+    val noService: Boolean = false,
 )
 
 /** One line towards one destination at a stop, with its next departures. */
@@ -57,6 +59,7 @@ data class DepartureRow(
      * they get there.
      */
     fun catchable(walkMin: Double): Estimate? {
+        if (estimates.any { it.noService }) return null
         estimates.filter { !it.cancelled && it.kind != Kind.AVERAGE }.firstOrNull { it.inMinutes >= walkMin }?.let { return it }
         val avg = estimates.firstOrNull { it.kind == Kind.AVERAGE }
         if (avg != null) {
