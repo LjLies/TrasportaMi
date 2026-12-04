@@ -57,6 +57,19 @@ object MetroStatus {
         }
     }
 
+    /** Whether a line is a metro line (M1…M5). */
+    fun isMetro(line: String) = Regex("M[1-5]", RegexOption.IGNORE_CASE).matches(line)
+
+    /**
+     * Whether a status means the line isn't running at all ("Chiusa", "Sospesa"), as opposed to
+     * running in part ("Sospesa tra Cadorna e Lotto"), slowly, or closing later ("Chiusura
+     * anticipata"): only the plain words count.
+     */
+    fun closed(text: String): Boolean = text.lowercase().trim().trimEnd('.', '!') in setOf(
+        "chiusa", "chiuso", "linea chiusa", "sospesa", "sospeso", "interrotta", "interrotto", "non in servizio",
+        "closed", "line closed", "suspended", "not running", "out of service",
+    )
+
     private val STATUS = Regex("""_lb_(M\d)_Stato"[^>]*>(.*?)</""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
     private val MESSAGE = Regex("""StatusLinee_Messaggio"[^>]*>\s*<td[^>]*>(.*?)</td>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 

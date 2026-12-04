@@ -5,6 +5,7 @@ package io.github.ljlies.trasportami.nearby
 
 import io.github.ljlies.trasportami.realtime.AtmWait
 import io.github.ljlies.trasportami.realtime.MetroLine
+import io.github.ljlies.trasportami.realtime.MetroStatus
 import io.github.ljlies.trasportami.realtime.Severity
 import io.github.ljlies.trasportami.realtime.TrainBoardEntry
 import io.github.ljlies.trasportami.transit.DepartureRow
@@ -26,6 +27,9 @@ object Departures {
     /** How far ahead train departures are listed. */
     const val TRAIN_WINDOW_MIN = 90
 
+    /** Where a line that isn't running sorts: after everything that is. */
+    const val NO_SERVICE_MIN = 100_000.0
+
     fun rows(
         stop: Stop,
         lines: List<StopLine>,
@@ -43,6 +47,10 @@ object Departures {
             val status = metro?.firstOrNull { it.line.equals(sl.line.short, ignoreCase = true) }
                 ?.towards(sl.headsign, others)?.takeIf { it.severity != Severity.OK }
             Schedules.average(sl, now)?.let { e ->
+                // A closed line has no wait at all: listed last, as not running
+                if (status != null && MetroStatus.closed(status.text)) return@let DepartureRow(
+                    sl.line, sl.headsign, listOf(Estimate(NO_SERVICE_MIN, Kind.AVERAGE, noService = true)), null, status = status,
+                )
                 // A disrupted line runs less often than the timetable: count on twice the wait
                 val f = if (status != null) 2.0 else 1.0
                 val est = e.copy(inMinutes = e.inMinutes * f, headwayMin = e.headwayMin?.times(f))

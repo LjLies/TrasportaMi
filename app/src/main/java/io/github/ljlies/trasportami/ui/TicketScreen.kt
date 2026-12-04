@@ -398,7 +398,7 @@ private fun LineNewsCard(n: io.github.ljlies.trasportami.ticket.LineNews) {
         Text(stringResource(R.string.line_news_title, n.lines.joinToString(", ")), style = MaterialTheme.typography.titleSmall, color = fg)
         if (calm) Text(stringResource(R.string.line_news_none), style = MaterialTheme.typography.bodySmall, color = fg)
         for ((line, d) in n.metro) Text("$line: ${statusText(d.text)}", style = MaterialTheme.typography.bodyMedium, color = fg, fontWeight = FontWeight.SemiBold)
-        for (i in n.items) Text(i.text, style = MaterialTheme.typography.bodySmall, color = fg)
+        for (i in n.items) BoardNote(i.text, color = fg)
         for (c in n.changes) ArticleEntry(io.github.ljlies.trasportami.realtime.Bulletin(c.text, "", c.url))
     }
 }

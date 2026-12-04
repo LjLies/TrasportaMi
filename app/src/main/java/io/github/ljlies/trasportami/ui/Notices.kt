@@ -22,6 +22,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Construction
+import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.outlined.Elevator
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocalParking
+import androidx.compose.material.icons.outlined.Subway
+import androidx.compose.material.icons.outlined.Traffic
+import androidx.compose.material.icons.outlined.Train
+import androidx.compose.material.icons.outlined.Tram
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -43,19 +55,57 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.ljlies.trasportami.R
 import io.github.ljlies.trasportami.realtime.AppLanguage
+import io.github.ljlies.trasportami.realtime.AtmAlerts
 import io.github.ljlies.trasportami.realtime.Bulletin
 import io.github.ljlies.trasportami.realtime.InfoTraffico
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A notice from ATM's board under a line: short, always shown, with ATM's own emoji. */
+/**
+ * A notice from ATM's board: short, always shown. Like the articles' calendar, it has a mark
+ * in a slot of its own: ATM's emoji (on the notice or on its heading) drawn as the matching
+ * icon, so that every mark is in the same quiet style; a plain "i" when there's no emoji, or
+ * one we have no icon for. Notifications keep ATM's emoji.
+ */
 @Composable
-fun BoardNote(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
-    )
+fun BoardNote(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    // ℹ️ counts as a letter for Unicode: looked for by itself
+    val emoji = if (text.startsWith(AtmAlerts.DEFAULT_EMOJI)) AtmAlerts.DEFAULT_EMOJI else AtmAlerts.leadingEmoji(text)
+    val body = if (emoji == null) text else text.removePrefix(emoji).trimStart()
+    Row(modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
+        Icon(
+            boardIcon(emoji), contentDescription = null, tint = color.copy(alpha = 0.7f),
+            modifier = Modifier.size(16.dp).padding(top = 1.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(body, style = style, color = color, modifier = Modifier.weight(1f))
+    }
 }
+
+/** Whether the app draws [emoji] as an icon of its own (not the fallback "i"). */
+fun hasBoardIcon(emoji: String): Boolean = boardIcon(emoji) != Icons.Outlined.Info
+
+/** The icon for the emoji ATM starts a notice with. */
+private fun boardIcon(emoji: String?): androidx.compose.ui.graphics.vector.ImageVector =
+    when (emoji?.codePointAt(0)) {
+        0x1F6A6, 0x1F6A5 -> Icons.Outlined.Traffic              // 🚦 🚥
+        0x1F6A7 -> Icons.Outlined.Construction                   // 🚧
+        0x1F17F -> Icons.Outlined.LocalParking                   // 🅿️
+        0x26A0 -> Icons.Outlined.WarningAmber                    // ⚠️
+        0x1F687, 0x1F689, 0x24C2 -> Icons.Outlined.Subway        // 🚇 Ⓜ️
+        0x1F68B, 0x1F68A -> Icons.Outlined.Tram         // 🚋 🚊
+        0x1F68C, 0x1F68D, 0x1F68E -> Icons.Outlined.DirectionsBus // 🚌 🚍 🚎
+        0x1F686, 0x1F683 -> Icons.Outlined.Train                 // 🚆
+        0x1F6D7 -> Icons.Outlined.Elevator                       // 🛗
+        0x26D4, 0x1F6AB -> Icons.Outlined.Block                  // ⛔ 🚫
+        0x1F4E2, 0x1F4E3 -> Icons.Outlined.Campaign              // 📢
+        else -> Icons.Outlined.Info
+    }
 
 /**
  * An article about a change to a line's service: one line with its title, unfolding in place
@@ -172,9 +222,25 @@ fun BoardDialog(onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.diag_board)) },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val items = board?.items.orEmpty().sortedBy { i -> if (i.lines.any { it in mine }) 0 else 1 }
+                val items = board?.items.orEmpty()
+                val yours = items.filter { i -> i.lines.any { it in mine } }
                 when {
-                    items.isNotEmpty() -> for (i in items) Text(i.text, style = MaterialTheme.typography.bodyMedium)
+                    items.isNotEmpty() -> {
+                        board?.title?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                        if (yours.isNotEmpty()) {
+                            BoardHeading(stringResource(R.string.board_mine))
+                            for (i in yours) BoardNote(i.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        // The rest in ATM's order, under ATM's headings
+                        val rest = items - yours.toSet()
+                        if (yours.isNotEmpty() && rest.firstOrNull()?.section == null && rest.isNotEmpty()) BoardHeading(stringResource(R.string.board_other))
+                        var section: String? = null
+                        for (i in rest) {
+                            if (i.section != null && i.section != section) BoardHeading(i.section)
+                            section = i.section
+                            BoardNote(i.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
                     loading -> CircularProgressIndicator(Modifier.size(24.dp))
                     board != null -> Text(stringResource(R.string.board_empty), style = MaterialTheme.typography.bodyMedium)
                     else -> Text(stringResource(R.string.notice_unavailable), style = MaterialTheme.typography.bodyMedium)
@@ -183,3 +249,9 @@ fun BoardDialog(onDismiss: () -> Unit) {
         },
     )
 }
+
+@Composable
+private fun BoardHeading(text: String) = Text(
+    text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.padding(top = 6.dp),
+)

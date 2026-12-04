@@ -245,11 +245,18 @@ class NearbyTest {
         assertTrue(b.items.none { it.text.trim('-', ' ', '\u00a0').isEmpty() })
         assertEquals(setOf("92"), b.items.first { it.text.contains("Filobus 92") }.lines)
         assertEquals(setOf("2", "14", "19", "B16"), b.items.first { it.text.contains("Linee") }.lines)
-        assertEquals(setOf("4"), b.items.first { it.text.startsWith("Tram 4") }.lines)
+        assertEquals(setOf("4"), b.items.first { it.text.contains("Tram 4") }.lines)
         assertEquals(setOf("90", "91"), b.items.first { it.text.contains("90/91") }.lines)
-        assertEquals(setOf("M2"), b.items.first { it.text.startsWith("M2") }.lines)
+        assertEquals(setOf("M2"), b.items.first { it.text.contains("M2.") }.lines)
+        // Items under "🚧 Cantieri:" take its emoji; the key stays ATM's text's
+        val tram4 = b.items.first { it.text.contains("Tram 4") }
+        assertEquals("🚧 Tram 4. È sostituito dal bus B4 tra Niguarda e Parco Nord (fermate dei bus).", tram4.text)
+        assertEquals(tram4.original.hashCode().toUInt().toString(16), tram4.key)
+        assertTrue(b.items.first { it.text.contains("Filobus 92") }.text.startsWith("🚦Filobus"))
+        // A lift out of order isn't news about the metro running
+        assertTrue(b.metro.isEmpty())
         assertTrue(b.items.first { it.text.contains("parcheggi") }.lines.isEmpty())
-        assertTrue(b.items.first { it.text.startsWith("Tram 4") }.text.contains("È sostituito"))
+        assertTrue(tram4.text.contains("È sostituito"))
         assertEquals(1, b.forLine("19").size)
         assertEquals("È à é ’ ' \uD83D\uDEA6", GiroMilano.decodeEntities("&Egrave; &agrave; &eacute; &rsquo; &#39; &#x1F6A6;"))
         // On the nearby rows of line 19
@@ -264,6 +271,39 @@ class NearbyTest {
         val article = both.notices.single { !it.board }
         assertEquals("Tram 19: deviazione", article.title)
         assertNotNull(article.url)
+    }
+
+    @Test
+    fun boardSectionsAndMetroClosures() {
+        // A strike: ":: Metropolitane" headings, items with no emoji of their own
+        val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts_strike.json")!!.readText())!!
+        assertTrue(b.items.none { it.text.contains("::") || it.text.trim('-', ' ', '\u00a0').isEmpty() })
+        val closed = b.items.first { it.text.contains("sono chiuse") }
+        assertEquals("ℹ️ M1, M2 e M3 sono chiuse", closed.text)
+        assertEquals("Metropolitane", closed.section)
+        assertEquals(setOf("M1", "M2", "M3"), closed.lines)
+        assertEquals("Linee di superficie", b.items.first { it.text.contains("Tram, bus") }.section)
+        // "Dopo l'1" is after 1 am, not tram 1
+        assertTrue(b.items.first { it.text.contains("Dopo l") }.lines.isEmpty())
+        // The metro lines the board talks about, M4 and M5 "staying open" included
+        assertEquals(setOf("M1", "M2", "M3", "M4", "M5"), b.metro.flatMap { it.metroLines }.toSet())
+        // "Important" tells them even when the status table says nothing yet
+        val imp = io.github.ljlies.trasportami.news.NewsCheck.relevant("important", emptySet(), null, null, b)
+        assertEquals(2, imp.size)
+        assertEquals("", io.github.ljlies.trasportami.realtime.AtmAlerts.leadingEmoji("x") ?: "")
+        assertEquals("🅿️", io.github.ljlies.trasportami.realtime.AtmAlerts.leadingEmoji("🅿️ I parcheggi"))
+        // Closed means not running; closing early or in part doesn't
+        val ms = io.github.ljlies.trasportami.realtime.MetroStatus
+        assertTrue(ms.closed("Chiusa")); assertTrue(ms.closed("Sospesa")); assertTrue(ms.closed("Closed"))
+        assertFalse(ms.closed("Chiusura anticipata")); assertFalse(ms.closed("Sospesa tra Cadorna e Lotto")); assertFalse(ms.closed("Rallentata"))
+        // A closed metro line's rows: no wait, after the rest
+        val db = TransitDb.get(RuntimeEnvironment.getApplication())
+        val stop = db.stopsNear(45.4806, 9.1628, 2000.0).first { s -> s.mode and io.github.ljlies.trasportami.transit.Mode.METRO != 0 }
+        val line = db.linesAt(stop).first().line.short
+        val m = listOf(io.github.ljlies.trasportami.realtime.MetroLine(line, listOf(io.github.ljlies.trasportami.realtime.MetroDirection("", "Chiusa"))))
+        val rows = Departures.rows(stop, db.linesAt(stop), wednesday, metro = m).filter { it.line.short == line }
+        assertTrue(rows.isNotEmpty())
+        assertTrue(rows.all { r -> r.estimates.single().noService && r.headwayMin == null && r.catchable(5.0) == null })
     }
 
     @Test
