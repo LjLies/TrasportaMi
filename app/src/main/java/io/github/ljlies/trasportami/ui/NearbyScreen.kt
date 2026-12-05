@@ -409,33 +409,20 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
                     Spacer(Modifier.width(6.dp))
                     StatusPill(it.severity, statusText(it.text), Modifier.weight(1f, fill = false))
                 }
-                // Trenord's words don't fit on a row: a mark, explained by the headline under
-                // the row and by the details
-                r.trainStatus?.let {
-                    Spacer(Modifier.width(6.dp))
-                    TrainStatusMark(it)
-                }
             }
             Spacer(Modifier.width(8.dp))
             WaitText(first, if (reachable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)
         }
         // On a line of its own, so as not to take the destination's room
         if (!reachable && catchable != null) Text(
-            stringResource(R.string.reachable_on_foot, catchString(catchable)), style = MaterialTheme.typography.labelSmall,
+            catchString(catchable), style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End,
             modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
-/** A train line not running normally, on a departure row: a warning mark in the status's colours. */
-@Composable
-private fun TrainStatusMark(n: io.github.ljlies.trasportami.realtime.TrenordNotice) {
-    val (bg, fg) = severityColors(n.severity)
-    Box(Modifier.background(bg, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp)) {
-        Icon(Icons.Outlined.WarningAmber, trainStatusText(n), tint = fg, modifier = Modifier.size(14.dp))
-    }
-}
+
 
 /** ATM's wording of a status, in the app's language where it's a known one. */
 @Composable
@@ -536,11 +523,6 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
         r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
             if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
             else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
-        // A train line's status in words, as for the metro (the row only has a mark), and
-        // Trenord's reasons, whether or not they're shown under another row of the station
-        r.trainStatus?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
-            stringResource(R.string.metro_line_status, r.line.short, trainStatusText(it)), "")) }
-        for (n in r.trainNotices.filter { it.disruption }) TrainNotice(n, compact = true)
         val trains = r.estimates.filter { it.kind == Kind.TRAIN }
         for (t in trains.take(4)) {
             val parts = listOfNotNull(
@@ -604,15 +586,18 @@ private fun waitString(e: Estimate): String = when {
 }
 
 /**
- * When the first departure one can still catch leaves: "in 15 min"; a train at its expected
- * time, then as timetabled ("18:01 (17:24 +37′)": 17:24 alone would read as long gone).
+ * The first departure one can still make on foot: "in time for the one in 15 min"; a train by
+ * its time, the expected one first when late ("the 18:01 (17:24 +37′)": 17:24 alone would
+ * read as long gone).
  */
 @Composable
-private fun catchString(e: Estimate): String = when {
-    e.kind == Kind.LIVE && !e.arriving && e.inMinutes >= 0.5 -> stringResource(R.string.wait_in_minutes, e.inMinutes.roundToInt())
-    e.kind == Kind.TRAIN && (e.delayMin ?: 0) > 0 && e.clock != null ->
-        CLOCK.format(e.clock.plusMinutes(e.delayMin!!.toLong())) + " (" + waitString(e) + ")"
-    else -> waitString(e)
+private fun catchString(e: Estimate): String {
+    val clock = e.clock
+    if (e.kind != Kind.TRAIN || clock == null) return stringResource(R.string.catch_in, waitString(e))
+    val expected = clock.plusMinutes((e.delayMin ?: 0).toLong())
+    val text = CLOCK.format(expected) + if ((e.delayMin ?: 0) > 0) " (" + waitString(e) + ")" else ""
+    // Italian: "delle 18:31", but "dell'1:05"
+    return stringResource(if (expected.hour == 1) R.string.catch_at_one else R.string.catch_at, text)
 }
 
 @Composable

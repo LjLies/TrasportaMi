@@ -97,12 +97,8 @@ fun TrainNotice(
                     else -> Icons.Outlined.Train
                 },
                 contentDescription = null,
-                tint = when {
-                    color != null -> color.copy(alpha = 0.8f)
-                    n.disruption && n.level >= 3 -> MaterialTheme.colorScheme.error
-                    n.disruption -> MaterialTheme.colorScheme.tertiary
-                    else -> fg.copy(alpha = 0.7f)
-                },
+                // The same quiet marks as ATM's board: the kind of news, not its severity
+                tint = (color ?: fg).copy(alpha = 0.7f),
                 modifier = Modifier.size(16.dp).padding(top = 1.dp),
             )
             Spacer(Modifier.width(6.dp))
