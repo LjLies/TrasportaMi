@@ -1,5 +1,5 @@
-• Notizie Trenord: linee con criticità, scioperi e avvisi nelle stazioni in Vicino a te, linee di treni in Le mie linee (con la stella), e notizie in background facoltative, separate da quelle ATM
-• Le mie linee: un menu per aprire tutta la bacheca ATM e tutte le notizie Trenord
-• Vicino a te: gli avvisi su più linee di una fermata compaiono una volta, in cima alla sua scheda; i tempi scorrono tra un aggiornamento e l'altro; più chiara la prima corsa raggiungibile
-• Bacheca ATM: sezioni, icone al posto delle emoji, chiusure della metro nella scheda della metro, linee chiuse indicate come non in servizio
+• Notizie Trenord: criticità, scioperi e avvisi nelle stazioni, treni in Le mie linee, notizie in background facoltative (separate da ATM)
+• Le mie linee: un menu per tutta la bacheca ATM e le notizie Trenord
+• Vicino a te: avvisi su più linee una volta per fermata; tempi che scorrono tra gli aggiornamenti; prima corsa raggiungibile più chiara
+• Bacheca ATM: sezioni, icone, chiusure della metro nella sua scheda
 • Gesto indietro predittivo
