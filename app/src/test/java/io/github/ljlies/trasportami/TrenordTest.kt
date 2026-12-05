@@ -164,4 +164,18 @@ class TrenordTest {
         assertEquals(setOf("859", "862"), r.notices.single { it.text.startsWith("S3 - Variazioni") }.trains)
         assertEquals(listOf(r16), r.forTrain("663"))
     }
+
+    /** Later that afternoon: the checks are over; updates are timed in their headlines (real). */
+    @Test
+    fun updates() {
+        val r = TrenordNews.parse(res("direttrici_ended.json"), lines)!!
+        // "LINEA RE 51", with a space
+        assertTrue(r.notices.single { it.title == "LINEA RE 51" }.lines.contains("RE51"))
+        assertTrue(r.notices.any { it.title!!.startsWith("AGGIORNAMENTO ORE 17:42: ACCERTAMENTI") })
+        // The time on a line of its own goes with the headline that follows
+        val json = """[{"nome":"D031","descrizione":"SARONNO-MILANO-LODI","news":[{"description":"AGGIORNAMENTO ORE 17:27\n\nCIRCOLAZIONE RALLENTATA PER LE LINEE S3-S4: RITARDI FINO A 30 MINUTI\n\nLa circolazione è rallentata.","date":"2026-12-05T16:27:00.000Z","severity_code":3,"severity_description":"very critical"}]}]"""
+        val n = TrenordNews.parse(json, lines)!!.notices.single()
+        assertEquals("AGGIORNAMENTO ORE 17:27 · CIRCOLAZIONE RALLENTATA PER LE LINEE S3-S4: RITARDI FINO A 30 MINUTI", n.title)
+        assertEquals("La circolazione è rallentata.", n.body)
+    }
 }

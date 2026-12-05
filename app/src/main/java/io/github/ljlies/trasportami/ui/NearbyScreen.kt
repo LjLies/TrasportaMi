@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.LocationOn
@@ -399,37 +400,43 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
     val first = r.estimates.firstOrNull() ?: return
     val catchable = r.catchable(walkMin)
     val reachable = first.kind == Kind.AVERAGE || first.inMinutes >= walkMin
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LineBadge(r.line)
-        Spacer(Modifier.width(10.dp))
-        // Destination, then the notice mark right after it; the times keep the right edge
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                r.headsign, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            r.status?.let {
-                Spacer(Modifier.width(6.dp))
-                StatusPill(it.severity, statusText(it.text))
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            LineBadge(r.line)
+            Spacer(Modifier.width(10.dp))
+            // Destination, then the status right after it; the destination comes first: the
+            // status words give way (shortened, or gone) before it does
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(r.headsign, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                r.status?.let {
+                    Spacer(Modifier.width(6.dp))
+                    StatusPill(it.severity, statusText(it.text), Modifier.weight(1f, fill = false))
+                }
+                // Trenord's words don't fit on a row: a mark, explained by the headline under
+                // the row and by the details
+                r.trainStatus?.let {
+                    Spacer(Modifier.width(6.dp))
+                    TrainStatusMark(it)
+                }
             }
-            r.trainStatus?.let {
-                Spacer(Modifier.width(6.dp))
-                StatusPill(it.severity, trainStatusText(it))
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
+            Spacer(Modifier.width(8.dp))
             WaitText(first, if (reachable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)
-            if (!reachable && catchable != null) {
-                Text(
-                    stringResource(R.string.reachable_on_foot, waitString(catchable)), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
+        // On a line of its own, so as not to take the destination's room
+        if (!reachable && catchable != null) Text(
+            stringResource(R.string.reachable_on_foot, waitString(catchable)), style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** A train line not running normally, on a departure row: a warning mark in the status's colours. */
+@Composable
+private fun TrainStatusMark(n: io.github.ljlies.trasportami.realtime.TrenordNotice) {
+    val (bg, fg) = severityColors(n.severity)
+    Box(Modifier.background(bg, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp)) {
+        Icon(Icons.Outlined.WarningAmber, trainStatusText(n), tint = fg, modifier = Modifier.size(14.dp))
     }
 }
 
@@ -454,11 +461,12 @@ fun severityColors(sev: io.github.ljlies.trasportami.realtime.Severity) = when (
 }
 
 @Composable
-fun StatusPill(sev: io.github.ljlies.trasportami.realtime.Severity, text: String) {
+fun StatusPill(sev: io.github.ljlies.trasportami.realtime.Severity, text: String, modifier: Modifier = Modifier) {
     val (bg, fg) = severityColors(sev)
     Text(
         text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1,
-        modifier = Modifier.background(bg, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.background(bg, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 
@@ -517,7 +525,9 @@ private fun TrainAlert(trouble: List<io.github.ljlies.trasportami.realtime.Treno
                 modifier = Modifier.weight(1f),
             )
         }
-        for (n in trouble) TrainNotice(n, color = fg)
+        // Trenord's texts are long: folded to their headlines, like the rows' (the card mustn't
+        // hide the stops, which are what the pane is for)
+        for (n in trouble) TrainNotice(n, color = fg, compact = true)
     }
 }
 
@@ -555,6 +565,9 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
         r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
             if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
             else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
+        // A train line's status in words, as for the metro (the row only has a mark)
+        r.trainStatus?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
+            stringResource(R.string.metro_line_status, r.line.short, trainStatusText(it)), "")) }
         val trains = r.estimates.filter { it.kind == Kind.TRAIN }
         for (t in trains.take(4)) {
             val parts = listOfNotNull(

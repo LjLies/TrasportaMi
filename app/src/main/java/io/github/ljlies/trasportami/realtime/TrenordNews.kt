@@ -42,10 +42,20 @@ data class TrenordNotice(
     val strike: Boolean get() = STRIKE.containsMatchIn(text)
 
     /** Trenord's headline, when the text starts with one ("CIRCOLAZIONE RALLENTATA PER LE LINEE…", "LINEA S4"). */
-    val title: String? get() = text.substringBefore('\n', "").trim().takeIf { it.isNotEmpty() && it.length <= 160 }
+    val title: String? get() = headline?.first
 
     /** The text after the headline, or all of it. */
-    val body: String get() = if (title == null) text else text.substringAfter('\n').trim()
+    val body: String get() = headline?.second ?: text
+
+    /** An update's time comes on a line of its own ("AGGIORNAMENTO ORE 17:27"): it goes with the headline. */
+    private val headline: Pair<String, String>? get() {
+        val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.size < 2) return null
+        val update = UPDATE.matches(lines[0]) && lines.size >= 3
+        val title = if (update) lines[0] + " · " + lines[1] else lines[0]
+        if (title.length > 200) return null
+        return title to lines.drop(if (update) 2 else 1).joinToString("\n")
+    }
 
     /**
      * The train numbers it names ("i treni R 2960 e 1917"), to match with departures: not the
@@ -57,6 +67,7 @@ data class TrenordNotice(
 
     private companion object {
         val STRIKE = Regex("""(?i)\bscioper""")
+        val UPDATE = Regex("""(?i)aggiornamento( (delle )?ore \d{1,2}[:.]\d{2})?""")
         val TRAIN_NUMBER = Regex("""(?<![\d.,:/\p{L}])\d{4,5}(?![\d.,:/\p{L}])""")
         val TRAIN_BEFORE = Regex("""(?i)(\btren[oi]|\bRE?|\bS\d{1,2})\s+$""")
         /** Trains listed one per line, Ferrovienord's with 3 digits: "- 859 (MILANO CADORNA 16:32 - SARONNO 17:07) cancellato". */
