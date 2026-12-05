@@ -49,6 +49,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     var page by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var metro by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var board by remember { mutableStateOf<AtmProbe.Result?>(null) }
+    var trenord by remember { mutableStateOf<AtmProbe.Result?>(null) }
     var trains by remember { mutableStateOf<List<io.github.ljlies.trasportami.realtime.ViaggiaTreno.Attempt>>(emptyList()) }
     var surveying by remember { mutableStateOf(false) }
     var surveyStep by remember { mutableStateOf("") }
@@ -90,6 +91,13 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     }
                 }) { Text(stringResource(R.string.diag_news_again)) }
             }
+            // Which of ATM's board emoji have been met, and which have no icon here yet
+            val emoji = remember { io.github.ljlies.trasportami.news.NewsJob.emojiSeen(context).sorted() }
+            if (emoji.isNotEmpty()) SoftCard {
+                Text(stringResource(R.string.diag_board_emoji), style = MaterialTheme.typography.titleSmall)
+                Text(emoji.joinToString("  ") { if (hasBoardIcon(it)) it else "$it?" }, style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.diag_board_emoji_hint), style = MaterialTheme.typography.bodySmall)
+            }
             Text(
                 stringResource(R.string.atm_notice), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -103,13 +111,14 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 )
             }
             Button(enabled = !running && stop.isNotEmpty(), onClick = {
-                running = true; plain = null; web = null; page = null; metro = null; board = null; trains = emptyList()
+                running = true; plain = null; web = null; page = null; metro = null; board = null; trenord = null; trains = emptyList()
                 scope.launch {
                     plain = withContext(Dispatchers.IO) { AtmProbe.run(stop) }
                     web = AtmProbe.runWebView(context, stop)
                     page = AtmProbe.runWebViewPage(context, stop)
                     metro = withContext(Dispatchers.IO) { AtmProbe.runMetro() }
                     board = withContext(Dispatchers.IO) { AtmProbe.runBoard() }
+                    trenord = withContext(Dispatchers.IO) { AtmProbe.runTrenord(context.cacheDir) }
                     for (m in io.github.ljlies.trasportami.realtime.ViaggiaTreno.Method.entries) {
                         trains = trains + io.github.ljlies.trasportami.realtime.ViaggiaTreno.attempt(context, m, "S01067")
                     }
@@ -122,6 +131,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             page?.let { ProbeCard(stringResource(R.string.diag_webview_page), it) }
             metro?.let { ProbeCard(stringResource(R.string.diag_metro), it) }
             board?.let { ProbeCard(stringResource(R.string.diag_board), it) }
+            trenord?.let { ProbeCard(stringResource(R.string.diag_trenord), it) }
             for (t in trains) ProbeCard(
                 stringResource(R.string.diag_trains, t.method.name.lowercase()),
                 AtmProbe.Result(t.status ?: if (t.entries != null) 200 else null, null, 0,

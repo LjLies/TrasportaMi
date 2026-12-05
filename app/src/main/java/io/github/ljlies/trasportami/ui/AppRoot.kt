@@ -51,12 +51,15 @@ fun AppRoot(
     onNoticeClosed: () -> Unit = {},
     openBoard: Boolean = false,
     onBoardClosed: () -> Unit = {},
+    openTrenord: Boolean = false,
+    onTrenordClosed: () -> Unit = {},
     openLines: Boolean = false,
     onLinesOpened: () -> Unit = {},
     lines: LinesViewModel? = null,
 ) {
     openNotice?.let { (title, url) -> NoticeDialog(title, url, onNoticeClosed) }
     if (openBoard) BoardDialog(onBoardClosed)
+    if (openTrenord) TrenordDialog(onTrenordClosed)
     var screen by rememberSaveable { mutableStateOf(Screen.MAIN) }
     var tab by rememberSaveable { mutableStateOf(startTab) }
     val ticketState by tickets.state.collectAsState()

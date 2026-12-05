@@ -43,6 +43,8 @@ data class LineNews(
     val metro: List<Pair<String, io.github.ljlies.trasportami.realtime.MetroDirection>>,
     val items: List<io.github.ljlies.trasportami.realtime.AlertItem>,
     val changes: List<io.github.ljlies.trasportami.realtime.ServiceChange> = emptyList(),
+    /** Trenord: the journey's train lines not running normally, and strikes. */
+    val trains: List<io.github.ljlies.trasportami.realtime.TrenordNotice> = emptyList(),
 )
 
 /** A ticket is worth showing straight away while valid, and for a while after it expires. */
@@ -130,21 +132,29 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
                 val items = lines.flatMap { board?.forLine(it).orEmpty() }.distinctBy { it.text }
                 val all = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.InfoTraffico.fetchIndex() }
                 val changes = io.github.ljlies.trasportami.realtime.InfoTraffico.merge(home?.changes, all).filter { c -> lines.any { c.concerns(it) } }
-                _state.update { it.copy(lineNews = LineNews(lines, troubled, items, changes)) }
+                val trenord = if (lines.any { io.github.ljlies.trasportami.realtime.TrenordNews.isLine(it) })
+                    withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.TrenordNews.fetch(cacheDir = app.cacheDir) } else null
+                val trains = trenord?.notices.orEmpty().filter { n -> (n.disruption || n.strike) && n.lines.any { it in lines } }
+                _state.update { it.copy(lineNews = LineNews(lines, troubled, items, changes, trains)) }
                 kotlinx.coroutines.delay(120_000)
             }
         }
     }
 
-    /** Metro lines at the stations of the journey's taps, by their (known) names. */
+    /** Metro and train lines at the stations of the journey's taps, by their (known) names. */
     private fun journeyLines(app: Application, ticket: StibmTicket): List<String> {
         val names = _state.value.names ?: return emptyList()
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
         return ticket.lastJourneyTaps.mapNotNull { names.name(CodeKind.TAP, it.stationCode) }.flatMap { name ->
             // "Gioia M2": the line is in the name; otherwise every metro line at that station
             Regex("""\s+(M[1-5])$""").find(name)?.let { return@flatMap listOf(it.groupValues[1]) }
-            db.search(name, null, null, 5).filter { it.mode and io.github.ljlies.trasportami.transit.Mode.METRO != 0 }.take(1)
+            val found = db.search(name, null, null, 5)
+            val metro = found.filter { it.mode and io.github.ljlies.trasportami.transit.Mode.METRO != 0 }.take(1)
                 .flatMap { st -> db.linesAt(st).map { it.line.short } }
+            // A train station (Trenord's ticket machines): its named lines
+            val trains = found.filter { it.mode and io.github.ljlies.trasportami.transit.Mode.TRAIN != 0 }.take(1)
+                .flatMap { st -> db.linesAt(st).map { it.line.short }.filter { io.github.ljlies.trasportami.realtime.TrenordNews.isLine(it) } }
+            metro + trains
         }.distinct().sorted()
     }
 

@@ -40,6 +40,8 @@ data class StopView(
     val walkMin: Double,
     val rows: List<DepartureRow>,
     val live: Live,
+    /** Train stations: Trenord's other notices for the lines here (see [Departures.stationNotices]). */
+    val trainNotices: List<io.github.ljlies.trasportami.realtime.TrenordNotice> = emptyList(),
 ) {
     /** Earliest departure reachable on foot, minutes from now. */
     val soonest: Double get() = rows.mapNotNull { it.catchable(walkMin)?.inMinutes }.minOrNull() ?: Double.MAX_VALUE
@@ -60,6 +62,8 @@ data class NearbyState(
     val alerts: io.github.ljlies.trasportami.realtime.AlertBoard? = null,
     /** ATM's planned service changes, when known. */
     val changes: List<io.github.ljlies.trasportami.realtime.ServiceChange>? = null,
+    /** Trenord's news, when known (only asked for with train stations around, or train lines starred). */
+    val trenord: io.github.ljlies.trasportami.realtime.TrenordReport? = null,
 )
 
 /**
@@ -180,6 +184,7 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
             searchResults = withContext(Dispatchers.IO) { db.search(query, loc?.latitude, loc?.longitude) }
             rebuild()
             fetchLive(targets())
+            if (_state.value.trenord == null) fetchTrenord()
         }
     }
 
@@ -200,6 +205,27 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(alerts = a) }
             }
             rebuild()
+            fetchTrenord()
+        }
+    }
+
+    /**
+     * Trenord's news (cached for a couple of minutes), when there's a train station in the list
+     * or the user has train lines of their own.
+     */
+    private fun fetchTrenord() {
+        if (!live) return
+        val app = getApplication<Application>()
+        val s = io.github.ljlies.trasportami.Settings(app)
+        val mine = (io.github.ljlies.trasportami.news.NewsJob.watching(s) + s.favoriteLines)
+            .filter { io.github.ljlies.trasportami.realtime.TrenordNews.isLine(it) }.map { it.uppercase() }.toSet()
+        val stations = (searchResults ?: byDistance).any { it.mode and Mode.TRAIN != 0 }
+        if (mine.isEmpty() && !stations) return
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.TrenordNews.fetch(cacheDir = app.cacheDir) } ?: return@launch
+            if (r === _state.value.trenord) return@launch
+            _state.update { it.copy(trenord = r) }
+            rebuild()
         }
     }
 
@@ -209,6 +235,7 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             byDistance = withContext(Dispatchers.IO) { db.nearest(loc.latitude, loc.longitude, maxOf(shown, SOONEST_MAX) + 10) }
             rebuild()
+            if (_state.value.trenord == null) fetchTrenord()
             fetchLive(targets())
         }
     }
@@ -301,11 +328,15 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
             live && s.code != null && s.id in inFlight -> Live.LOADING
             else -> Live.NONE
         }
+        val lines = db.linesAt(s)
+        val trenord = _state.value.trenord
+        val rows = Departures.rows(s, lines, now, atm[s.id], boards[s.id], schedule, _state.value.metro?.lines, _state.value.alerts, _state.value.changes, trenord)
         return StopView(
             s, d,
             loc?.let { Geo.bearing(it.latitude, it.longitude, s.lat, s.lon) } ?: 0.0,
             if (d.isNaN()) 0.0 else Geo.walkMinutes(d, kmh),
-            Departures.rows(s, db.linesAt(s), now, atm[s.id], boards[s.id], schedule, _state.value.metro?.lines, _state.value.alerts, _state.value.changes), liveState,
+            rows, liveState,
+            if (isTrain) Departures.stationNotices(lines, rows, trenord) else emptyList(),
         )
     }
 

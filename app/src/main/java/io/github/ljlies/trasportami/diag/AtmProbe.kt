@@ -83,6 +83,21 @@ object AtmProbe {
     }
 
     /** ATM's notice board (alert.atm.it, an ordinary request). */
+    /** Trenord's news per corridor (and its list of lines), fresh. */
+    fun runTrenord(cacheDir: java.io.File?): Result {
+        val started = System.currentTimeMillis()
+        val r = io.github.ljlies.trasportami.realtime.TrenordNews.fetch(0, cacheDir)
+        val outcome = io.github.ljlies.trasportami.realtime.TrenordNews.lastOutcome
+        return Result(
+            outcome?.removePrefix("HTTP ")?.toIntOrNull(), "application/json", System.currentTimeMillis() - started,
+            r?.let { "${it.corridorNames.size} corridors, ${it.lineCorridor.size} lines" },
+            r?.notices.orEmpty().take(12).map { n ->
+                (if (n.disruption) "L${n.level} " else if (n.strike) "✊ " else "") + n.lines.sortedBy(io.github.ljlies.trasportami.transit.TransitDb.Companion::lineOrder).take(4).joinToString(" ") to n.text.take(140)
+            },
+            "", if (r == null) outcome else null,
+        )
+    }
+
     fun runBoard(): Result {
         val started = System.currentTimeMillis()
         return try {

@@ -37,6 +37,8 @@ data class Estimate(
     val cancelled: Boolean = false,
     /** No service in the current hour: the average applies from [clock]. */
     val laterService: Boolean = false,
+    /** The line isn't running (a metro line ATM says is closed): no wait to show. */
+    val noService: Boolean = false,
 )
 
 /** One line towards one destination at a stop, with its next departures. */
@@ -50,6 +52,13 @@ data class DepartureRow(
     val notices: List<io.github.ljlies.trasportami.realtime.Bulletin> = emptyList(),
     /** Metro: this direction's status, when it isn't running normally. */
     val status: io.github.ljlies.trasportami.realtime.MetroDirection? = null,
+    /** Train: the line's status from Trenord, when it isn't running normally. */
+    val trainStatus: io.github.ljlies.trasportami.realtime.TrenordNotice? = null,
+    /**
+     * Train: Trenord's news to show with the row: the line not running normally, a strike,
+     * or a notice naming one of the row's trains.
+     */
+    val trainNotices: List<io.github.ljlies.trasportami.realtime.TrenordNotice> = emptyList(),
 ) {
     /**
      * The first departure someone walking [walkMin] minutes can catch, in minutes from now:
@@ -57,6 +66,7 @@ data class DepartureRow(
      * they get there.
      */
     fun catchable(walkMin: Double): Estimate? {
+        if (estimates.any { it.noService }) return null
         estimates.filter { !it.cancelled && it.kind != Kind.AVERAGE }.firstOrNull { it.inMinutes >= walkMin }?.let { return it }
         val avg = estimates.firstOrNull { it.kind == Kind.AVERAGE }
         if (avg != null) {

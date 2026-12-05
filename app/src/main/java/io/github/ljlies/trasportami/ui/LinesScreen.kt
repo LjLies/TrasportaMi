@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -40,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +89,8 @@ data class LinesState(
     val metro: MetroReport? = null,
     val alerts: AlertBoard? = null,
     val changes: List<ServiceChange>? = null,
+    /** Trenord's news, when there are train lines here. */
+    val trenord: io.github.ljlies.trasportami.realtime.TrenordReport? = null,
     /** Whether ATM's news could be asked for (the user has seen the live data notice). */
     val live: Boolean = true,
     val loaded: Boolean = false,
@@ -104,9 +108,10 @@ class LinesViewModel(app: Application) : AndroidViewModel(app) {
     /** Lines unstarred on the pane: they stay, with an empty star, until the pane is left. */
     private val unstarred = mutableSetOf<String>()
 
-    private fun line(short: String): Line = db.atmLine(short) ?: Line(
-        -1, Source.ATM, short, "", if (short.matches(Regex("M[1-5]"))) Mode.METRO else Mode.BUS, null,
-    )
+    private fun line(short: String): Line = db.line(short) ?: when {
+        io.github.ljlies.trasportami.realtime.TrenordNews.isLine(short) -> Line(-1, Source.TRENORD, short.uppercase(), "", Mode.TRAIN, null)
+        else -> Line(-1, Source.ATM, short, "", if (short.matches(Regex("M[1-5]"))) Mode.METRO else Mode.BUS, null)
+    }
 
     /** The lines, from the settings. */
     fun reload() {
@@ -126,10 +131,19 @@ class LinesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The lines and ATM's news (the sources are cached, so this is cheap when repeated). */
+    /** The lines and ATM's and Trenord's news (the sources are cached, so this is cheap when repeated). */
     fun refresh() {
         reload()
         if (!(settings.liveTimes && settings.liveNoticeSeen)) return
+        val app = getApplication<Application>()
+        val isTrain = io.github.ljlies.trasportami.realtime.TrenordNews::isLine
+        val lines = settings.favoriteLines + NewsJob.watching(settings)
+        if (lines.any(isTrain)) viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.TrenordNews.fetch(cacheDir = app.cacheDir) }
+            _state.update { it.copy(trenord = r ?: it.trenord, loaded = it.loaded || !lines.any { l -> !isTrain(l) }) }
+        }
+        // ATM's sources only for ATM's lines
+        if (lines.isNotEmpty() && lines.all(isTrain)) return
         viewModelScope.launch {
             val home = withContext(Dispatchers.IO) { AtmHomepage.fetch() }
             val all = withContext(Dispatchers.IO) { InfoTraffico.fetchIndex() }
@@ -211,6 +225,13 @@ fun LinesContent(
 ) {
     val searching = state.query != null
     val starred = state.starredNow
+    // The full boards, also without a notification to open them from
+    var sources by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var menu by remember { androidx.compose.runtime.mutableStateOf(false) }
+    when (sources) {
+        "atm" -> BoardDialog { sources = null }
+        "trenord" -> TrenordDialog { sources = null }
+    }
     Scaffold(
         contentWindowInsets = insets,
         topBar = {
@@ -230,6 +251,21 @@ fun LinesContent(
                 actions = {
                     if (searching) IconButton(onClick = { onQuery(null) }) { Icon(Icons.Filled.Close, stringResource(R.string.search_close)) }
                     else IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Search, stringResource(R.string.lines_search)) }
+                    if (!searching) androidx.compose.foundation.layout.Box {
+                        IconButton(onClick = { menu = true }) {
+                            Icon(Icons.Outlined.Newspaper, stringResource(R.string.news_sources))
+                        }
+                        androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.diag_board)) },
+                                onClick = { menu = false; sources = "atm" },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.trenord_news)) },
+                                onClick = { menu = false; sources = "trenord" },
+                            )
+                        }
+                    }
                     IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -275,7 +311,7 @@ fun LinesContent(
                 Text(stringResource(R.string.lines_no_live), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // By kind of line, each kind under its icon
-            for ((kind, label) in listOf(Mode.METRO to R.string.mode_metro, Mode.TRAM to R.string.mode_tram, Mode.BUS to R.string.mode_bus)) {
+            for ((kind, label) in listOf(Mode.METRO to R.string.mode_metro, Mode.TRAM to R.string.mode_tram, Mode.BUS to R.string.mode_bus, Mode.TRAIN to R.string.mode_train)) {
                 val group = state.starred.filter { kindOf(it) == kind }
                 if (group.isEmpty()) continue
                 item(key = "h$kind") {
@@ -298,6 +334,7 @@ fun LinesContent(
 fun routeName(long: String): String = long.replace(Regex("""\s+-\s*|\s*-\s+"""), " - ").trim()
 
 private fun kindOf(line: Line): Int = when {
+    line.mode and Mode.TRAIN != 0 -> Mode.TRAIN
     line.mode and Mode.METRO != 0 -> Mode.METRO
     line.mode and Mode.TRAM != 0 -> Mode.TRAM
     else -> Mode.BUS
@@ -317,6 +354,10 @@ private fun LineHeader(line: Line, state: LinesState, starred: Boolean, onStar: 
                 Spacer(Modifier.width(6.dp))
                 StatusPill(it.severity, statusText(it.text))
             }
+        if (line.mode == Mode.TRAIN) state.trenord?.status(line.short)?.let {
+            Spacer(Modifier.width(6.dp))
+            StatusPill(it.severity, trainStatusText(it))
+        }
         IconButton(onClick = { onStar(line, !starred) }) {
             Icon(
                 if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
@@ -332,6 +373,17 @@ private fun LineHeader(line: Line, state: LinesState, starred: Boolean, onStar: 
 private fun LineNews(line: Line, state: LinesState, starred: Boolean, onStar: (Line, Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         LineHeader(line, state, starred, onStar)
+        if (line.mode == Mode.TRAIN) {
+            // Trenord's news for the line, wherever the trouble is
+            val news = state.trenord?.forLine(line.short).orEmpty()
+            if (news.isNotEmpty() && io.github.ljlies.trasportami.realtime.AppLanguage.english()) ItalianOnly(Modifier.padding(start = 50.dp))
+            for (n in news) TrainNotice(n, Modifier.padding(start = 50.dp))
+            if (news.isEmpty() && state.trenord != null) Text(
+                stringResource(R.string.line_news_none_trenord), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 50.dp),
+            )
+            return@Column
+        }
         val notices = Departures.notices(line.short, emptyList(), state.changes, state.alerts)
         for (n in notices) {
             if (n.board) BoardNote(n.body, Modifier.padding(start = 50.dp))
