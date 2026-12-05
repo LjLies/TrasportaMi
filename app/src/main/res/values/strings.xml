@@ -318,7 +318,7 @@
     <string name="trenord_news_important">Important: lines not running normally, and strikes</string>
     <string name="trenord_news_all">Also every notice (works, timetable changes, replacement buses)</string>
     <string name="train_status_critical">Disrupted</string>
-    <string name="train_status_serious">Seriously disrupted</string>
+    <string name="train_status_serious">Badly disrupted</string>
     <plurals name="trenord_notices">
         <item quantity="one">Trenord: one notice</item>
         <item quantity="other">Trenord: %1$d notices</item>

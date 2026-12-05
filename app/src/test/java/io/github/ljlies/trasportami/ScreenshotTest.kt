@@ -157,18 +157,15 @@ class ScreenshotTest {
 
     /** Around Domodossola on a weekday evening, with made-up live times. */
     /**
-     * Trenord's news of 5 December 2026, with a made-up disruption on the S4's corridor
-     * (Camnago-Seveso-Milano) and a made-up strike notice.
+     * Trenord's news on the afternoon of 5 December 2026 (police checks between Bovisa and
+     * Cadorna, real), with a made-up strike notice.
      */
     private fun trenordReport(): io.github.ljlies.trasportami.realtime.TrenordReport {
         val lines = io.github.ljlies.trasportami.realtime.TrenordNews.parseLines(javaClass.classLoader!!.getResource("trenord/linee.json")!!.readText())!!
-        val a = org.json.JSONArray(javaClass.classLoader!!.getResource("trenord/direttrici.json")!!.readText())
+        val a = org.json.JSONArray(javaClass.classLoader!!.getResource("trenord/direttrici_disruption.json")!!.readText())
         for (i in 0 until a.length()) {
             val d = a.getJSONObject(i)
             val news = d.getJSONArray("news")
-            if (d.getString("nome") == "D036") news.put(org.json.JSONObject()
-                .put("description", "Circolazione rallentata tra Seveso e Camnago-Lentate per un guasto a un treno. Ritardi fino a 20 minuti.")
-                .put("date", "2026-11-25T17:10:00.000Z").put("severity_code", 2).put("severity_description", "warning"))
             news.put(org.json.JSONObject()
                 .put("description", "Gentili Clienti, per uno sciopero nazionale da venerdì 11 dicembre alle 21:00 a sabato 12 alle 21:00 i treni potranno subire cancellazioni. Sono garantiti i treni in partenza dalle 6:00 alle 9:00 e dalle 18:00 alle 21:00: https://example.org/sciopero.pdf")
                 .put("date", "2026-11-25T09:00:00.000Z").put("severity_code", 1).put("severity_description", "info"))

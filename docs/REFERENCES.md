@@ -79,8 +79,15 @@ What the lists were like on 5 December 2026 (42 corridors, 67 lines, 26 distinct
   ("https://…pdf (https://…pdf?_gl=…)", the second with tracking parameters).
 - Items name lines in the text sometimes ("i treni della linea S11"), and trains by number
   ("i treni R 2960 e 1917": "R" is the category there, not line R2).
-- All statuses were at level 1 that day: what a level 2 or 3 item looks like is assumed from the
-  website's code, not seen.
+- The only status that morning was at level 1 (`warning`): an advert for a fair, on all 42
+  corridors. The website shows a level-1 status as "Circolazione regolare" with its text, so the
+  app leaves level-1 statuses out (unless they mention a strike): notices proper are `info`.
+- That afternoon (police checks between Milano Bovisa and Cadorna) there were real disruptions:
+  level 3 is `very critical`, level 2 `critical`. Trenord's first line is a headline in capitals
+  ("CIRCOLAZIONE RALLENTATA PER LE LINEE S3-S4-R16-RE7-RE51-RE54: …", "LINEA S4"); the lines are
+  named in it; cancelled trains are listed one per line, Ferrovienord's with 3-digit numbers
+  ("- 859 (MILANO CADORNA 16:32 - SARONNO 17:07) cancellato"); each item ends with a pointer to
+  Trenord's own app. An updated item is a new item (new date, new text).
 
 Trenord's per-train pages (`mia/bff/`) are encrypted and not used: trains' delays come from
 ViaggiaTreno.

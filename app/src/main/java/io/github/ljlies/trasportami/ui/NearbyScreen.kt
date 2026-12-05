@@ -379,7 +379,7 @@ private fun StopCard(
                 else -> ArticleEntry(n, Modifier.padding(start = 50.dp))
             }
             // Trenord's: the line not running normally, a strike, a notice naming one of its trains
-            for (n in r.trainNotices) if (trainShown.add(n.key)) TrainNotice(n, Modifier.padding(start = 50.dp))
+            for (n in r.trainNotices) if (trainShown.add(n.key)) TrainNotice(n, Modifier.padding(start = 50.dp), compact = true)
         }
         // The rest of Trenord's news for the lines here, folded
         TrainNoticeFolder(s.trainNotices.filter { it.key !in trainShown }, trenord, Modifier.padding(start = 50.dp))

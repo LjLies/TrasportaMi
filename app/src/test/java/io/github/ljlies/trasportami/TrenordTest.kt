@@ -37,13 +37,11 @@ class TrenordTest {
     fun noticesFromCorridors() {
         val r = report()
         // The same item on several corridors is one item
-        assertEquals(26, r.notices.size)
-        val promo = r.notices.single { "Artigiano in Fiera" in it.text && it.status }
-        assertEquals(42, promo.corridors.size)
-        assertFalse("level 1 is running normally", promo.disruption)
-        assertEquals(Severity.OK, promo.severity)
-        assertEquals("http://short.do/Ou070x", promo.link)
-        assertFalse("SCOPRI" in promo.text)
+        // The status at level 1 ("Circolazione regolare") carried an advert on all 42
+        // corridors: not told
+        assertEquals(25, r.notices.size)
+        assertTrue(r.notices.none { "luogo unico" in it.text })
+        assertTrue(r.notices.none { it.status })
 
         // Windows-1252 punctuation decoded; the politeness formula and the address gone
         val r18 = r.notices.single { "Molteno" in it.text && "R18" in it.text }
@@ -141,5 +139,29 @@ class TrenordTest {
         assertEquals(1, station.size)
         assertTrue(station.single().text.startsWith("Dal 7 dicembre"))
         assertEquals("https://example.org/a.pdf", station.single().link)
+    }
+
+    /** The afternoon of 5 December 2026: police checks between Bovisa and Cadorna (real). */
+    @Test
+    fun realDisruption() {
+        val r = TrenordNews.parse(res("direttrici_disruption.json"), lines)!!
+        assertTrue(r.notices.none { "luogo unico" in it.text })
+        // "very critical" is level 3, "critical" 2
+        val s3 = r.status("S3")!!
+        assertEquals(3, s3.level)
+        assertEquals(Severity.ALERT, s3.severity)
+        assertEquals("CIRCOLAZIONE RALLENTATA PER LE LINEE S3-S4-R16-RE7-RE51-RE54: RITARDI STIMATI FINO A 30 MINUTI", s3.title)
+        assertTrue(s3.body.startsWith("La circolazione della direttrice"))
+        // Trenord's pointer to its own app goes
+        assertFalse(s3.text, "Info sull" in s3.text)
+        assertEquals(setOf("S3", "S4", "R16", "RE7", "RE51", "RE54"), s3.lines)
+        assertEquals(3, r.status("S5")!!.level)
+        assertNull(r.status("S2"))
+        // Ferrovienord's trains have 3 digits, listed one per line
+        val r16 = r.notices.single { it.title == "LINEA R16" }
+        assertEquals(2, r16.level)
+        assertEquals(setOf("663"), r16.trains)
+        assertEquals(setOf("859", "862"), r.notices.single { it.text.startsWith("S3 - Variazioni") }.trains)
+        assertEquals(listOf(r16), r.forTrain("663"))
     }
 }

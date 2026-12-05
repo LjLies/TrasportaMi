@@ -72,8 +72,15 @@ fun trainStatusText(n: TrenordNotice): String =
  * a PDF with the trains concerned. [label] says which lines it's about, where that isn't clear.
  */
 @Composable
-fun TrainNotice(n: TrenordNotice, modifier: Modifier = Modifier, label: String? = null, color: androidx.compose.ui.graphics.Color? = null) {
-    val always = n.disruption
+fun TrainNotice(
+    n: TrenordNotice,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    color: androidx.compose.ui.graphics.Color? = null,
+    /** A disruption folds to its headline too (where a status pill already says it). */
+    compact: Boolean = false,
+) {
+    val always = n.disruption && !compact
     var open by rememberSaveable(n.key) { mutableStateOf(false) }
     val fg = color ?: if (always) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     val uri = LocalUriHandler.current
@@ -101,8 +108,14 @@ fun TrainNotice(n: TrenordNotice, modifier: Modifier = Modifier, label: String? 
             Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
                 if (label != null) Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = fg)
-                Text(
-                    n.text, style = MaterialTheme.typography.bodySmall, color = fg,
+                // Trenord's headline, then the rest
+                n.title?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = fg,
+                        maxLines = if (always || open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                }
+                // A short headline ("LINEA R16") says little by itself: the text starts below it
+                if (n.title == null || always || open || n.title!!.length < 30) Text(
+                    n.body, style = MaterialTheme.typography.bodySmall, color = fg,
                     maxLines = if (always || open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
                 )
             }

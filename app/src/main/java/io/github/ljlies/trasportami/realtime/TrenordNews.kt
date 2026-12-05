@@ -41,18 +41,26 @@ data class TrenordNotice(
 
     val strike: Boolean get() = STRIKE.containsMatchIn(text)
 
+    /** Trenord's headline, when the text starts with one ("CIRCOLAZIONE RALLENTATA PER LE LINEE…", "LINEA S4"). */
+    val title: String? get() = text.substringBefore('\n', "").trim().takeIf { it.isNotEmpty() && it.length <= 160 }
+
+    /** The text after the headline, or all of it. */
+    val body: String get() = if (title == null) text else text.substringAfter('\n').trim()
+
     /**
      * The train numbers it names ("i treni R 2960 e 1917"), to match with departures: not the
      * years ("2026"), unless right after "treno" or a category, nor buses ("7728A").
      */
     val trains: Set<String> get() = TRAIN_NUMBER.findAll(text).filter { m ->
         m.value.toInt() !in 1990..2099 || TRAIN_BEFORE.containsMatchIn(text.substring(0, m.range.first))
-    }.map { it.value }.toSet()
+    }.map { it.value }.toSet() + LISTED_TRAIN.findAll(text).map { it.groupValues[1] }
 
     private companion object {
         val STRIKE = Regex("""(?i)\bscioper""")
         val TRAIN_NUMBER = Regex("""(?<![\d.,:/\p{L}])\d{4,5}(?![\d.,:/\p{L}])""")
         val TRAIN_BEFORE = Regex("""(?i)(\btren[oi]|\bRE?|\bS\d{1,2})\s+$""")
+        /** Trains listed one per line, Ferrovienord's with 3 digits: "- 859 (MILANO CADORNA 16:32 - SARONNO 17:07) cancellato". */
+        val LISTED_TRAIN = Regex("""(?m)^\s*-\s*(\d{3,5})\s*\(""")
     }
 }
 
@@ -123,11 +131,16 @@ object TrenordNews {
                     continue
                 }
                 val (text, link) = text(raw)
-                items[key] = TrenordNotice(
+                val notice = TrenordNotice(
                     key, text, link, date, n.optInt("severity_code", 1),
                     status = n.optString("severity_description") != "info",
                     corridors = setOf(corridor), lines = linesIn(text, known),
                 )
+                // A status at level 0-1 is what Trenord's site shows under "Circolazione
+                // regolare": nothing to tell (it has been used for advertising, on every line).
+                // Notices proper are "info".
+                if (notice.status && notice.level <= 1 && !notice.strike) continue
+                items[key] = notice
             }
         }
         // Not naming any line: about all of its corridors' lines
@@ -169,6 +182,8 @@ object TrenordNews {
         // What only introduces the address goes with it ("Per maggiori informazioni, consultare
         // il seguente avviso: https://…"): the address becomes a link of its own
         t = INTRO.replace(t, "")
+        // A pointer to Trenord's own app and website for following the trains
+        t = Regex("""(?i)info sull.andamento de[il] tren[oi] in app[^\n]*""").replace(t, "")
         val link = URL_RE.find(t)?.value?.let { TRACKING.replace(it, "") }?.trimEnd('.', ',', ';')
         t = URL_RE.replace(t, "")
             .replace(Regex("""\(\s*\)"""), "")
