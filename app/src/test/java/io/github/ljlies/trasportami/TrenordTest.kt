@@ -171,11 +171,32 @@ class TrenordTest {
         val r = TrenordNews.parse(res("direttrici_ended.json"), lines)!!
         // "LINEA RE 51", with a space
         assertTrue(r.notices.single { it.title == "LINEA RE 51" }.lines.contains("RE51"))
-        assertTrue(r.notices.any { it.title!!.startsWith("AGGIORNAMENTO ORE 17:42: ACCERTAMENTI") })
+        assertTrue(r.notices.any { (it.title ?: "").startsWith("AGGIORNAMENTO ORE 17:42: ACCERTAMENTI") })
         // The time on a line of its own goes with the headline that follows
         val json = """[{"nome":"D031","descrizione":"SARONNO-MILANO-LODI","news":[{"description":"AGGIORNAMENTO ORE 17:27\n\nCIRCOLAZIONE RALLENTATA PER LE LINEE S3-S4: RITARDI FINO A 30 MINUTI\n\nLa circolazione è rallentata.","date":"2026-12-05T16:27:00.000Z","severity_code":3,"severity_description":"very critical"}]}]"""
         val n = TrenordNews.parse(json, lines)!!.notices.single()
         assertEquals("AGGIORNAMENTO ORE 17:27 · CIRCOLAZIONE RALLENTATA PER LE LINEE S3-S4: RITARDI FINO A 30 MINUTI", n.title)
         assertEquals("La circolazione è rallentata.", n.body)
+    }
+
+    /** Two updates naming no line, one per section: each to the lines calling at both its ends. */
+    @Test
+    fun sections() {
+        val db = io.github.ljlies.trasportami.transit.TransitDb.get(org.robolectric.RuntimeEnvironment.getApplication())
+        TrenordNews.stationLines = { db.trenordLinesAt(it) }
+        try {
+            assertEquals(setOf("S1", "S2", "S12", "S13"), TrenordNews.section("tra le stazioni di MILANO BOVISA e MILANO LANCETTI per un guasto"))
+            assertNull(TrenordNews.section("tra Milano e Pavia"))
+            val r = TrenordNews.parse(res("direttrici_ended.json"), lines)!!
+            val lancetti = r.notices.single { (it.title ?: "").startsWith("AGGIORNAMENTO ORE 17:42") }
+            val cadorna = r.notices.single { (it.title ?: "").startsWith("AGGIORNAMENTO ORE 17:40") }
+            assertEquals(setOf("S1", "S12", "S13"), lancetti.lines)
+            assertTrue(cadorna.lines.containsAll(setOf("S3", "S4", "R16", "RE54")))
+            assertFalse("S1" in cadorna.lines)
+            // The S3 only gets the update about its own section
+            assertEquals(listOf(cadorna), r.forLine("S3").filter { (it.title ?: "").startsWith("AGGIORNAMENTO") })
+        } finally {
+            TrenordNews.stationLines = null
+        }
     }
 }

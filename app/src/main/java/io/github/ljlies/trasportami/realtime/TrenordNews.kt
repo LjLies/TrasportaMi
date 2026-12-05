@@ -154,13 +154,45 @@ object TrenordNews {
                 items[key] = notice
             }
         }
-        // Not naming any line: about all of its corridors' lines
+        // Not naming any line: about the lines of its corridors that call at both ends of the
+        // section it names ("tra Milano Bovisa e Milano Cadorna"), or else all of them
         val notices = items.values.map { n ->
-            if (n.lines.isNotEmpty()) n else n.copy(lines = n.corridors.flatMap { byCorridor[it].orEmpty() }.toSet())
+            if (n.lines.isNotEmpty()) return@map n
+            val all = n.corridors.flatMap { byCorridor[it].orEmpty() }.toSet()
+            n.copy(lines = section(n.text)?.let { all intersect it }?.takeIf { it.isNotEmpty() } ?: all)
         }.sortedWith(compareByDescending<TrenordNotice> { it.disruption }.thenByDescending { it.level }.thenByDescending { it.date })
         TrenordReport(notices, lineCorridor, names)
     } catch (e: Exception) {
         null
+    }
+
+    /**
+     * The lines at a train station, by its name as Trenord writes it ("MILANO BOVISA"), or null
+     * if it isn't known: from the timetables (set by the app; tests set their own).
+     */
+    @Volatile var stationLines: ((String) -> Set<String>?)? = null
+
+    private val SECTION = Regex("""(?i)\btra (?:le stazioni di )?([\p{L}'’. -]+?) e ([\p{L}'’. -]+)""")
+
+    /**
+     * The lines calling at both stations of the section [text] names, or null if it names none
+     * the timetables know. The second name runs on ("Milano Cadorna per un guasto"): shortened
+     * word by word until it's a station.
+     */
+    fun section(text: String): Set<String>? {
+        val lookup = stationLines ?: return null
+        val m = SECTION.find(text) ?: return null
+        fun resolve(name: String): Set<String>? {
+            var words = name.trim().split(Regex("""\s+"""))
+            while (words.isNotEmpty()) {
+                lookup(words.joinToString(" "))?.let { return it }
+                words = words.dropLast(1)
+            }
+            return null
+        }
+        val a = resolve(m.groupValues[1]) ?: return null
+        val b = resolve(m.groupValues[2]) ?: return null
+        return a intersect b
     }
 
     private val LINE = Regex("""(?<![\p{L}\d])(RE|S|R)\s?(\d{1,2})(?![\p{L}\d])""")

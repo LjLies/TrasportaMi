@@ -199,7 +199,7 @@
     <string name="no_service_soon">Nessuna partenza nelle prossime ore.</string>
     <string name="legend_soonest">Fermate entro un quarto d\'ora a piedi, in ordine di prima partenza raggiungibile a piedi.</string>
     <string name="track_started">Segui %1$s → %2$s nelle notifiche</string>
-    <string name="reachable_on_foot">raggiungibile a piedi: %1$s</string>
+    <string name="reachable_on_foot">il primo che riesci a prendere: %1$s</string>
     <string name="platform">binario %1$s</string>
     <string name="train_number">treno %1$s</string>
     <string name="runs_every">A quest\'ora passa circa ogni %1$d min</string>
@@ -342,4 +342,5 @@
     <string name="news_trenord_tap">Tocca per tutte le notizie Trenord</string>
     <string name="diag_trenord">Notizie Trenord</string>
     <string name="news_sources">Notizie di ATM e Trenord</string>
+    <string name="wait_in_minutes">tra %1$d min</string>
 </resources>

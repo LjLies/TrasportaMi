@@ -277,7 +277,6 @@ fun NearbyScaffold(
                 )
             }
             if (!searching && metroTrouble(state.metro, state.alerts)) item(key = "metro") { MetroAlert(state.metro, state.alerts) }
-            if (!searching && state.trainTrouble.isNotEmpty()) item(key = "trains") { TrainAlert(state.trainTrouble) }
             when {
                 searching -> if (state.query!!.isNotBlank() && state.stops.isEmpty()) item { Hint(stringResource(R.string.search_none)) }
                 !hasPermission -> item {
@@ -289,9 +288,7 @@ fun NearbyScaffold(
                 state.location == null -> item { Hint(stringResource(R.string.locating)) }
                 state.stops.isEmpty() && state.updatedAt > 0 -> item { Hint(stringResource(R.string.no_stops)) }
             }
-            // What the trains' card at the top says isn't said again at the stations
-            val above = state.trainTrouble.map { it.key }.toSet()
-            items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest, onHold, state.trenord, above) { onFollow(s, it) } }
+            items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest, onHold, state.trenord) { onFollow(s, it) } }
             if (!searching && !state.sortBySoonest && state.complete && state.stops.isNotEmpty()) item {
                 Text(
                     stringResource(R.string.list_end), style = MaterialTheme.typography.bodySmall,
@@ -424,7 +421,7 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
         }
         // On a line of its own, so as not to take the destination's room
         if (!reachable && catchable != null) Text(
-            stringResource(R.string.reachable_on_foot, waitString(catchable)), style = MaterialTheme.typography.labelSmall,
+            stringResource(R.string.reachable_on_foot, catchString(catchable)), style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -505,32 +502,6 @@ private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport
     }
 }
 
-/**
- * The user's train lines (starred, or travelled on or followed now) that aren't running
- * normally, wherever they are: one row per line, then Trenord's words.
- */
-@Composable
-private fun TrainAlert(trouble: List<io.github.ljlies.trasportami.realtime.TrenordNotice>) {
-    val (bg, fg) = severityColors(trouble.maxOf { it.severity })
-    val s = io.github.ljlies.trasportami.Settings(androidx.compose.ui.platform.LocalContext.current)
-    val mine = (io.github.ljlies.trasportami.news.NewsJob.watching(s) + s.favoriteLines).map { it.uppercase() }.toSet()
-    SoftCard(container = bg) {
-        val lines = trouble.flatMap { n -> n.lines.filter { it in mine }.map { it to n } }
-            .groupBy({ it.first }, { it.second }).toSortedMap(compareBy(io.github.ljlies.trasportami.transit.TransitDb.Companion::lineOrder))
-        for ((line, ns) in lines) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.TRENORD, line, "", Mode.TRAIN, null))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                trainStatusText(ns.maxBy { it.level }), style = MaterialTheme.typography.titleSmall, color = fg,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        // Trenord's texts are long: folded to their headlines, like the rows' (the card mustn't
-        // hide the stops, which are what the pane is for)
-        for (n in trouble) TrainNotice(n, color = fg, compact = true)
-    }
-}
-
 /** One of ATM's notices for a line, in a soft warm box. */
 @Composable
 private fun Notice(n: io.github.ljlies.trasportami.realtime.Bulletin) {
@@ -565,9 +536,11 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
         r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
             if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
             else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
-        // A train line's status in words, as for the metro (the row only has a mark)
+        // A train line's status in words, as for the metro (the row only has a mark), and
+        // Trenord's reasons, whether or not they're shown under another row of the station
         r.trainStatus?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
             stringResource(R.string.metro_line_status, r.line.short, trainStatusText(it)), "")) }
+        for (n in r.trainNotices.filter { it.disruption }) TrainNotice(n, compact = true)
         val trains = r.estimates.filter { it.kind == Kind.TRAIN }
         for (t in trains.take(4)) {
             val parts = listOfNotNull(
@@ -628,6 +601,18 @@ private fun waitString(e: Estimate): String = when {
         (e.delayMin?.takeIf { it > 0 }?.let { " +$it′" } ?: "")
     e.laterService -> stringResource(R.string.wait_from, e.clock?.let { CLOCK.format(it) } ?: "")
     else -> stringResource(R.string.wait_approx, e.inMinutes.roundToInt().coerceAtLeast(1))
+}
+
+/**
+ * When the first departure one can still catch leaves: "in 15 min"; a train at its expected
+ * time, then as timetabled ("18:01 (17:24 +37′)": 17:24 alone would read as long gone).
+ */
+@Composable
+private fun catchString(e: Estimate): String = when {
+    e.kind == Kind.LIVE && !e.arriving && e.inMinutes >= 0.5 -> stringResource(R.string.wait_in_minutes, e.inMinutes.roundToInt())
+    e.kind == Kind.TRAIN && (e.delayMin ?: 0) > 0 && e.clock != null ->
+        CLOCK.format(e.clock.plusMinutes(e.delayMin!!.toLong())) + " (" + waitString(e) + ")"
+    else -> waitString(e)
 }
 
 @Composable

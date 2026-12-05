@@ -202,9 +202,8 @@ class ScreenshotTest {
                     io.github.ljlies.trasportami.nearby.Live.OK,
                     if (s.mode and io.github.ljlies.trasportami.transit.Mode.TRAIN != 0) io.github.ljlies.trasportami.nearby.Departures.stationNotices(lines, rows, trenord) else emptyList())
             }.filter { it.rows.isNotEmpty() }
-        val trouble = trenord?.notices.orEmpty().filter { n -> n.disruption && n.lines.any { it in setOf("S4") } }
         return io.github.ljlies.trasportami.nearby.NearbyState(loc, if (soonest) views.sortedBy { it.soonest } else views.sortedBy { it.distanceM }, soonest, 1, metro = report, alerts = alerts,
-            trenord = trenord, trainTrouble = trouble)
+            trenord = trenord)
     }
 
     private fun nearby(file: String, soonest: Boolean, dark: Boolean = false) = shoot(file, dark) {

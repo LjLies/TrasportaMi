@@ -64,8 +64,6 @@ data class NearbyState(
     val changes: List<io.github.ljlies.trasportami.realtime.ServiceChange>? = null,
     /** Trenord's news, when known (only asked for with train stations around, or train lines starred). */
     val trenord: io.github.ljlies.trasportami.realtime.TrenordReport? = null,
-    /** The user's train lines (starred, or travelled on or followed now) not running normally. */
-    val trainTrouble: List<io.github.ljlies.trasportami.realtime.TrenordNotice> = emptyList(),
 )
 
 /**
@@ -226,8 +224,7 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.TrenordNews.fetch(cacheDir = app.cacheDir) } ?: return@launch
             if (r === _state.value.trenord) return@launch
-            val trouble = r.notices.filter { n -> n.disruption && n.lines.any { it in mine } }
-            _state.update { it.copy(trenord = r, trainTrouble = trouble) }
+            _state.update { it.copy(trenord = r) }
             rebuild()
         }
     }

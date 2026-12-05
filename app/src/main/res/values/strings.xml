@@ -203,7 +203,7 @@
     <string name="no_service_soon">No departures in the next few hours.</string>
     <string name="legend_soonest">Stops within a quarter of an hour on foot, by the first departure you can still reach on foot.</string>
     <string name="track_started">Following %1$s → %2$s in the notifications</string>
-    <string name="reachable_on_foot">reachable on foot: %1$s</string>
+    <string name="reachable_on_foot">first you can catch: %1$s</string>
     <string name="platform">platform %1$s</string>
     <string name="train_number">train %1$s</string>
     <string name="runs_every">Runs about every %1$d min at this time of day</string>
@@ -339,4 +339,5 @@
     <string name="news_trenord_tap">Tap for all of Trenord\'s news</string>
     <string name="diag_trenord">Trenord news</string>
     <string name="news_sources">News from ATM and Trenord</string>
+    <string name="wait_in_minutes">in %1$d min</string>
 </resources>

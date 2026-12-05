@@ -113,6 +113,21 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
     fun trenordLine(short: String): Line? =
         lines.values.firstOrNull { it.source == Source.TRENORD && it.short.isNotEmpty() && it.short.equals(short, ignoreCase = true) }
 
+    /**
+     * The named Trenord lines calling at the station [name] ("MILANO BOVISA" is "Milano Bovisa
+     * Politecnico"): an exact name first, else names starting with it (of two words or more, not
+     * just "Milano"). Null if no station has that name.
+     */
+    fun trenordLinesAt(name: String): Set<String>? {
+        val q = normalize(name).trim()
+        if (q.isEmpty()) return null
+        val stations = searchIndex.filter { (st, _) -> st.source == Source.TRENORD }
+        val exact = stations.filter { (_, n) -> n == q }
+        val found = exact.ifEmpty { if (q.contains(' ')) stations.filter { (_, n) -> n.startsWith("$q ") } else emptyList() }
+        if (found.isEmpty()) return null
+        return found.flatMap { (st, _) -> linesAt(st).map { it.line.short.uppercase() } }.filter { it.isNotEmpty() }.toSet()
+    }
+
     /** ATM's or Trenord's line with this name: no name is used by both. */
     fun line(short: String): Line? = atmLine(short) ?: trenordLine(short)
 
