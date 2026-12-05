@@ -40,8 +40,9 @@ object Departures {
         metro: List<MetroLine>? = null,
         alerts: io.github.ljlies.trasportami.realtime.AlertBoard? = null,
         changes: List<io.github.ljlies.trasportami.realtime.ServiceChange>? = null,
+        trenord: io.github.ljlies.trasportami.realtime.TrenordReport? = null,
     ): List<DepartureRow> = when {
-        stop.mode and Mode.TRAIN != 0 -> trainRows(lines, now, board, schedule)
+        stop.mode and Mode.TRAIN != 0 -> trainRows(lines, now, board, schedule).map { trainNews(it, trenord) }
         stop.mode and Mode.METRO != 0 -> lines.mapNotNull { sl ->
             val others = lines.filter { it.line.short == sl.line.short }.map { it.headsign }
             val status = metro?.firstOrNull { it.line.equals(sl.line.short, ignoreCase = true) }
@@ -80,6 +81,34 @@ object Departures {
             .map { io.github.ljlies.trasportami.realtime.Bulletin(it.title, "", it.url) }
         val board = alerts?.forLine(line).orEmpty().map { io.github.ljlies.trasportami.realtime.Bulletin("", it.text, board = true) }
         return (board + mine + more).distinctBy { it.title + "\n" + it.body }
+    }
+
+    /** A train row with Trenord's news for it (see [DepartureRow.trainNotices]). */
+    fun trainNews(row: DepartureRow, trenord: io.github.ljlies.trasportami.realtime.TrenordReport?): DepartureRow {
+        if (trenord == null) return row
+        val line = row.line.short
+        val named = io.github.ljlies.trasportami.realtime.TrenordNews.isLine(line)
+        val forLine = if (named) trenord.forLine(line).filter { it.disruption || it.strike } else emptyList()
+        val forTrains = row.estimates.mapNotNull { it.train }.flatMap { trenord.forTrain(it) }
+        return row.copy(
+            trainStatus = if (named) trenord.status(line) else null,
+            trainNotices = (forLine + forTrains).distinctBy { it.key },
+        )
+    }
+
+    /**
+     * The rest of Trenord's news for the lines at a station (works, timetable changes): what
+     * [rows] don't already show.
+     */
+    fun stationNotices(
+        lines: List<StopLine>,
+        rows: List<DepartureRow>,
+        trenord: io.github.ljlies.trasportami.realtime.TrenordReport?,
+    ): List<io.github.ljlies.trasportami.realtime.TrenordNotice> {
+        if (trenord == null) return emptyList()
+        val here = (lines.map { it.line.short } + rows.map { it.line.short }).map { it.uppercase() }.toSet()
+        val shown = rows.flatMap { r -> r.trainNotices.map { it.key } }.toSet()
+        return trenord.notices.filter { n -> n.key !in shown && n.lines.any { it in here } }
     }
 
     /** Bus and tram poles: one row per line, live time if ATM gave one, else the average. */

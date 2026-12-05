@@ -276,6 +276,7 @@ fun NearbyScaffold(
                 )
             }
             if (!searching && metroTrouble(state.metro, state.alerts)) item(key = "metro") { MetroAlert(state.metro, state.alerts) }
+            if (!searching && state.trainTrouble.isNotEmpty()) item(key = "trains") { TrainAlert(state.trainTrouble) }
             when {
                 searching -> if (state.query!!.isNotBlank() && state.stops.isEmpty()) item { Hint(stringResource(R.string.search_none)) }
                 !hasPermission -> item {
@@ -287,7 +288,9 @@ fun NearbyScaffold(
                 state.location == null -> item { Hint(stringResource(R.string.locating)) }
                 state.stops.isEmpty() && state.updatedAt > 0 -> item { Hint(stringResource(R.string.no_stops)) }
             }
-            items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest, onHold) { onFollow(s, it) } }
+            // What the trains' card at the top says isn't said again at the stations
+            val above = state.trainTrouble.map { it.key }.toSet()
+            items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest, onHold, state.trenord, above) { onFollow(s, it) } }
             if (!searching && !state.sortBySoonest && state.complete && state.stops.isNotEmpty()) item {
                 Text(
                     stringResource(R.string.list_end), style = MaterialTheme.typography.bodySmall,
@@ -316,7 +319,15 @@ fun modeIcon(mode: Int) = when {
 }
 
 @Composable
-private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onHold: (Long) -> Unit, onFollow: (DepartureRow) -> Unit) {
+private fun StopCard(
+    s: StopView,
+    heading: Float?,
+    soonestFirst: Boolean,
+    onHold: (Long) -> Unit,
+    trenord: io.github.ljlies.trasportami.realtime.TrenordReport? = null,
+    shownAbove: Set<String> = emptySet(),
+    onFollow: (DepartureRow) -> Unit,
+) {
     var open by remember(s.stop.id) { mutableStateOf<String?>(null) }
     // While a line is unfolded (reading a notice, choosing to follow) the list keeps still
     LaunchedEffect(open) {
@@ -357,6 +368,7 @@ private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onHold
         else sorted.also { keptOrder = it.map { r -> r.line.short + "/" + r.headsign } }
         // A board notice naming several lines here is shown under the first of them only
         val boardShown = mutableSetOf<String>()
+        val trainShown = shownAbove.toMutableSet()
         for (r in rows.take(6)) {
             val key = r.line.short + "/" + r.headsign
             DepartureLine(r, s.walkMin) { open = if (open == key) null else key }
@@ -366,7 +378,11 @@ private fun StopCard(s: StopView, heading: Float?, soonestFirst: Boolean, onHold
                 n.board -> if (boardShown.add(n.body)) BoardNote(n.body, Modifier.padding(start = 50.dp))
                 else -> ArticleEntry(n, Modifier.padding(start = 50.dp))
             }
+            // Trenord's: the line not running normally, a strike, a notice naming one of its trains
+            for (n in r.trainNotices) if (trainShown.add(n.key)) TrainNotice(n, Modifier.padding(start = 50.dp))
         }
+        // The rest of Trenord's news for the lines here, folded
+        TrainNoticeFolder(s.trainNotices.filter { it.key !in trainShown }, trenord, Modifier.padding(start = 50.dp))
         if (s.rows.isEmpty()) Text(
             stringResource(if (s.live == Live.LOADING) R.string.loading else R.string.no_service_soon),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -398,6 +414,10 @@ private fun DepartureLine(r: DepartureRow, walkMin: Double, onClick: () -> Unit)
             r.status?.let {
                 Spacer(Modifier.width(6.dp))
                 StatusPill(it.severity, statusText(it.text))
+            }
+            r.trainStatus?.let {
+                Spacer(Modifier.width(6.dp))
+                StatusPill(it.severity, trainStatusText(it))
             }
         }
         Spacer(Modifier.width(8.dp))
@@ -477,6 +497,30 @@ private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport
     }
 }
 
+/**
+ * The user's train lines (starred, or travelled on or followed now) that aren't running
+ * normally, wherever they are: one row per line, then Trenord's words.
+ */
+@Composable
+private fun TrainAlert(trouble: List<io.github.ljlies.trasportami.realtime.TrenordNotice>) {
+    val (bg, fg) = severityColors(trouble.maxOf { it.severity })
+    val s = io.github.ljlies.trasportami.Settings(androidx.compose.ui.platform.LocalContext.current)
+    val mine = (io.github.ljlies.trasportami.news.NewsJob.watching(s) + s.favoriteLines).map { it.uppercase() }.toSet()
+    SoftCard(container = bg) {
+        val lines = trouble.flatMap { n -> n.lines.filter { it in mine }.map { it to n } }
+            .groupBy({ it.first }, { it.second }).toSortedMap(compareBy(io.github.ljlies.trasportami.transit.TransitDb.Companion::lineOrder))
+        for ((line, ns) in lines) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.TRENORD, line, "", Mode.TRAIN, null))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                trainStatusText(ns.maxBy { it.level }), style = MaterialTheme.typography.titleSmall, color = fg,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        for (n in trouble) TrainNotice(n, color = fg)
+    }
+}
+
 /** One of ATM's notices for a line, in a soft warm box. */
 @Composable
 private fun Notice(n: io.github.ljlies.trasportami.realtime.Bulletin) {
@@ -540,7 +584,7 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
                 Text(stringResource(R.string.track_start))
             }
             // Starred lines get their news at the regular pace, whatever the news setting
-            if (r.line.mode != Mode.TRAIN) {
+            if (r.line.mode != Mode.TRAIN || io.github.ljlies.trasportami.realtime.TrenordNews.isLine(r.line.short)) {
                 val context = androidx.compose.ui.platform.LocalContext.current
                 val settings = remember { io.github.ljlies.trasportami.Settings(context) }
                 var starred by remember(r.line.short) { mutableStateOf(r.line.short in settings.favoriteLines) }

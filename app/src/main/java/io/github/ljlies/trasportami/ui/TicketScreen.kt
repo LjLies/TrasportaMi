@@ -402,7 +402,7 @@ private fun ExpiredCard(j: JourneyTimes) {
 /** ATM's news for the lines of the journey in progress. */
 @Composable
 private fun LineNewsCard(n: io.github.ljlies.trasportami.ticket.LineNews) {
-    val calm = n.metro.isEmpty() && n.items.isEmpty() && n.changes.isEmpty()
+    val calm = n.metro.isEmpty() && n.items.isEmpty() && n.changes.isEmpty() && n.trains.isEmpty()
     SoftCard(container = if (calm) MaterialTheme.colorScheme.surfaceContainerLow else Color(0xFFFFD9A8)) {
         val fg = if (calm) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF4A2800)
         Text(stringResource(R.string.line_news_title, n.lines.joinToString(", ")), style = MaterialTheme.typography.titleSmall, color = fg)
@@ -410,6 +410,7 @@ private fun LineNewsCard(n: io.github.ljlies.trasportami.ticket.LineNews) {
         for ((line, d) in n.metro) Text("$line: ${statusText(d.text)}", style = MaterialTheme.typography.bodyMedium, color = fg, fontWeight = FontWeight.SemiBold)
         for (i in n.items) BoardNote(i.text, color = fg)
         for (c in n.changes) ArticleEntry(io.github.ljlies.trasportami.realtime.Bulletin(c.text, "", c.url))
+        for (t in n.trains) TrainNotice(t, label = t.lines.filter { it in n.lines }.joinToString(", "), color = fg)
     }
 }
 

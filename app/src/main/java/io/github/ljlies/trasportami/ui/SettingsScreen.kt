@@ -99,8 +99,21 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
                 dialog = null
             }
 
+            // Trenord's apart: some only take the metro, some only the train
+            var trainNews by remember { mutableStateOf(s.trenordNewsMode) }
+            Row2(stringResource(R.string.settings_trenord_news), trenordNewsLabel(trainNews) + "\n" + stringResource(R.string.settings_trenord_news_desc)) { dialog = "trenord" }
+            if (dialog == "trenord") ChoiceDialog(stringResource(R.string.settings_trenord_news), io.github.ljlies.trasportami.news.TrenordCheck.MODES, trainNews, { trenordNewsLabel(it) }) {
+                trainNews = it; s.trenordNewsMode = it
+                io.github.ljlies.trasportami.news.NewsJob.schedule(context)
+                if (it != "off" && Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                        context, android.Manifest.permission.POST_NOTIFICATIONS,
+                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                dialog = null
+            }
+
             var interval by remember { mutableStateOf(s.newsInterval) }
-            if (news != "off") Row2(stringResource(R.string.settings_news_interval), stringResource(R.string.every_minutes, interval)) { dialog = "interval" }
+            if (news != "off" || trainNews != "off") Row2(stringResource(R.string.settings_news_interval), stringResource(R.string.every_minutes, interval)) { dialog = "interval" }
             if (dialog == "interval") ChoiceDialog(stringResource(R.string.settings_news_interval), listOf(15, 30, 60), interval,
                 { stringResource(R.string.every_minutes, it) }) {
                 interval = it; s.newsInterval = it
@@ -189,6 +202,15 @@ private fun newsLabel(mode: String): String = stringResource(
         "board" -> R.string.news_board
         "all" -> R.string.news_all
         else -> R.string.news_off
+    },
+)
+
+@Composable
+private fun trenordNewsLabel(mode: String): String = stringResource(
+    when (mode) {
+        "important" -> R.string.trenord_news_important
+        "all" -> R.string.trenord_news_all
+        else -> R.string.trenord_news_off
     },
 )
 

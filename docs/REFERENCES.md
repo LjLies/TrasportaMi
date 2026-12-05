@@ -54,6 +54,37 @@ stops that between them serve all 165 ATM bus and tram lines:
 | [marcobuster/railway-opendata](https://github.com/marcobuster/railway-opendata) | Data collection and notes | How ViaggiaTreno and Trenord data behave over time. |
 | [samuele794/Tabellone-Caronte](https://github.com/samuele794/Tabellone-Caronte) | Departure-board clients (RFI, Trenord/FNM) | Other train board sources. |
 
+### Trenord's news
+
+Trenord's website (its line pages, "Stato della linea" and "Avvisi") reads two public JSON lists,
+which answer plain requests:
+- `https://www.trenord.it/mia/linee/`: every line with its `code` (`S5`, `R13`, `RE_5` for the
+  RE5) and its corridor (`direttrice`, `D027`);
+- `https://www.trenord.it/mia/direttrici/`: every corridor (`nome`, `descrizione`
+  "TREVIGLIO-MILANO-VARESE") with its `news`: `description`, `date`, `severity_code`,
+  `severity_description`.
+
+What the website does with them (seen in its scripts, 5 December 2026): an item whose
+`severity_description` is `info` is a notice ("Avvisi"); any other is the line's status, read
+from `severity_code`: 0–1 "Circolazione regolare", 2 "Circolazione con criticità", 3
+"Circolazione con gravi criticità".
+
+What the lists were like on 5 December 2026 (42 corridors, 67 lines, 26 distinct items):
+- Italian only (no language parameter or header changes them).
+- Punctuation arrives as Windows-1252 bytes taken for Latin-1: apostrophes as U+0092, quotes as
+  U+0093/U+0094, dashes as U+0096.
+- The same item is repeated on every corridor it concerns (a timetable change on 23, a
+  promotional item on all 42).
+- Most items end with a link to a PDF listing the trains concerned, often written twice
+  ("https://…pdf (https://…pdf?_gl=…)", the second with tracking parameters).
+- Items name lines in the text sometimes ("i treni della linea S11"), and trains by number
+  ("i treni R 2960 e 1917": "R" is the category there, not line R2).
+- All statuses were at level 1 that day: what a level 2 or 3 item looks like is assumed from the
+  website's code, not seen.
+
+Trenord's per-train pages (`mia/bff/`) are encrypted and not used: trains' delays come from
+ViaggiaTreno.
+
 ## Open data actually used
 
 These we do use, under their licences (see [NOTICE.md](../NOTICE.md)): ATM/AMAT GTFS (Comune di

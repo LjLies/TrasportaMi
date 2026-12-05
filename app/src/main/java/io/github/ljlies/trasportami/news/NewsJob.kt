@@ -40,7 +40,15 @@ data class NewsItem(
     /** The article's own title, for opening it in the app. */
     val title: String = "",
 ) {
-    enum class Kind { METRO, CHANGE, BOARD }
+    enum class Kind {
+        METRO, CHANGE, BOARD,
+
+        /** Trenord: a line not running normally, or a strike: one notification each. */
+        TRAIN,
+
+        /** Trenord's other notices (works, timetable changes): one notification for all. */
+        TRAIN_NOTICE,
+    }
 }
 
 /**
@@ -97,7 +105,60 @@ object NewsCheck {
 }
 
 /**
- * Checks ATM's news in the background: every 15 minutes or so (settable) when the user asked for
+ * What's in Trenord's news, for the user's choice of [mode] (set apart from ATM's: some only take
+ * the metro, some only the train) and their lines:
+ *  - "off": only what concerns the user's train lines (starred, travelled on or followed);
+ *  - "important": also any line not running normally, and strikes;
+ *  - "all": also every other notice (works, timetable changes, replacement buses).
+ * Beyond the user's lines, only the lines calling in Milan ([milanLines]): news from the
+ * Valtellina or Mantua are for those who star those lines. The user's lines get all their news,
+ * wherever the trouble is: works at Varese still concern a starred S5.
+ */
+object TrenordCheck {
+    val MODES = listOf("off", "important", "all")
+
+    fun normalize(mode: String): String = mode.takeIf { it in MODES } ?: "off"
+
+    fun relevant(
+        mode: String,
+        watched: Set<String>,
+        report: io.github.ljlies.trasportami.realtime.TrenordReport?,
+        milanLines: Set<String>,
+        favorites: Set<String> = emptySet(),
+    ): List<NewsItem> {
+        val m = normalize(mode)
+        val mine = (watched + favorites).map { it.uppercase() }.toSet()
+        return report?.notices.orEmpty().mapNotNull { n ->
+            val ours = n.lines.filter { it in mine }
+            val important = n.disruption || n.strike
+            val wanted = ours.isNotEmpty() ||
+                m != "off" && (important || m == "all") && io.github.ljlies.trasportami.realtime.TrenordNews.inMilanArea(n, milanLines)
+            if (!wanted) return@mapNotNull null
+            NewsItem(
+                n.key, "🚆 ${label(n, ours, report)}\n${n.text}", n.lines.any { l -> watched.any { it.equals(l, ignoreCase = true) } },
+                n.link, if (important) NewsItem.Kind.TRAIN else NewsItem.Kind.TRAIN_NOTICE,
+            )
+        }
+    }
+
+    /**
+     * What a notice is about, in a few words: the user's lines among its own, else its lines,
+     * else (when there are many) its corridors ("Treviglio-Milano-Varese"), else its lines if
+     * not too many, else Trenord (the whole network).
+     */
+    fun label(n: io.github.ljlies.trasportami.realtime.TrenordNotice, ours: List<String>, report: io.github.ljlies.trasportami.realtime.TrenordReport?): String {
+        val order = io.github.ljlies.trasportami.transit.TransitDb.Companion::lineOrder
+        if (ours.isNotEmpty()) return ours.sortedBy(order).joinToString(", ")
+        if (n.lines.size <= 5) return n.lines.sortedBy(order).joinToString(", ")
+        if (n.corridors.size <= 2) n.corridors.mapNotNull { report?.corridorNames?.get(it) }
+            .joinToString(" · ") { io.github.ljlies.trasportami.nearby.Departures.titleCase(it) }.takeIf { it.isNotEmpty() }?.let { return it }
+        if (n.lines.size <= 10) return n.lines.sortedBy(order).joinToString(", ")
+        return "Trenord"
+    }
+}
+
+/**
+ * Checks ATM's and Trenord's news in the background: every 15 minutes or so (settable) when the user asked for
  * news, every 2 minutes or so while a journey or a followed departure is on (for its lines).
  * Android may stretch the intervals while the phone is idle (Doze).
  * Platform JobScheduler only: no push service is involved.
@@ -168,7 +229,8 @@ class NewsJob : JobService() {
                         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build(),
                 )
             } else js.cancel(ID_SOON)
-            if ((NewsCheck.normalize(s.newsMode) != "off" || s.favoriteLines.isNotEmpty()) && notificationsOn(context)) {
+            val anyNews = NewsCheck.normalize(s.newsMode) != "off" || TrenordCheck.normalize(s.trenordNewsMode) != "off" || s.favoriteLines.isNotEmpty()
+            if (anyNews && notificationsOn(context)) {
                 val period = s.newsInterval.coerceAtLeast(15) * 60_000L
                 if (js.getPendingJob(ID_PERIODIC)?.intervalMillis != period) js.schedule(
                     JobInfo.Builder(ID_PERIODIC, service)
@@ -241,31 +303,43 @@ class NewsJob : JobService() {
             val watched = watching(s)
             val favorites = s.favoriteLines
             val mode = NewsCheck.normalize(s.newsMode)
-            if (mode == "off" && watched.isEmpty() && favorites.isEmpty()) return
+            val trainMode = TrenordCheck.normalize(s.trenordNewsMode)
+            if (mode == "off" && trainMode == "off" && watched.isEmpty() && favorites.isEmpty()) return
             // Nothing could be told: don't spend data and battery
             if (!notificationsOn(context)) return
-            val needsHome = !quick || watched.any { it.matches(Regex("M[1-5]")) }
+            // Each source only when something of it is wanted
+            val isTrain = io.github.ljlies.trasportami.realtime.TrenordNews::isLine
+            val mine = watched + favorites
+            val wantsAtm = mode != "off" || mine.any { !isTrain(it) }
+            val wantsTrenord = (trainMode != "off" || mine.any(isTrain)) && (!quick || watched.any(isTrain))
+            val needsHome = wantsAtm && (!quick || watched.any { it.matches(Regex("M[1-5]")) })
             val home = if (needsHome) AtmHomepage.fetch(0) else null
             // Small; "important" looks in it for the metro too
-            val wantsBoard = mode != "off" || watched.isNotEmpty() || favorites.isNotEmpty()
+            val wantsBoard = wantsAtm && (!quick || watched.any { !isTrain(it) })
             val board = if (wantsBoard) AtmAlerts.fetch(0) else null
+            val trenord = if (wantsTrenord) io.github.ljlies.trasportami.realtime.TrenordNews.fetch(0, context.cacheDir) else null
             board?.let { recordEmoji(context, it) }
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(
                 "news_last",
                 "${java.time.LocalDateTime.now().withNano(0)}${if (quick) " (quick, ${watched.sorted().joinToString(" ")})" else ""}: " +
                     (if (needsHome) "homepage ${AtmHomepage.lastOutcome}" else "homepage not needed") +
                     (home?.let { " (${it.metro?.lines?.size ?: 0} metro lines, ${it.changes.size} planned changes)" } ?: "") +
-                    if (wantsBoard) "; board ${AtmAlerts.lastOutcome}" + (board?.let { " (${it.items.size} notices)" } ?: "") else "",
+                    (if (wantsBoard) "; board ${AtmAlerts.lastOutcome}" + (board?.let { " (${it.items.size} notices)" } ?: "") else "") +
+                    if (wantsTrenord) "; Trenord ${io.github.ljlies.trasportami.realtime.TrenordNews.lastOutcome}" +
+                        (trenord?.let { " (${it.notices.size} notices)" } ?: "") else "",
             ).apply()
-            if (home == null && board == null) return
+            if (home == null && board == null && trenord == null) return
+            val milan = if (trenord != null) io.github.ljlies.trasportami.transit.TransitDb.get(context).trenordMilanLines else emptySet()
             // A quick check only speaks for the watched lines; the rest waits for the regular one
-            val items = NewsCheck.relevant(mode, watched, home?.metro, home?.changes, board, favorites)
+            val items = ((if (home != null || board != null) NewsCheck.relevant(mode, watched, home?.metro, home?.changes, board, favorites) else emptyList()) +
+                TrenordCheck.relevant(trainMode, watched, trenord, milan, favorites))
                 .filter { !quick || it.onWatchedLine }
             val seen = s.newsSeen
             // Only current items are remembered, so a notice that comes back is told again.
             // A source that failed this time keeps its items, so they aren't told again later.
             val kept = if (quick) seen.toList() else seen.filter { k ->
-                (home == null && (k.startsWith("metro:") || k.startsWith("change:"))) || (board == null && k.startsWith("alert:"))
+                (home == null && (k.startsWith("metro:") || k.startsWith("change:"))) || (board == null && k.startsWith("alert:")) ||
+                    (trenord == null && k.startsWith("trenord:"))
             }
             s.newsSeen = items.map { it.key }.toSet() + kept
             val fresh = items.filter { it.key !in seen }
@@ -277,10 +351,17 @@ class NewsJob : JobService() {
                 // A quick check only knows about the watched lines: the rest stays as it was
                 if (!quick) showBoard(context, 4202, CHANNEL, null, onBoard - onLine.toSet(), seen)
             }
+            // Trenord's notices likewise: one notification with them all
+            if (trenord != null) {
+                val notices = items.filter { it.kind == NewsItem.Kind.TRAIN_NOTICE }
+                val onLine = notices.filter { it.onWatchedLine }
+                showBoard(context, 4203, CHANNEL_LINE, context.getString(R.string.news_on_your_line, watched.sorted().joinToString(", ")), onLine, seen, trains = true)
+                if (!quick) showBoard(context, 4204, CHANNEL, null, notices - onLine.toSet(), seen, trains = true)
+            }
             if (fresh.isEmpty()) return
             // Metro disruptions and planned changes: one notification each (grouped), so each
             // can be opened on its own. The board's notices change often: one for all of them.
-            val single = fresh.filter { it.kind != NewsItem.Kind.BOARD }
+            val single = fresh.filter { it.kind != NewsItem.Kind.BOARD && it.kind != NewsItem.Kind.TRAIN_NOTICE }
             for (item in single) {
                 // A planned change gets its article's text: the homepage only has a shortened title
                 val article = if (item.kind == NewsItem.Kind.CHANGE && item.url != null)
@@ -297,7 +378,7 @@ class NewsJob : JobService() {
          * (new ones first). Something new: it alerts. Only some gone: it's updated silently, if
          * it's still showing (dismissed, it stays dismissed). Nothing left: it goes away.
          */
-        private fun showBoard(context: Context, id: Int, channel: String, title: String?, items: List<NewsItem>, seen: Set<String>) {
+        private fun showBoard(context: Context, id: Int, channel: String, title: String?, items: List<NewsItem>, seen: Set<String>, trains: Boolean = false) {
             val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
             val shownKey = "board_shown_$id"
             val shown = prefs.getStringSet(shownKey, emptySet()) ?: emptySet()
@@ -322,8 +403,8 @@ class NewsJob : JobService() {
             val sorted = items.sortedBy { if (it.key in seen) 1 else 0 }
             notify(
                 context, id, channel,
-                title ?: context.resources.getQuantityString(R.plurals.news_board_title, items.size, items.size),
-                sorted, silent = !hasNew,
+                title ?: context.resources.getQuantityString(if (trains) R.plurals.news_trenord_title else R.plurals.news_board_title, items.size, items.size),
+                sorted, silent = !hasNew, trains = trains,
             )
             prefs.edit().putStringSet(shownKey, keys).apply()
         }
@@ -344,7 +425,9 @@ class NewsJob : JobService() {
         private fun notifyOne(context: Context, channel: String, item: NewsItem) {
             val id = 4300 + (item.key.hashCode() and 0x3FF)
             val target = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            if (item.url != null) target.putExtra(MainActivity.EXTRA_NOTICE_URL, item.url).putExtra(MainActivity.EXTRA_NOTICE_TITLE, item.title)
+            // Trenord's: its news in the app (the link is a PDF); ATM's articles: the article
+            if (item.kind == NewsItem.Kind.TRAIN) target.putExtra(MainActivity.EXTRA_TRENORD, true)
+            else if (item.url != null) target.putExtra(MainActivity.EXTRA_NOTICE_URL, item.url).putExtra(MainActivity.EXTRA_NOTICE_TITLE, item.title)
             val open = PendingIntent.getActivity(context, id, target, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val first = item.text.lineSequence().first()
             val rest = item.text.lineSequence().drop(1).joinToString("\n").trim()
@@ -353,7 +436,11 @@ class NewsJob : JobService() {
                 .setColor(ContextCompat.getColor(context, R.color.notification))
                 .setContentTitle(first)
                 .setContentText(rest.ifEmpty {
-                    context.getString(if (item.kind == NewsItem.Kind.CHANGE) R.string.news_change_tap else R.string.news_metro_tap)
+                    context.getString(when (item.kind) {
+                        NewsItem.Kind.CHANGE -> R.string.news_change_tap
+                        NewsItem.Kind.TRAIN -> R.string.news_trenord_tap
+                        else -> R.string.news_metro_tap
+                    })
                 })
                 // Expanded: as much of the text as fits (Android shows about ten lines)
                 .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(first).bigText(rest.take(1200).ifEmpty { null }))
@@ -394,11 +481,12 @@ class NewsJob : JobService() {
             }
         }
 
-        private fun notify(context: Context, id: Int, channel: String, title: String, items: List<NewsItem>, silent: Boolean = false) {
+        private fun notify(context: Context, id: Int, channel: String, title: String, items: List<NewsItem>, silent: Boolean = false, trains: Boolean = false) {
             // Android shows only so many lines: a tap shows the whole board in the app
             val open = PendingIntent.getActivity(
                 context, id,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_BOARD, true),
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(if (trains) MainActivity.EXTRA_TRENORD else MainActivity.EXTRA_BOARD, true),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val text = items.joinToString("\n\n") { it.text }
@@ -407,7 +495,7 @@ class NewsJob : JobService() {
                 .setColor(ContextCompat.getColor(context, R.color.notification))
                 .setContentTitle(title)
                 .setContentText(items.first().text.lineSequence().first())
-                .setStyle(NotificationCompat.BigTextStyle().bigText(text).setSummaryText(context.getString(R.string.news_board_tap)))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text).setSummaryText(context.getString(if (trains) R.string.news_trenord_tap else R.string.news_board_tap)))
                 .setOnlyAlertOnce(true)
                 .setSilent(silent)
                 .setContentIntent(open)

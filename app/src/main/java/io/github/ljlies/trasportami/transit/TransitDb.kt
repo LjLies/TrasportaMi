@@ -109,13 +109,32 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
     /** ATM's line with this number ("19", "M2"), if there's one. */
     fun atmLine(short: String): Line? = lines.values.firstOrNull { it.source == Source.ATM && it.short.equals(short, ignoreCase = true) }
 
-    /** ATM lines (not trains) whose number starts with [query] or whose route has its words. */
+    /** Trenord's line with this name ("S5", "RE5"), if there's one. */
+    fun trenordLine(short: String): Line? =
+        lines.values.firstOrNull { it.source == Source.TRENORD && it.short.isNotEmpty() && it.short.equals(short, ignoreCase = true) }
+
+    /** ATM's or Trenord's line with this name: no name is used by both. */
+    fun line(short: String): Line? = atmLine(short) ?: trenordLine(short)
+
+    /**
+     * Trenord's lines that call at a station in Milan: news about the others (the Valtellina's,
+     * Mantua's) only matter to those who follow those lines.
+     */
+    val trenordMilanLines: Set<String> by lazy {
+        db.rawQuery(
+            "SELECT DISTINCT l.short FROM lines l JOIN stop_lines sl ON sl.line = l.id JOIN stops s ON s.id = sl.stop " +
+                "WHERE l.source = ? AND s.name LIKE 'Milano%'",
+            arrayOf(Source.TRENORD.ordinal.toString()),
+        ).use { c -> buildSet { while (c.moveToNext()) c.getString(0).takeIf { it.isNotEmpty() }?.let { add(it.uppercase()) } } }
+    }
+
+    /** Lines (ATM's, and Trenord's named ones) whose name starts with [query] or whose route has its words. */
     fun searchLines(query: String, limit: Int = 40): List<Line> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val words = normalize(q).split(' ').filter { it.isNotEmpty() }
         return lines.values.asSequence()
-            .filter { it.source == Source.ATM && it.mode != Mode.TRAIN }
+            .filter { (it.source == Source.ATM && it.mode != Mode.TRAIN) || (it.source == Source.TRENORD && it.short.isNotEmpty()) }
             .filter { it.short.startsWith(q, ignoreCase = true) || words.all { w -> normalize(it.long).contains(w) } }
             .distinctBy { it.short }
             .sortedWith(compareBy({ !it.short.equals(q, ignoreCase = true) }, { lineOrder(it.short) }, { it.short }))
@@ -170,6 +189,10 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
         /** Lines in a natural order: M1…M5, then by number (2 before 10), then the rest. */
         fun lineOrder(short: String): Int {
             if (short.matches(Regex("M\\d"))) return short[1].digitToInt()
+            // Trains after ATM's lines, suburban (S) first, then regional (R), then express (RE)
+            Regex("""(S|RE|R)(\d+)""").matchEntire(short.uppercase())?.let { m ->
+                return 20_000 + listOf("S", "R", "RE").indexOf(m.groupValues[1]) * 1000 + m.groupValues[2].toInt()
+            }
             return 100 + (short.filter(Char::isDigit).take(4).toIntOrNull() ?: 9999)
         }
 
