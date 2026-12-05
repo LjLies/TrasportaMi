@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -55,6 +56,11 @@ enum class ReadError { NOT_A_TICKET, READ_FAILED }
 class TicketViewModel(app: Application) : AndroidViewModel(app) {
     private val store = TicketStore(app)
     private val settings = Settings(app)
+    /** Whether the ticket screen is on view: the journey's news is only fetched then. */
+    private val visible = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    fun setVisible(v: Boolean) { visible.value = v }
+
     private val _state = MutableStateFlow(TicketState())
     val state: StateFlow<TicketState> = _state.asStateFlow()
 
@@ -115,6 +121,7 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
             settings.watchUntil = journey.end.toInstant().toEpochMilli()
             io.github.ljlies.trasportami.news.NewsJob.schedule(app)
             while (journey.isActive(java.time.Instant.now())) {
+                visible.first { it }
                 val home = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmHomepage.fetch() }
                 val metro = home?.metro
                 val board = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.realtime.AtmAlerts.fetch() }
