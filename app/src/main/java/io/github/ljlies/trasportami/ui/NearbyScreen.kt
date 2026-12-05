@@ -275,8 +275,7 @@ fun NearbyScaffold(
                     modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp),
                 )
             }
-            state.metro?.takeIf { m -> m.lines.any { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK } }
-                ?.let { m -> if (!searching) item(key = "metro") { MetroAlert(m) } }
+            if (!searching && metroTrouble(state.metro, state.alerts)) item(key = "metro") { MetroAlert(state.metro, state.alerts) }
             when {
                 searching -> if (state.query!!.isNotBlank() && state.stops.isEmpty()) item { Hint(stringResource(R.string.search_none)) }
                 !hasPermission -> item {
@@ -443,15 +442,27 @@ fun StatusPill(sev: io.github.ljlies.trasportami.realtime.Severity, text: String
     )
 }
 
-/** Only when a metro line isn't running normally: that line, its status and ATM's message. */
+private fun metroTrouble(report: io.github.ljlies.trasportami.realtime.MetroReport?, board: io.github.ljlies.trasportami.realtime.AlertBoard?) =
+    report?.lines.orEmpty().any { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK } || board?.metro.orEmpty().isNotEmpty()
+
+/**
+ * Only when a metro line isn't running normally: that line, its status and ATM's message. ATM's
+ * board can say so before the status table does ("M1, M2 e M3 chiudono alle 18"): its notices
+ * about the metro are shown as they are, unless the table has ATM's own message, which says the
+ * same (the board is written alongside it).
+ */
 @Composable
-private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport) {
-    val troubled = report.lines.filter { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }
-    if (troubled.isEmpty()) return
-    val worst = troubled.maxOf { it.severity }
+private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport?, board: io.github.ljlies.trasportami.realtime.AlertBoard?) {
+    val ok = io.github.ljlies.trasportami.realtime.Severity.OK
+    val troubled = report?.lines.orEmpty().filter { it.severity != ok }
+    val message = report?.message?.takeIf { troubled.isNotEmpty() }
+    val notices = if (message != null) emptyList() else board?.metro.orEmpty()
+    if (troubled.isEmpty() && notices.isEmpty()) return
+    val worst = (troubled.map { it.severity } + if (notices.isEmpty()) emptyList() else listOf(io.github.ljlies.trasportami.realtime.Severity.WARN)).max()
     val (bg, fg) = severityColors(worst)
     SoftCard(container = bg) {
-        for (l in troubled) for (d in l.directions.filter { it.severity != io.github.ljlies.trasportami.realtime.Severity.OK }) {
+        // One row per line, so the status needn't agree with several ("Chiusa", not "Chiuse")
+        for (l in troubled) for (d in l.directions.filter { it.severity != ok }) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 LineBadge(io.github.ljlies.trasportami.transit.Line(-1, io.github.ljlies.trasportami.transit.Source.ATM, l.line, "", Mode.METRO, null))
                 Spacer(Modifier.width(10.dp))
@@ -461,7 +472,8 @@ private fun MetroAlert(report: io.github.ljlies.trasportami.realtime.MetroReport
                 )
             }
         }
-        report.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = fg) }
+        message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = fg) }
+        for (n in notices) BoardNote(n.text, color = fg)
     }
 }
 
@@ -510,7 +522,7 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
                 textDecoration = if (t.cancelled) TextDecoration.LineThrough else null)
         }
         r.headwayMin?.let { Text(stringResource(R.string.runs_every, it.roundToInt().coerceAtLeast(1)), style = small, color = soft) }
-        if (r.estimates.any { it.kind == Kind.AVERAGE } && r.estimates.none { it.kind == Kind.LIVE }) {
+        if (r.estimates.any { it.kind == Kind.AVERAGE && !it.noService } && r.estimates.none { it.kind == Kind.LIVE }) {
             Text(stringResource(R.string.average_note), style = small, color = soft)
         }
         r.catchable(walkMin)?.takeIf { it.kind != Kind.AVERAGE }?.let { c ->
@@ -552,6 +564,7 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onFollow: () -> U
 @Composable
 private fun waitString(e: Estimate): String = when {
     e.cancelled -> stringResource(R.string.wait_cancelled)
+    e.noService -> stringResource(R.string.wait_no_service)
     e.kind == Kind.LIVE && (e.arriving || e.inMinutes < 0.5) -> stringResource(R.string.wait_arriving)
     e.kind == Kind.LIVE -> stringResource(R.string.wait_minutes, e.inMinutes.roundToInt())
     e.kind == Kind.TRAIN -> (e.clock?.let { CLOCK.format(it) } ?: "") +
@@ -580,7 +593,7 @@ fun LineBadge(line: Line) {
         line.mode == Mode.METRO -> when (line.short.uppercase()) {
             "M1" -> Color(0xFFF2B8B5) to Color(0xFF5C1A16)
             "M2" -> Color(0xFFBFE3B4) to Color(0xFF173B12)
-            "M3" -> Color(0xFFF6E3A1) to Color(0xFF453500)
+            "M3" -> Color(0xFFF0D483) to Color(0xFF453500)
             "M4" -> Color(0xFFB9CCF2) to Color(0xFF13285A)
             "M5" -> Color(0xFFD9C6EA) to Color(0xFF3A2352)
             else -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer

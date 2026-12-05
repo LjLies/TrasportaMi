@@ -82,9 +82,13 @@ object NewsCheck {
             if (m == "off" && mine.none { c.concerns(it) }) continue
             out += NewsItem(c.key, "📅 " + c.text, onWatched, c.url, NewsItem.Kind.CHANGE, c.title)
         }
+        val metroNotices = board?.metro.orEmpty()
         for (item in board?.items.orEmpty()) {
             val onWatched = item.lines.any { it in watched }
-            val wanted = item.lines.any { it in mine } || m == "all" || (m == "board" && !item.isParking)
+            // "Important" also has the board's notices on how the metro runs (closures often
+            // come there before the status table has them)
+            val wanted = item.lines.any { it in mine } || m == "all" || (m == "board" && !item.isParking) ||
+                (m == "important" && item in metroNotices)
             if (!wanted) continue
             out += NewsItem("alert:${item.key}", item.text, onWatched)
         }
@@ -205,6 +209,23 @@ class NewsJob : JobService() {
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("news_last", null)
 
         /**
+         * The emoji ATM starts its board notices with, as met over time: Diagnostics lists them,
+         * to tell which ones the app has no icon for yet.
+         */
+        fun recordEmoji(context: Context, board: io.github.ljlies.trasportami.realtime.AlertBoard) {
+            val seen = board.items.mapNotNull { i ->
+                if (i.original.startsWith(AtmAlerts.DEFAULT_EMOJI)) AtmAlerts.DEFAULT_EMOJI else AtmAlerts.leadingEmoji(i.original)
+            }.toSet()
+            if (seen.isEmpty()) return
+            val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            val old = prefs.getStringSet("board_emoji_seen", emptySet()).orEmpty()
+            if (!old.containsAll(seen)) prefs.edit().putStringSet("board_emoji_seen", old + seen).apply()
+        }
+
+        fun emojiSeen(context: Context): Set<String> =
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).getStringSet("board_emoji_seen", emptySet()).orEmpty()
+
+        /**
          * One check: fetch, compare with what was already told, notify what's new. A [quick]
          * one (every couple of minutes, for the watched lines) only asks what changes by the
          * minute: the notice board, and the metro status if a watched line is a metro line.
@@ -225,8 +246,10 @@ class NewsJob : JobService() {
             if (!notificationsOn(context)) return
             val needsHome = !quick || watched.any { it.matches(Regex("M[1-5]")) }
             val home = if (needsHome) AtmHomepage.fetch(0) else null
-            val wantsBoard = mode == "board" || mode == "all" || watched.isNotEmpty() || favorites.isNotEmpty()
+            // Small; "important" looks in it for the metro too
+            val wantsBoard = mode != "off" || watched.isNotEmpty() || favorites.isNotEmpty()
             val board = if (wantsBoard) AtmAlerts.fetch(0) else null
+            board?.let { recordEmoji(context, it) }
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(
                 "news_last",
                 "${java.time.LocalDateTime.now().withNano(0)}${if (quick) " (quick, ${watched.sorted().joinToString(" ")})" else ""}: " +

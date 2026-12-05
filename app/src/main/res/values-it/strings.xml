@@ -167,6 +167,9 @@
     <string name="wait_minutes">%1$d min</string>
     <string name="wait_arriving">in arrivo</string>
     <string name="wait_cancelled">soppressa</string>
+    <string name="wait_no_service">non in servizio</string>
+    <string name="board_mine">Le tue linee</string>
+    <string name="board_other">Altri avvisi</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">dalle %1$s</string>
     <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · calendario: cambiamento al servizio, toccalo per leggerlo. Tocca una linea per i dettagli e per seguirla.</string>
@@ -269,6 +272,8 @@
     <string name="contribute_send_email">Invia in privato per email</string>
     <string name="contribute_send_github">Pubblica su GitHub</string>
     <string name="diag_board">Bacheca avvisi ATM</string>
+    <string name="diag_board_emoji">Emoji visti sulla bacheca ATM</string>
+    <string name="diag_board_emoji_hint">Registrati dai controlli delle notizie in background. Quelli segnati con ? sono mostrati nell\'app come una semplice “i”, perché non hanno un\'icona corrispondente.</string>
     <string name="diag_news_last">Ultimo controllo delle notizie in background</string>
     <string name="planned_change">Cambiamento programmato al servizio</string>
     <string name="close">Chiudi</string>

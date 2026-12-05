@@ -171,6 +171,9 @@
     <string name="wait_minutes">%1$d min</string>
     <string name="wait_arriving">arriving</string>
     <string name="wait_cancelled">cancelled</string>
+    <string name="wait_no_service">not running</string>
+    <string name="board_mine">Your lines</string>
+    <string name="board_other">Other notices</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
     <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · calendar: change to the service, tap to read it. Tap a line for details and to follow it.</string>
@@ -270,6 +273,8 @@
     <string name="contribute_send_email">Send privately by email</string>
     <string name="contribute_send_github">Post publicly on GitHub</string>
     <string name="diag_board">ATM\'s notice board</string>
+    <string name="diag_board_emoji">Emoji seen on ATM\'s board</string>
+    <string name="diag_board_emoji_hint">Recorded by the background news checks. Those marked ? are shown as a plain “i” in the app, for lack of a matching icon.</string>
     <string name="diag_news_last">Last background news check</string>
     <string name="planned_change">Planned change to the service</string>
     <string name="close">Close</string>
