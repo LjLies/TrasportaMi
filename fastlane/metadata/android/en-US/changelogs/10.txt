@@ -1,0 +1,5 @@
+• Trenord news: disruptions, strikes and notices at stations, train lines in My lines, optional background news (set apart from ATM's)
+• My lines: a menu for ATM's whole board and all of Trenord's news
+• Nearby: notices about several lines shown once per stop; times count down between updates; clearer "you can catch" line
+• ATM's board: sections, icons, metro closures in the metro card
+• Predictive back gesture
