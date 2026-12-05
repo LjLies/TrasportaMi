@@ -1,0 +1,5 @@
+• Trenord news: lines not running normally, strikes and notices at train stations in Nearby, train lines in My lines (star them), and optional background news, set apart from ATM's
+• My lines: a menu to open ATM's whole notice board and all of Trenord's news
+• Nearby: notices about several lines of a stop shown once, at the top of its card; times count down between updates; clearer "you can catch" line
+• ATM's board: sections, icons instead of emoji, metro closures in the metro card, closed lines shown as not running
+• Predictive back gesture
