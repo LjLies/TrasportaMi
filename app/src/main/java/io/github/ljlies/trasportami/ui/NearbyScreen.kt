@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -364,27 +365,83 @@ private fun StopCard(
         val rows = if (open != null && keptOrder.isNotEmpty())
             sorted.sortedBy { r -> keptOrder.indexOf(r.line.short + "/" + r.headsign).let { if (it < 0) Int.MAX_VALUE else it } }
         else sorted.also { keptOrder = it.map { r -> r.line.short + "/" + r.headsign } }
-        // A board notice naming several lines here is shown under the first of them only
-        val boardShown = mutableSetOf<String>()
+        // Notices about several of the lines here (a board notice naming them, an article on
+        // them, Trenord's item on a section): once for the whole card, with the lines they
+        // concern, so they're seen whichever line one looks at. The rest under their line.
+        val shownRows = rows.take(6)
+        val shared = sharedNotices(shownRows)
+        val sharedKeys = shared.map { it.key }.toSet()
+        // A box of its own, a shade apart, under the stop's name: what concerns several of its
+        // lines, then (folded) Trenord's longer-term notices for the lines here
+        val rest = s.trainNotices.filter { n -> n.key !in sharedKeys && shownRows.none { r -> r.trainNotices.any { it.key == n.key } } }
+        if (shared.isNotEmpty() || rest.isNotEmpty()) Column(
+            Modifier.fillMaxWidth().padding(top = 2.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SharedNotices(shared, trenord)
+            TrainNoticeFolder(rest, trenord)
+        }
         val trainShown = shownAbove.toMutableSet()
-        for (r in rows.take(6)) {
+        for (r in shownRows) {
             val key = r.line.short + "/" + r.headsign
             DepartureLine(r, s.walkMin) { open = if (open == key) null else key }
             androidx.compose.animation.AnimatedVisibility(open == key) { DepartureDetails(r, s.walkMin) { onFollow(r) } }
-            // The line's notices show without unfolding the line: the board's, then articles
-            for (n in r.notices) when {
-                n.board -> if (boardShown.add(n.body)) BoardNote(n.body, Modifier.padding(start = 50.dp))
+            // The line's own notices show without unfolding the line: the board's, then articles
+            for (n in r.notices) if (noticeKey(n) !in sharedKeys) when {
+                n.board -> BoardNote(n.body, Modifier.padding(start = 50.dp))
                 else -> ArticleEntry(n, Modifier.padding(start = 50.dp))
             }
             // Trenord's: the line not running normally, a strike, a notice naming one of its trains
-            for (n in r.trainNotices) if (trainShown.add(n.key)) TrainNotice(n, Modifier.padding(start = 50.dp), compact = true)
+            for (n in r.trainNotices) if (n.key !in sharedKeys && trainShown.add(n.key)) TrainNotice(n, Modifier.padding(start = 50.dp), compact = true)
         }
-        // The rest of Trenord's news for the lines here, folded
-        TrainNoticeFolder(s.trainNotices.filter { it.key !in trainShown }, trenord, Modifier.padding(start = 50.dp))
         if (s.rows.isEmpty()) Text(
             stringResource(if (s.live == Live.LOADING) R.string.loading else R.string.no_service_soon),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** A notice about several lines at a stop, and those lines. */
+private class SharedNotice(val key: String, val lines: List<String>, val board: io.github.ljlies.trasportami.realtime.Bulletin?, val train: io.github.ljlies.trasportami.realtime.TrenordNotice?)
+
+private fun noticeKey(n: io.github.ljlies.trasportami.realtime.Bulletin) = if (n.board) "b:" + n.body else "a:" + (n.url ?: n.title)
+
+/** The notices that rows of two lines or more at a stop have in common, in the rows' order. */
+private fun sharedNotices(rows: List<DepartureRow>): List<SharedNotice> {
+    val lines = LinkedHashMap<String, MutableSet<String>>()
+    val atm = HashMap<String, io.github.ljlies.trasportami.realtime.Bulletin>()
+    val trains = HashMap<String, io.github.ljlies.trasportami.realtime.TrenordNotice>()
+    for (r in rows) {
+        for (n in r.notices) { val k = noticeKey(n); atm[k] = n; lines.getOrPut(k) { mutableSetOf() } += r.line.short }
+        for (n in r.trainNotices) { trains[n.key] = n; lines.getOrPut(n.key) { mutableSetOf() } += r.line.short }
+    }
+    return lines.filter { it.value.size >= 2 }.map { (k, l) ->
+        SharedNotice(k, l.sortedBy(io.github.ljlies.trasportami.transit.TransitDb.Companion::lineOrder), atm[k], trains[k])
+    }
+}
+
+@Composable
+private fun SharedNotices(shared: List<SharedNotice>, trenord: io.github.ljlies.trasportami.realtime.TrenordReport?, modifier: Modifier = Modifier) {
+    if (shared.isEmpty()) return
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (n in shared) {
+            val label = n.lines.joinToString(", ")
+            when {
+                n.train != null -> TrainNotice(n.train, label = label, compact = true)
+                n.board?.board == true -> Column {
+                    Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 22.dp))
+                    BoardNote(n.board.body)
+                }
+                n.board != null -> Column {
+                    Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(start = 22.dp))
+                    ArticleEntry(n.board)
+                }
+            }
+        }
     }
 }
 
@@ -586,30 +643,32 @@ private fun waitString(e: Estimate): String = when {
 }
 
 /**
- * The first departure one can still make on foot: "in time for the one in 15 min"; a train by
- * its time, the expected one first when late ("the 18:01 (17:24 +37′)": 17:24 alone would
- * read as long gone).
+ * The first departure one can still make on foot, always by its wait ("in time for the one in
+ * 15 min"); a train also by its time ("… in 15 min (19:05 +2′)"). One wording for every case.
  */
 @Composable
 private fun catchString(e: Estimate): String {
-    val clock = e.clock
-    if (e.kind != Kind.TRAIN || clock == null) return stringResource(R.string.catch_in, waitString(e))
-    val expected = clock.plusMinutes((e.delayMin ?: 0).toLong())
-    val text = CLOCK.format(expected) + if ((e.delayMin ?: 0) > 0) " (" + waitString(e) + ")" else ""
-    // Italian: "delle 18:31", but "dell'1:05"
-    return stringResource(if (expected.hour == 1) R.string.catch_at_one else R.string.catch_at, text)
+    val wait = when (e.kind) {
+        Kind.TRAIN -> stringResource(R.string.wait_minutes, e.inMinutes.roundToInt()) + " (" + waitString(e) + ")"
+        else -> waitString(e)
+    }
+    return stringResource(R.string.catch_in, wait)
 }
 
 @Composable
 private fun WaitText(e: Estimate, color: Color) {
-    Text(
-        waitString(e),
+    // A new time fades in over the old one, rather than jumping
+    androidx.compose.animation.AnimatedContent(
+        waitString(e), label = "wait",
+        transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() },
+    ) { text -> Text(
+        text,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = if (e.kind == Kind.AVERAGE) FontWeight.Normal else FontWeight.SemiBold,
         fontStyle = if (e.kind == Kind.AVERAGE) FontStyle.Italic else FontStyle.Normal,
         textDecoration = if (e.cancelled) TextDecoration.LineThrough else null,
         color = if (e.kind == Kind.TRAIN && (e.delayMin ?: 0) >= 5) MaterialTheme.colorScheme.tertiary else color,
-    )
+    ) }
 }
 
 /** Soft line colours: the metro lines' own hues, gentle neutrals for the rest. */

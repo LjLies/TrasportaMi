@@ -199,4 +199,22 @@ class TrenordTest {
             TrenordNews.stationLines = null
         }
     }
+
+    /** Live waits not refreshed for a while count down from when they arrived. */
+    @Test
+    fun waitsCountDown() {
+        val w = listOf(
+            io.github.ljlies.trasportami.realtime.AtmWait("19", "Lambrate", 10, false, false),
+            io.github.ljlies.trasportami.realtime.AtmWait("1", "Greco", 3, false, false),
+            io.github.ljlies.trasportami.realtime.AtmWait("10", "24 Maggio", null, true, false),
+        )
+        val countDown = io.github.ljlies.trasportami.nearby.NearbyViewModel.Companion::countDown
+        assertEquals(w, countDown(w, 0.2))
+        val later = countDown(w, 5.0)!!
+        assertEquals(5, later[0].minutes)
+        // Should have come by now, or was arriving: the line's average until fresh times
+        assertNull(later[1].minutes)
+        assertFalse(later[2].arriving)
+        assertNull(countDown(w, 25.0))
+    }
 }

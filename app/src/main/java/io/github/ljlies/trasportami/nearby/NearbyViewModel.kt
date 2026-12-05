@@ -91,6 +91,8 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
     private val atm = ConcurrentHashMap<Long, List<AtmWait>>()
     private val boards = ConcurrentHashMap<Long, List<TrainBoardEntry>>()
     private val fetchedAt = ConcurrentHashMap<Long, Long>()
+    /** When each stop's live waits last arrived (they count down from then). */
+    private val liveAt = ConcurrentHashMap<Long, Long>()
     private val inFlight = ConcurrentHashMap.newKeySet<Long>()
     private val failed = ConcurrentHashMap.newKeySet<Long>()
 
@@ -276,7 +278,7 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
                         if (b != null) { boards[s.id] = b; failed.remove(s.id) } else failed.add(s.id)
                     } else {
                         val w = GiroMilano.get(app).waits(code)
-                        if (w != null) { atm[s.id] = w; failed.remove(s.id) } else failed.add(s.id)
+                        if (w != null) { atm[s.id] = w; liveAt[s.id] = System.currentTimeMillis(); failed.remove(s.id) } else failed.add(s.id)
                     }
                     fetchedAt[s.id] = System.currentTimeMillis()
                 } finally {
@@ -330,7 +332,7 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         }
         val lines = db.linesAt(s)
         val trenord = _state.value.trenord
-        val rows = Departures.rows(s, lines, now, atm[s.id], boards[s.id], schedule, _state.value.metro?.lines, _state.value.alerts, _state.value.changes, trenord)
+        val rows = Departures.rows(s, lines, now, countDown(atm[s.id], liveAt[s.id]?.let { (System.currentTimeMillis() - it) / 60_000.0 } ?: 0.0), boards[s.id], schedule, _state.value.metro?.lines, _state.value.alerts, _state.value.changes, trenord)
         return StopView(
             s, d,
             loc?.let { Geo.bearing(it.latitude, it.longitude, s.lat, s.lon) } ?: 0.0,
@@ -350,5 +352,26 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         const val CLOSEST_MAX = 40
         const val SOONEST_MAX = 25
         const val SOONEST_WALK_MIN = 15.0
+        /** Live waits older than this aren't shown at all (the averages are, until fresh ones come). */
+        const val STALE_MIN = 20.0
+
+        /**
+         * ATM's waits, counted down by the [elapsedMin] since they arrived: 10 minutes at 12:00
+         * is 5 at 12:05. A bus that should have come by now gives way to the line's average until
+         * fresh times arrive, as do all of a stop's waits once they're very old. (Trains' times
+         * are clock times, and stay right by themselves.)
+         */
+        fun countDown(waits: List<AtmWait>?, elapsedMin: Double): List<AtmWait>? {
+            if (waits == null || elapsedMin < 0.5) return waits
+            if (elapsedMin > STALE_MIN) return null
+            return waits.map { w ->
+                val left = w.minutes?.let { it - elapsedMin }
+                when {
+                    w.cancelled -> w
+                    w.arriving || left == null || left < 0 -> w.copy(minutes = null, arriving = false)
+                    else -> w.copy(minutes = kotlin.math.round(left).toInt())
+                }
+            }
+        }
     }
 }

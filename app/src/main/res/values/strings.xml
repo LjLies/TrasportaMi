@@ -338,7 +338,5 @@
     <string name="news_trenord_tap">Tap for all of Trenord\'s news</string>
     <string name="diag_trenord">Trenord news</string>
     <string name="news_sources">News from ATM and Trenord</string>
-    <string name="catch_in">in time for the one in %1$s</string>
-    <string name="catch_at">in time for the %1$s</string>
-    <string name="catch_at_one">in time for the %1$s</string>
+    <string name="catch_in">you can catch the one in %1$s</string>
 </resources>

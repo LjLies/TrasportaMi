@@ -173,7 +173,8 @@ class ScreenshotTest {
         return io.github.ljlies.trasportami.realtime.TrenordNews.parse(a.toString(), lines)!!
     }
 
-    private fun nearbyState(soonest: Boolean, homepageHtml: String? = null, alertsFile: String = "atm/alerts.json", trenord: io.github.ljlies.trasportami.realtime.TrenordReport? = null): io.github.ljlies.trasportami.nearby.NearbyState {
+    private fun nearbyState(soonest: Boolean, homepageHtml: String? = null, alertsFile: String = "atm/alerts.json", trenord: io.github.ljlies.trasportami.realtime.TrenordReport? = null,
+        extraAlerts: List<io.github.ljlies.trasportami.realtime.AlertItem> = emptyList()): io.github.ljlies.trasportami.nearby.NearbyState {
         val app = RuntimeEnvironment.getApplication()
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
         val now = java.time.ZonedDateTime.of(2026, 11, 25, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
@@ -182,6 +183,7 @@ class ScreenshotTest {
         val report = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(homepage)!!
         val changes = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(homepage)
         val alerts = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource(alertsFile)!!.readText())
+            ?.let { it.copy(items = extraAlerts + it.items) }
         val metro = report.lines
         val loc = android.location.Location("test").apply { latitude = lat; longitude = lon }
         val views = db.stopsNear(lat, lon, 700.0).filter { it.mode != io.github.ljlies.trasportami.transit.Mode.BUS || it.code in setOf("12110", "12111", "11040") }
@@ -326,6 +328,22 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
     fun nearbyTrainsItalianDark() = nearbyTrains("18d-nearby-trains-it-dark", dark = true)
+
+    /**
+     * A stop's notices about several of its lines, in a box under its name: a made-up board
+     * notice for trams 1 and 19 at Domodossola FN; Trenord's real items of the afternoon.
+     */
+    private fun shared(file: String, dark: Boolean = false) = shoot(file, dark) {
+        val extra = io.github.ljlies.trasportami.realtime.AlertItem("🚧 Tram 1 e 19. Rallentamenti in corso Sempione per un incidente: considerate tempi di percorrenza più lunghi.", setOf("1", "19"))
+        val st = nearbyState(false, trenord = trenordReport(), extraAlerts = listOf(extra))
+        io.github.ljlies.trasportami.ui.NearbyScaffold(
+            st.copy(stops = st.stops.filter { it.stop.code == "10960" || it.stop.mode and io.github.ljlies.trasportami.transit.Mode.TRAIN != 0 }
+                .sortedByDescending { it.stop.mode }, metro = null, alerts = null),
+            true, 40f, androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+    }
+
+    @Test @Config(qualifiers = "it-w411dp-h1900dp-xhdpi") fun sharedNoticesItalian() = shared("18e-shared-notices-it")
+    @Test @Config(qualifiers = "en-w411dp-h1900dp-xhdpi") fun sharedNoticesDark() = shared("18f-shared-notices-dark", dark = true)
 
     @Test fun myLinesTrains() = shoot("19-my-lines-trains") {
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
