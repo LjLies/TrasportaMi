@@ -30,6 +30,9 @@ class MainActivity : AppCompatActivity() {
     /** Whether to show ATM's whole notice board, from its notification. */
     private val openBoard = mutableStateOf(false)
 
+    /** Whether to show Trenord's news, from its notifications. */
+    private val openTrenord = mutableStateOf(false)
+
     /** Whether to show My lines, from a news notification's action. */
     private val openLines = mutableStateOf(false)
     private val lines: io.github.ljlies.trasportami.ui.LinesViewModel by viewModels()
@@ -46,6 +49,7 @@ class MainActivity : AppCompatActivity() {
                     tickets, nearby, nfcState.value, openStop.value, onStopOpened = { openStop.value = null },
                     openNotice = openNotice.value, onNoticeClosed = { openNotice.value = null },
                     openBoard = openBoard.value, onBoardClosed = { openBoard.value = false },
+                    openTrenord = openTrenord.value, onTrenordClosed = { openTrenord.value = false },
                     openLines = openLines.value, onLinesOpened = { openLines.value = false }, lines = lines,
                 )
             }
@@ -63,6 +67,10 @@ class MainActivity : AppCompatActivity() {
         if (intent?.getBooleanExtra(EXTRA_BOARD, false) == true) {
             openBoard.value = true
             intent.removeExtra(EXTRA_BOARD)
+        }
+        if (intent?.getBooleanExtra(EXTRA_TRENORD, false) == true) {
+            openTrenord.value = true
+            intent.removeExtra(EXTRA_TRENORD)
         }
         val url = intent?.getStringExtra(EXTRA_NOTICE_URL) ?: return
         openNotice.value = (intent.getStringExtra(EXTRA_NOTICE_TITLE) ?: "") to url
@@ -82,6 +90,7 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_NOTICE_URL = "notice_url"
         const val EXTRA_NOTICE_TITLE = "notice_title"
         const val EXTRA_BOARD = "board"
+        const val EXTRA_TRENORD = "trenord"
         const val EXTRA_LINES = "lines"
     }
 

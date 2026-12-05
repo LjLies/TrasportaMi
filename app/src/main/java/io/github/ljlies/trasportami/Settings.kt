@@ -108,6 +108,11 @@ class Settings(context: Context) {
         get() = io.github.ljlies.trasportami.news.NewsCheck.normalize(prefs.getString("news_mode", "important") ?: "important")
         set(v) = prefs.edit().putString("news_mode", v).apply()
 
+    /** Background news about Trenord's service: see [io.github.ljlies.trasportami.news.TrenordCheck]. */
+    var trenordNewsMode: String
+        get() = io.github.ljlies.trasportami.news.TrenordCheck.normalize(prefs.getString("trenord_news_mode", "off") ?: "off")
+        set(v) = prefs.edit().putString("trenord_news_mode", v).apply()
+
     /** News items already notified (keys), and the metro statuses last seen. */
     var newsSeen: Set<String>
         get() = prefs.getStringSet("news_seen", emptySet()) ?: emptySet()

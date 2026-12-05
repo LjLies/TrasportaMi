@@ -199,7 +199,6 @@
     <string name="no_service_soon">Nessuna partenza nelle prossime ore.</string>
     <string name="legend_soonest">Fermate entro un quarto d\'ora a piedi, in ordine di prima partenza raggiungibile a piedi.</string>
     <string name="track_started">Segui %1$s → %2$s nelle notifiche</string>
-    <string name="reachable_on_foot">raggiungibile a piedi: %1$s</string>
     <string name="platform">binario %1$s</string>
     <string name="train_number">treno %1$s</string>
     <string name="runs_every">A quest\'ora passa circa ogni %1$d min</string>
@@ -241,8 +240,8 @@
         <item quantity="many">imparato da %1$d tragitti</item>
         <item quantity="other">imparato da %1$d tragitti</item>
     </plurals>
-    <string name="channel_news">Notizie ATM</string>
-    <string name="channel_news_desc">Nuovi avvisi sul servizio ATM, controllati circa ogni 15 minuti</string>
+    <string name="channel_news">Notizie sul trasporto</string>
+    <string name="channel_news_desc">Nuovi avvisi sul servizio di ATM e Trenord, controllati circa ogni 15 minuti</string>
     <string name="channel_news_line">Notizie sulla tua linea</string>
     <string name="channel_news_line_desc">Avvisi sulla linea su cui viaggi o che stai seguendo</string>
     <string name="news_on_your_line">Sulla tua linea (%1$s)</string>
@@ -287,9 +286,9 @@
         <item quantity="other">%1$d avvisi dalla bacheca ATM</item>
     </plurals>
     <plurals name="news_summary_title">
-        <item quantity="one">Servizio ATM: un aggiornamento</item>
-        <item quantity="many">Servizio ATM: %1$d aggiornamenti</item>
-        <item quantity="other">Servizio ATM: %1$d aggiornamenti</item>
+        <item quantity="one">Notizie sul trasporto: un aggiornamento</item>
+        <item quantity="many">Notizie sul trasporto: %1$d aggiornamenti</item>
+        <item quantity="other">Notizie sul trasporto: %1$d aggiornamenti</item>
     </plurals>
     <string name="diag_news_again">Mostra di nuovo le notizie attuali</string>
     <string name="line_star">Salva</string>
@@ -307,10 +306,40 @@
     <string name="lines_search_hint">Numero o percorso della linea</string>
     <string name="lines_travelling">In viaggio ora</string>
     <string name="lines_empty_title">Salva le tue linee</string>
-    <string name="lines_empty">Salva una linea con la stella nei suoi dettagli in Vicino a te, o trovala con la ricerca qui sopra. Le sue notizie (avvisi ATM, cambiamenti programmati, stato della metro) saranno qui, e ti arriveranno col ritmo normale qualunque sia l\'impostazione delle notizie.</string>
+    <string name="lines_empty">Salva una linea con la stella nei suoi dettagli in Vicino a te, o trovala con la ricerca qui sopra. Le sue notizie (per le linee ATM: avvisi, cambiamenti programmati, stato della metro; per i treni: quelle di Trenord) saranno qui, e ti arriveranno col ritmo normale qualunque sia l\'impostazione delle notizie.</string>
     <string name="lines_no_live">I dati in tempo reale di ATM sono disattivati (Impostazioni), quindi qui non ci sono notizie.</string>
     <string name="line_unstar_short">Togli</string>
     <string name="mode_metro">Metro</string>
     <string name="mode_tram">Tram</string>
     <string name="mode_bus">Autobus e filobus</string>
+    <string name="settings_trenord_news">Notizie Trenord in background</string>
+    <string name="settings_trenord_news_desc">Per le linee che passano da Milano. Le tue linee di treni (con la stella, o quella su cui viaggi) ricevono tutte le loro notizie, ovunque sia il problema.</string>
+    <string name="trenord_news_off">Solo per le mie linee di treni</string>
+    <string name="trenord_news_important">Importanti: linee con criticità, e scioperi</string>
+    <string name="trenord_news_all">Anche tutti gli avvisi (lavori, cambi d\'orario, bus sostitutivi)</string>
+    <string name="train_status_critical">Con criticità</string>
+    <string name="train_status_serious">Gravi criticità</string>
+    <plurals name="trenord_notices">
+        <item quantity="one">Trenord: un avviso</item>
+        <item quantity="many">Trenord: %1$d avvisi</item>
+        <item quantity="other">Trenord: %1$d avvisi</item>
+    </plurals>
+    <string name="trenord_notice_pdf">Avviso di Trenord (PDF)</string>
+    <string name="trenord_notice_link">Apri il link di Trenord</string>
+    <string name="trenord_italian_only">Trenord li pubblica solo in italiano.</string>
+    <string name="trenord_news">Notizie Trenord</string>
+    <string name="trenord_milan_lines">Linee che passano da Milano</string>
+    <string name="trenord_elsewhere">Notizie sulle altre linee: sul sito di Trenord</string>
+    <string name="trenord_none">Per ora Trenord non segnala nulla.</string>
+    <string name="line_news_none_trenord">Per ora Trenord non segnala nulla.</string>
+    <string name="mode_train">Treni</string>
+    <plurals name="news_trenord_title">
+        <item quantity="one">Un avviso Trenord</item>
+        <item quantity="many">%1$d avvisi Trenord</item>
+        <item quantity="other">%1$d avvisi Trenord</item>
+    </plurals>
+    <string name="news_trenord_tap">Tocca per tutte le notizie Trenord</string>
+    <string name="diag_trenord">Notizie Trenord</string>
+    <string name="news_sources">Notizie di ATM e Trenord</string>
+    <string name="catch_in">prima corsa raggiungibile tra %1$s</string>
 </resources>

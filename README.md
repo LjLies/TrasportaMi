@@ -32,8 +32,8 @@ Hold a Milan paper ticket to the phone (NFC) to see:
   phone can read them), and where each product was loaded;
 - the ticket is shown while its journey is valid, and for 10 minutes after it expires with a red
   warning; otherwise the tab shows the scan prompt and the tickets read before;
-- **news for your line** during the journey: the metro lines of the stations you tapped at, with
-  ATM's status and notices for them;
+- **news for your line** during the journey: the metro and train lines of the stations you tapped
+  at, with ATM's status and notices for them, and Trenord's disruptions and strikes;
 - an **expiry reminder** a few minutes before the end (5–30, default 10) and an optional ongoing
   **countdown notification**.
 
@@ -75,6 +75,9 @@ towards each one:
   doubled while it's slowed;
 - **ATM's notices** (from its notice board, and those attached to stops) marked on the lines
   they name and shown when a line is unfolded;
+- **Trenord's news** at train stations: a line not running normally marked on its departures with
+  Trenord's words, strikes and notices naming a departing train under the line, and the lines'
+  other notices (works, timetable changes, replacement buses) folded under the station;
 - **live waiting times** for buses and trams (ATM's GiroMilano website) and live departures and
   delays for trains (ViaggiaTreno, which covers Trenord and Ferrovienord too);
 - **average waits** where there's no live time (the metro, or when live data is unavailable),
@@ -85,9 +88,15 @@ towards each one:
   with a sound if, at your walking pace, it would now leave before you reach the stop (it's early,
   or you're slower than planned), closing by itself when you reach the stop (both optional).
 
-**Background news** (Settings, optional): ATM's notices for the metro or for every line, checked
-every 15 minutes or so (settable; Android may wait longer while the phone is idle), and every
-2 minutes for the line of a journey in progress or of a followed departure.
+**My lines**: star a line (bus, tram, metro or train) to keep its news together, and get it in
+the background whatever the news settings. Its menu also opens ATM's whole notice board and all of
+Trenord's news.
+
+**Background news** (Settings, optional), for ATM and Trenord separately: ATM's notices for the
+metro or for every line; Trenord's disruptions and strikes, or all its notices, for the lines
+calling in Milan (starred train lines get theirs wherever the trouble is). Checked every
+15 minutes or so (settable; Android may wait longer while the phone is idle), and every 2 minutes
+for the line of a journey in progress or of a followed departure.
 
 The walking pace adjusts itself from the walks to followed stops (optional), and the list keeps
 still while you scroll or have a line unfolded. Tapping a notification opens its stop.

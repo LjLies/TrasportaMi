@@ -52,6 +52,13 @@ data class DepartureRow(
     val notices: List<io.github.ljlies.trasportami.realtime.Bulletin> = emptyList(),
     /** Metro: this direction's status, when it isn't running normally. */
     val status: io.github.ljlies.trasportami.realtime.MetroDirection? = null,
+    /** Train: the line's status from Trenord, when it isn't running normally. */
+    val trainStatus: io.github.ljlies.trasportami.realtime.TrenordNotice? = null,
+    /**
+     * Train: Trenord's news to show with the row: the line not running normally, a strike,
+     * or a notice naming one of the row's trains.
+     */
+    val trainNotices: List<io.github.ljlies.trasportami.realtime.TrenordNotice> = emptyList(),
 ) {
     /**
      * The first departure someone walking [walkMin] minutes can catch, in minutes from now:

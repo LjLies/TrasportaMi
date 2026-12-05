@@ -69,4 +69,5 @@ reproduce the release APK.
 - `dependenciesInfo` is disabled, so the APK carries no Google-encrypted dependency metadata.
 - Store metadata (English and Italian) is in `fastlane/metadata/android`.
 - Anti-feature: **NonFreeNet**, because live waiting times come from ATM's GiroMilano website and
-  ViaggiaTreno (optional: the app works without them, from the timetables).
+  ViaggiaTreno, and news from ATM's and Trenord's websites (optional: the app works without them,
+  from the timetables).

@@ -203,7 +203,6 @@
     <string name="no_service_soon">No departures in the next few hours.</string>
     <string name="legend_soonest">Stops within a quarter of an hour on foot, by the first departure you can still reach on foot.</string>
     <string name="track_started">Following %1$s → %2$s in the notifications</string>
-    <string name="reachable_on_foot">reachable on foot: %1$s</string>
     <string name="platform">platform %1$s</string>
     <string name="train_number">train %1$s</string>
     <string name="runs_every">Runs about every %1$d min at this time of day</string>
@@ -243,8 +242,8 @@
         <item quantity="one">learned from %1$d walk</item>
         <item quantity="other">learned from %1$d walks</item>
     </plurals>
-    <string name="channel_news">ATM news</string>
-    <string name="channel_news_desc">New notices about ATM\'s service, checked every 15 minutes or so</string>
+    <string name="channel_news">Transport news</string>
+    <string name="channel_news_desc">New notices about ATM\'s and Trenord\'s service, checked every 15 minutes or so</string>
     <string name="channel_news_line">News on your line</string>
     <string name="channel_news_line_desc">Notices about the line you\'re travelling on or following</string>
     <string name="news_on_your_line">On your line (%1$s)</string>
@@ -287,8 +286,8 @@
         <item quantity="other">%1$d notices from ATM\'s board</item>
     </plurals>
     <plurals name="news_summary_title">
-        <item quantity="one">ATM service: one update</item>
-        <item quantity="other">ATM service: %1$d updates</item>
+        <item quantity="one">Transport news: one update</item>
+        <item quantity="other">Transport news: %1$d updates</item>
     </plurals>
     <string name="diag_news_again">Show current news again</string>
     <string name="line_star">Star</string>
@@ -306,10 +305,38 @@
     <string name="lines_search_hint">Line number or route</string>
     <string name="lines_travelling">Travelling now</string>
     <string name="lines_empty_title">Star your lines</string>
-    <string name="lines_empty">Star a line from its details in Nearby, or find it with the search above. Its news (ATM\'s notices, planned changes, metro status) will then be here, and will reach you at the regular pace whatever the news setting.</string>
+    <string name="lines_empty">Star a line from its details in Nearby, or find it with the search above. Its news (for ATM\'s lines: notices, planned changes, metro status; for trains: Trenord\'s) will then be here, and will reach you at the regular pace whatever the news settings.</string>
     <string name="lines_no_live">Live data from ATM is off (Settings), so there\'s no news here.</string>
     <string name="line_unstar_short">Unstar</string>
     <string name="mode_metro">Metro</string>
     <string name="mode_tram">Tram</string>
     <string name="mode_bus">Bus and trolleybus</string>
+    <string name="settings_trenord_news">Trenord news in the background</string>
+    <string name="settings_trenord_news_desc">For the lines calling in Milan. Your own train lines (starred, or the one you\'re on) get all their news, wherever the trouble is.</string>
+    <string name="trenord_news_off">Only for my train lines</string>
+    <string name="trenord_news_important">Important: lines not running normally, and strikes</string>
+    <string name="trenord_news_all">Also every notice (works, timetable changes, replacement buses)</string>
+    <string name="train_status_critical">Disrupted</string>
+    <string name="train_status_serious">Badly disrupted</string>
+    <plurals name="trenord_notices">
+        <item quantity="one">Trenord: one notice</item>
+        <item quantity="other">Trenord: %1$d notices</item>
+    </plurals>
+    <string name="trenord_notice_pdf">Trenord\'s notice (PDF)</string>
+    <string name="trenord_notice_link">Open Trenord\'s link</string>
+    <string name="trenord_italian_only">Trenord publishes these in Italian only.</string>
+    <string name="trenord_news">Trenord news</string>
+    <string name="trenord_milan_lines">Lines calling in Milan</string>
+    <string name="trenord_elsewhere">News on the other lines: on Trenord\'s website</string>
+    <string name="trenord_none">Nothing from Trenord right now.</string>
+    <string name="line_news_none_trenord">Nothing from Trenord about it right now.</string>
+    <string name="mode_train">Trains</string>
+    <plurals name="news_trenord_title">
+        <item quantity="one">A notice from Trenord</item>
+        <item quantity="other">%1$d notices from Trenord</item>
+    </plurals>
+    <string name="news_trenord_tap">Tap for all of Trenord\'s news</string>
+    <string name="diag_trenord">Trenord news</string>
+    <string name="news_sources">News from ATM and Trenord</string>
+    <string name="catch_in">you can catch the one in %1$s</string>
 </resources>
