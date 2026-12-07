@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window">#F7FAFA</color>
-    <!-- The icon: a marble-white Duomo on teal, with the Madonnina in gold -->
-    <color name="launcher_background">#2F6770</color>
-    <color name="icon_facade">#F5F0E8</color>
+    <!-- The icon: a white Duomo on pale teal, with the Madonnina in gold -->
+    <color name="launcher_background">#B5DCE2</color>
+    <color name="icon_facade">#FFFFFF</color>
     <color name="icon_madonnina">#E9B949</color>
     <color name="notification">#3D6F78</color>
 </resources>

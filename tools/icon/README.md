@@ -3,8 +3,8 @@
 TrasportaMi's icons are drawn in code: the façade of the Duomo di Milano, with the Madonnina on
 its spire.
 
-- **Launcher icon**: the marble-white façade on teal, on a rounded base, with a ticket at its foot
-  fading into it upwards and the contactless symbol on the ticket. The themed (monochrome) icon
+- **Launcher icon**: the white façade on pale teal, on a rounded base, with a teal ticket at its
+  foot fading into it upwards and the contactless symbol on the ticket. The themed (monochrome) icon
   has the symbol cut out of the façade instead.
 - **Notification icon**: a sturdier façade with fewer, thicker pinnacles, so it holds up at 24dp.
 
@@ -21,6 +21,11 @@ ticket's, which is in `gen.js`. The 512px icon for F-Droid
 
 ## Alternatives
 
-- `alternatives/ic_launcher_foreground_g2.xml`: the same icon with an antique gold ticket instead of
-  the orange one. A possible alternative: to use it, set its colour in `LAUNCHERS.main` in `gen.js`
-  (or copy the file over `ic_launcher_foreground.xml`).
+Possible alternatives, on a teal background (`launcher_background` #2F6770) with a marble-white
+façade (#F5F0E8):
+
+- `alternatives/ic_launcher_foreground_w1.xml`: an orange ticket.
+- `alternatives/ic_launcher_foreground_g2.xml`: an antique gold ticket.
+
+To use one, copy it over `ic_launcher_foreground.xml` and set the background, or change
+`LAUNCHERS.main` in `gen.js`.

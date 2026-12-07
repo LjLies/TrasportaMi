@@ -28,10 +28,11 @@ const TICKET = [4.5, 54, 95.5, 95, 7];   // x0, y0, x1, y1, corner radius
 const SOLID_FROM = 0.75;                // where the ticket's fade ends, from its top
 const WAVES = [13, 59, 87, 91];         // box the symbol is centred in, optically (nudged left)
 const LAUNCHERS = {
-  // the icon in use
-  main: { dir: RES, suffix: '', ticket: '#E9772E', madonnina: '@color/icon_madonnina' },
-  // an alternative: antique gold ticket
-  g2: { dir: ALT, suffix: '_g2', ticket: '#B8862B', madonnina: '#FFC9972F' },
+  // the icon in use: white façade, teal ticket, on a pale background (colors.xml)
+  main: { dir: RES, suffix: '', ticket: '#2F6770', facade: '@color/icon_facade', madonnina: '@color/icon_madonnina' },
+  // alternatives, for a teal background (#2F6770): marble-white façade, orange or antique gold ticket
+  w1: { dir: ALT, suffix: '_w1', ticket: '#E9772E', facade: '#FFF5F0E8', madonnina: '#FFE9B949' },
+  g2: { dir: ALT, suffix: '_g2', ticket: '#B8862B', facade: '#FFF5F0E8', madonnina: '#FFC9972F' },
 };
 const hex = (c, alpha) => '#' + alpha + c.slice(1);
 
@@ -40,7 +41,7 @@ function launcher(v, mono) {
   const f = G.fit(100, 100 - d.top); f.tx = 54 - 50 * f.s;
   const w = G.waves(...WAVES, { dx: -2, dy: 0 });
   const symbol = circle(w.dot.x, w.dot.y, w.dot.r) + w.radii.map(r => arcOutline(w.dot.x, w.dot.y, r, w.a, w.w)).join('');
-  const white = mono ? '#FFFFFFFF' : '@color/icon_facade';
+  const white = mono ? '#FFFFFFFF' : v.facade;
   // the themed (monochrome) layer is one colour: the symbol is cut out of the façade instead
   const ticket = mono ? '' : `        <!-- the ticket -->
         <path android:pathData="${roundRect(...TICKET)}">
@@ -53,7 +54,7 @@ function launcher(v, mono) {
             </aapt:attr>
         </path>
         <!-- the contactless symbol -->
-        <path android:fillColor="@color/icon_facade" android:pathData="${symbol}" />
+        <path android:fillColor="${v.facade}" android:pathData="${symbol}" />
 `;
   return HDR + `<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
