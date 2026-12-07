@@ -32,6 +32,19 @@ class TicketStore(private val file: File) {
         file.delete()
     }
 
+    /** Forgets all scans of the ticket [uidHex], returning them (for [restore]). */
+    fun remove(uidHex: String): List<TicketDump> {
+        val (gone, kept) = all().partition { it.uidHex == uidHex }
+        file.writeText(JSONArray(kept.map { it.toJson() }).toString())
+        return gone
+    }
+
+    /** Puts back scans taken out by [remove]. */
+    fun restore(dumps: List<TicketDump>) {
+        val list = (all() + dumps).distinctBy { it.uidHex to it.scannedAt }.sortedBy { it.scannedAt }
+        file.writeText(JSONArray(list.map { it.toJson() }).toString())
+    }
+
     /** Dates [ticket]'s last journey using earlier scans of the same ticket. */
     fun journeyTimes(ticket: StibmTicket, validityMinutes: Int, history: List<TicketDump> = all()): JourneyTimes? {
         if (ticket.lastTap == null) return null

@@ -456,7 +456,7 @@ class ScreenshotTest {
         }
     }
 
-    @Test fun settings() = shoot("09-settings") { SettingsScreen({}, {}, {}, {}) }
+    @Test fun settings() = shoot("09-settings") { SettingsScreen({}, {}, {}) }
 
     @Test fun diagnostics() = shoot("10-diagnostics") { DiagnosticsScreen {} }
 

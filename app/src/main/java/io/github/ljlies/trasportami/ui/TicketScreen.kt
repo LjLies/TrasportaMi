@@ -3,6 +3,18 @@
 
 package io.github.ljlies.trasportami.ui
 
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -141,6 +153,9 @@ fun TicketScreen(tickets: TicketViewModel, nfcEnabled: Boolean?, onSettings: () 
     }
 
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val removedText = stringResource(R.string.history_removed)
+    val undoText = stringResource(R.string.undo)
     val notTicket = stringResource(R.string.error_not_ticket)
     val readFailed = stringResource(R.string.error_read_failed)
     LaunchedEffect(state.error) {
@@ -162,7 +177,13 @@ fun TicketScreen(tickets: TicketViewModel, nfcEnabled: Boolean?, onSettings: () 
         reminderOn = it
         settings.reminderEnabled = it
         tickets.refresh()
-    }, onOpen = tickets::open, onClose = tickets::close)
+    }, onOpen = tickets::open, onClose = tickets::close, onRemove = { entry ->
+        tickets.remove(entry)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar(removedText, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) tickets.undoRemove()
+        }
+    }, onClearAll = tickets::clearHistory)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -178,7 +199,11 @@ fun TicketScaffold(
     insets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
     onOpen: (io.github.ljlies.trasportami.ticket.HistoryEntry) -> Unit = {},
     onClose: () -> Unit = {},
+    onRemove: (io.github.ljlies.trasportami.ticket.HistoryEntry) -> Unit = {},
+    onClearAll: () -> Unit = {},
 ) {
+    var confirmClear by remember { mutableStateOf(false) }
+    if (confirmClear) ConfirmDialog(stringResource(R.string.history_clear_confirm), { onClearAll(); confirmClear = false }) { confirmClear = false }
     val context = LocalContext.current
     Scaffold(
         contentWindowInsets = insets,
@@ -212,8 +237,29 @@ fun TicketScaffold(
                 if (ticket == null) {
                     item { ScanPrompt(big = true) }
                     if (state.history.isNotEmpty()) {
-                        item { SectionTitle(stringResource(R.string.history_title)) }
-                        items(state.history.size) { i -> HistoryCard(state.history[i], now) { onOpen(state.history[i]) } }
+                        item {
+                            // The button's text on the title's baseline
+                            Row {
+                                Text(
+                                    stringResource(R.string.history_title), style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f).alignByBaseline().padding(start = 4.dp, top = 16.dp, bottom = 4.dp),
+                                )
+                                Text(
+                                    stringResource(R.string.history_clear_all), style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.alignByBaseline().clip(MaterialTheme.shapes.small)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { confirmClear = true }
+                                        .padding(horizontal = 8.dp, vertical = 14.dp),
+                                )
+                            }
+                        }
+                        items(state.history.size, key = { state.history[it].ticket.dump.uidHex }) { i ->
+                            val e = state.history[i]
+                            SwipeAway(onGone = { onRemove(e) }, Modifier.animateItem()) {
+                                HistoryCard(e, now, onRemove = { onRemove(e) }) { onOpen(e) }
+                            }
+                        }
                     }
                 } else {
                     item {
@@ -416,9 +462,13 @@ private fun LineNewsCard(n: io.github.ljlies.trasportami.ticket.LineNews) {
 
 /** A ticket read before: number, when, rides left and its last journey. */
 @Composable
-private fun HistoryCard(e: io.github.ljlies.trasportami.ticket.HistoryEntry, now: Instant, onClick: () -> Unit) {
+private fun HistoryCard(e: io.github.ljlies.trasportami.ticket.HistoryEntry, now: Instant, onRemove: () -> Unit = {}, onClick: () -> Unit) {
     val read = ZonedDateTime.ofInstant(Instant.ofEpochMilli(e.ticket.dump.scannedAt), ZoneId.systemDefault())
-    SoftCard(modifier = Modifier.clickable(onClick = onClick)) {
+    val removeLabel = stringResource(R.string.history_remove)
+    // Swiping isn't there for screen readers: the same as an action
+    SoftCard(modifier = Modifier.clickable(onClick = onClick).semantics {
+        customActions = listOf(CustomAccessibilityAction(removeLabel) { onRemove(); true })
+    }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.ConfirmationNumber, null, tint = MaterialTheme.colorScheme.secondary)
             Spacer(Modifier.width(12.dp))
@@ -600,4 +650,28 @@ private fun TicketFooter(ticket: StibmTicket, now: Instant) {
             color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
         )
     }
+}
+
+/** Swiped either way, [content] goes: a bin shows under it as it moves. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeAway(onGone: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState()
+    SwipeToDismissBox(
+        state, modifier = modifier,
+        onDismiss = { onGone() },
+        backgroundContent = {
+            // Only while it's moving: at rest the card's corners would show it
+            if (state.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                val toEnd = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                Box(
+                    Modifier.fillMaxSize().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = if (toEnd) Alignment.CenterStart else Alignment.CenterEnd,
+                ) {
+                    Icon(Icons.Filled.Delete, stringResource(R.string.history_remove), tint = MaterialTheme.colorScheme.onErrorContainer)
+                }
+            }
+        },
+    ) { content() }
 }
