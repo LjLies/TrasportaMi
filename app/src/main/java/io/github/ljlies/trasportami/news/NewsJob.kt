@@ -164,6 +164,8 @@ object TrenordCheck {
  * Platform JobScheduler only: no push service is involved.
  */
 class NewsJob : JobService() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(io.github.ljlies.trasportami.realtime.AppLanguage.localized(base))
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO +
         kotlinx.coroutines.CoroutineExceptionHandler { _, e -> recordError(this, e) })
 

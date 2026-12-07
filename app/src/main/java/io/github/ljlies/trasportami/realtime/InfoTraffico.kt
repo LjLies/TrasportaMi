@@ -3,17 +3,55 @@
 
 package io.github.ljlies.trasportami.realtime
 
+import android.app.LocaleManager
+import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import io.github.ljlies.trasportami.transit.TransitDb
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
-/** Whether ATM's texts should be asked for in English (the app isn't set to Italian). */
+/**
+ * The language chosen in the app, which can differ from the phone's. In the background (news
+ * checks, reminders) there's no activity, and AppCompat then reports no choice, so the system's
+ * own record (Android 13+) or our copy of it (older) is read instead.
+ */
 object AppLanguage {
-    fun english(): Boolean {
-        val l = AppCompatDelegate.getApplicationLocales()[0] ?: java.util.Locale.getDefault()
-        return l.language != "it"
+    private const val PREF = "app_language"
+    @Volatile private var app: Context? = null
+
+    fun init(context: Context) { app = context.applicationContext ?: context }
+
+    /** The chosen language's tag, "" if the phone's language is followed. */
+    fun tag(context: Context? = app): String {
+        AppCompatDelegate.getApplicationLocales().toLanguageTags().takeIf { it.isNotEmpty() }?.let { return it }
+        context ?: return ""
+        if (Build.VERSION.SDK_INT >= 33) {
+            context.getSystemService(LocaleManager::class.java)?.applicationLocales?.toLanguageTags()?.let { return it }
+        }
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(PREF, "").orEmpty()
+    }
+
+    /** Keeps a copy of the choice for the background on Android before 13 (see [tag]). */
+    fun remember(context: Context) {
+        val t = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(PREF, t).apply()
+    }
+
+    fun locale(context: Context? = app): Locale =
+        tag(context).takeIf { it.isNotEmpty() }?.let { Locale.forLanguageTag(it.substringBefore(',')) } ?: Locale.getDefault()
+
+    fun english(): Boolean = locale().language != "it"
+
+    /** [context] with the app's language, for notifications built in the background. */
+    fun localized(context: Context): Context {
+        val l = tag(context).takeIf { it.isNotEmpty() }?.let { Locale.forLanguageTag(it.substringBefore(',')) } ?: return context
+        if (context.resources.configuration.locales[0] == l) return context
+        val c = Configuration(context.resources.configuration).apply { setLocale(l) }
+        return context.createConfigurationContext(c)
     }
 }
 
