@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug only: candidate Duomo icons as extra launcher entries, to compare them side by side. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity-alias android:name=".IconR" android:targetActivity=".MainActivity" android:exported="true"
+            android:label="Duomo R" android:icon="@mipmap/ic_launcher_r" android:roundIcon="@mipmap/ic_launcher_r">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconR2" android:targetActivity=".MainActivity" android:exported="true"
+            android:label="Duomo R2" android:icon="@mipmap/ic_launcher_r2" android:roundIcon="@mipmap/ic_launcher_r2">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconS1" android:targetActivity=".MainActivity" android:exported="true"
+            android:label="Duomo S1" android:icon="@mipmap/ic_launcher_s1" android:roundIcon="@mipmap/ic_launcher_s1">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconS2" android:targetActivity=".MainActivity" android:exported="true"
+            android:label="Duomo S2" android:icon="@mipmap/ic_launcher_s2" android:roundIcon="@mipmap/ic_launcher_s2">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+    </application>
+</manifest>
