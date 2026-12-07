@@ -26,13 +26,13 @@ function ticket([x0, y0, x1, y1, r, solid], holes) {
 `;
 }
 // the contactless symbol drawn over the ticket, orange at the top fading to the façade's white
-function wavesOnTop(shape, [, y0, , y1], [o0, o1]) {
+function wavesOnTop(shape, [, y0, , y1], [o0, o1], top = '#FFE9772E') {
   const fill = o1 <= 0 ? ' android:fillColor="@color/duomo_foreground"' : '';
   const grad = o1 <= 0 ? '' : `
             <aapt:attr name="android:fillColor">
                 <gradient android:type="linear" android:startX="0" android:startY="${y0}" android:endX="0" android:endY="${y1}">
-                    <item android:offset="0" android:color="#FFE9772E" />
-                    <item android:offset="${o0}" android:color="#FFE9772E" />
+                    <item android:offset="0" android:color="${top}" />
+                    <item android:offset="${o0}" android:color="${top}" />
                     <item android:offset="${o1}" android:color="@color/duomo_foreground" />
                     <item android:offset="1" android:color="@color/duomo_foreground" />
                 </gradient>
@@ -45,11 +45,9 @@ function wavesOnTop(shape, [, y0, , y1], [o0, o1]) {
 const HDR = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated from the icon mock-ups (Duomo di Milano façade). -->\n';
 const L = G.DUOMO.launcher;
 const variants = {
-  r: { base: { kind: 'round', r: 6 }, yb: 100 },
-  r2c: { base: { kind: 'round', r: 6 }, yb: 100, ticket: [4.5, 54, 95.5, 95, 7, 0.75], wbox: [13, 59, 87, 91], wk: { dx: -2, dy: 0 } },
-  r2e: { base: { kind: 'round', r: 6 }, yb: 100, ticket: [4.5, 54, 95.5, 95, 7, 0.45], wbox: [13, 59, 87, 91], wk: { dx: -2, dy: 0 }, wgrad: [0.05, 0.5] },
-  r2d: { base: { kind: 'round', r: 6 }, yb: 100, ticket: [4.5, 54, 95.5, 95, 7, 0.75], wbox: [13, 59, 87, 91], wk: { dx: -2, dy: 0 }, wgrad: [0.15, 1] },
-  s1: { base: { kind: 'steps', r: 3, gap: 2.2, steps: [[4, 5.5]] }, yb: 92.3 },
+  w1: { base: { kind: 'round', r: 6 }, yb: 100, ticket: [4.5, 54, 95.5, 95, 7, 0.75], wbox: [13, 59, 87, 91], wk: { dx: -2, dy: 0 }, wgrad: [0, 0] },
+  w3: { base: { kind: 'round', r: 6 }, yb: 100, ticket: [4.5, 54, 95.5, 95, 7, 0.75], wbox: [13, 59, 87, 91], wk: { dx: -2, dy: 0 }, wgrad: [0.1, 0.55], wtop: '#FFF2A66E' },
+  w4: { base: { kind: 'round', r: 6 }, yb: 100, ticket: [4.5, 54, 95.5, 95, 7, 0.6], wbox: [13, 59, 87, 91], wk: { dx: -2, dy: 0 }, wgrad: [0.05, 0.4] },
   s2: { base: { kind: 'steps', r: 2.5, gap: 2, steps: [[6, 4.5], [3, 4.5]] }, yb: 87 },
 };
 for (const [name, v] of Object.entries(variants)) {
@@ -65,7 +63,7 @@ for (const [name, v] of Object.entries(variants)) {
         <!-- façade and steps, with the contactless symbol cut out -->
         <path android:fillColor="${mono ? '#FFFFFFFF' : '@color/duomo_foreground'}" android:fillType="evenOdd"
             android:pathData="${d.body + (cut ? holes : '')}" />
-${v.ticket && !mono ? ticket(v.ticket, cut ? holes : '') : ''}${!cut ? wavesOnTop(holes, wb, v.wgrad) : ''}        <!-- piers, pinnacles and the main spire -->
+${v.ticket && !mono ? ticket(v.ticket, cut ? holes : '') : ''}${!cut ? wavesOnTop(holes, wb, v.wgrad, v.wtop) : ''}        <!-- piers, pinnacles and the main spire -->
         <path android:fillColor="${mono ? '#FFFFFFFF' : '@color/duomo_foreground'}" android:pathData="${d.piers + d.spire}" />
         <!-- the Madonnina -->
         <path android:fillColor="${mono ? '#FFFFFFFF' : '@color/duomo_madonnina'}" android:pathData="${circle(d.mad.x, d.mad.y, d.mad.r)}" />
@@ -77,7 +75,7 @@ ${v.ticket && !mono ? ticket(v.ticket, cut ? holes : '') : ''}${!cut ? wavesOnTo
 }
 // notification icons: façade bottom at 20.5dp, top at 2dp, within 20dp width
 const NB = { step: { kind: 'steps', r: 4, gap: 6, steps: [[6, 9]] }, round: { kind: 'round', r: 9 } };
-for (const [shape, P] of [['', G.DUOMO.notif], ['4_', G.DUOMO.notif4], ['4b_', G.DUOMO.notif4b]]) for (const [b, base] of Object.entries(NB)) {
+for (const [shape, P] of [['', G.DUOMO.notif]]) for (const [b, base] of Object.entries(NB)) {
   const name = shape + b;
   const d = G.duomoParts(P, base);
   const ext = base.steps ? Math.max(...base.steps.map(x => x[0])) : 0;

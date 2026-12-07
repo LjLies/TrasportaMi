@@ -162,6 +162,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             if (io.github.ljlies.trasportami.BuildConfig.DEBUG) OutlinedButton(onClick = {
                 io.github.ljlies.trasportami.diag.IconTest.post(context)
             }) { Text("Test notification icons") }
+            if (io.github.ljlies.trasportami.BuildConfig.DEBUG) IconStrip()
             if (surveying) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.padding(end = 12.dp))
                 Text(surveyStep, style = MaterialTheme.typography.bodyMedium)

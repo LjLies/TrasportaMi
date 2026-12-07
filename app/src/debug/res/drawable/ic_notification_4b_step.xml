@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from the icon mock-ups (Duomo di Milano façade). -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <group android:translateX="4.114" android:translateY="4.728" android:scaleX="0.158" android:scaleY="0.158">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M0,81L0,52L31,52L50,33L69,52L100,52L100,81Q100,85 96,85H4Q0,85 0,81ZM-2,91H102Q106,91 106,95V96Q106,100 102,100H-2Q-6,100 -6,96V95Q-6,91 -2,91ZM0,55V44H11V55ZM0,44.5L5.5,27L11,44.5ZM25.5,55V34H36.5V55ZM25.5,34.5L31,14L36.5,34.5ZM63.5,55V34H74.5V55ZM63.5,34.5L69,14L74.5,34.5ZM89,55V44H100V55ZM89,44.5L94.5,27L100,44.5ZM43,38L46.75,1L50,-8L53.25,1L57,38ZM44,-11.3a6,6 0 1 0 12,0a6,6 0 1 0 -12,0Z" />
-    </group>
-</vector>
