@@ -80,3 +80,9 @@ DUOMO.notif4 = { w: 11, crest: false,
   roof: [[0, 56], [30, 44], [50, 31], [70, 44], [100, 56]],
   piers: [[5.5, 46, 28], [31, 36, 15], [69, 36, 15], [94.5, 46, 28]],
   apex: null, spire: { base: 36, bw: 14, tw: 6.5, top: -8, needle: 9 }, mad: 6 };
+
+// four piers, level roof out to the inner piers so the outer pinnacles stand straight
+DUOMO.notif4b = { w: 11, crest: false,
+  roof: [[0, 52], [31, 52], [50, 33], [69, 52], [100, 52]],
+  piers: [[5.5, 44, 27], [31, 34, 14], [69, 34, 14], [94.5, 44, 27]],
+  apex: null, spire: { base: 38, bw: 14, tw: 6.5, top: -8, needle: 9 }, mad: 6 };

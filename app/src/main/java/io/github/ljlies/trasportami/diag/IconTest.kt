@@ -11,10 +11,16 @@ import io.github.ljlies.trasportami.R
 
 /**
  * Debug builds only: posts a test notification with each candidate notification icon (the
- * drawables are in the debug source set), so they can be compared in the status bar.
+ * drawables are in the debug source set), so they can be compared in the status bar. Only so
+ * many fit there: the rest show in the notification shade.
  */
 object IconTest {
-    private val CANDIDATES = listOf("ic_notification_step" to "Duomo with step", "ic_notification_round" to "Duomo, rounded", "ic_notification" to "Current icon")
+    private val CANDIDATES = listOf(
+        "ic_notification_step" to "6 piers, step", "ic_notification_round" to "6 piers, rounded",
+        "ic_notification_4_step" to "4 piers, step", "ic_notification_4_round" to "4 piers, rounded",
+        "ic_notification_4b_step" to "4 piers, level roof, step", "ic_notification_4b_round" to "4 piers, level roof, rounded",
+        "ic_notification" to "Current icon",
+    )
 
     @SuppressLint("MissingPermission", "DiscouragedApi")
     fun post(context: Context) {
@@ -28,6 +34,8 @@ object IconTest {
                 .setContentText("Icon test ($name)")
                 .setColor(context.getColor(R.color.launcher_foreground))
                 .setAutoCancel(true)
+                // a group each, or Android bundles them under one icon
+                .setGroup("icon_test_$i")
                 .build())
         }
     }

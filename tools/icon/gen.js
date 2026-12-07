@@ -48,7 +48,7 @@ const variants = {
   r: { base: { kind: 'round', r: 6 }, yb: 100 },
   r2c: { base: { kind: 'round', r: 6 }, yb: 100, ticket: [4.5, 54, 95.5, 95, 7, 0.75], wbox: [13, 59, 87, 91], wk: { dx: -2, dy: 0 } },
   r2e: { base: { kind: 'round', r: 6 }, yb: 100, ticket: [4.5, 54, 95.5, 95, 7, 0.45], wbox: [13, 59, 87, 91], wk: { dx: -2, dy: 0 }, wgrad: [0.05, 0.5] },
-  r2f: { base: { kind: 'round', r: 6 }, yb: 100, ticket: [4.5, 54, 95.5, 95, 7, 0.12], wbox: [13, 59, 87, 91], wk: { dx: -2, dy: 0 }, wgrad: [0, 0] },
+  r2d: { base: { kind: 'round', r: 6 }, yb: 100, ticket: [4.5, 54, 95.5, 95, 7, 0.75], wbox: [13, 59, 87, 91], wk: { dx: -2, dy: 0 }, wgrad: [0.15, 1] },
   s1: { base: { kind: 'steps', r: 3, gap: 2.2, steps: [[4, 5.5]] }, yb: 92.3 },
   s2: { base: { kind: 'steps', r: 2.5, gap: 2, steps: [[6, 4.5], [3, 4.5]] }, yb: 87 },
 };
@@ -77,8 +77,9 @@ ${v.ticket && !mono ? ticket(v.ticket, cut ? holes : '') : ''}${!cut ? wavesOnTo
 }
 // notification icons: façade bottom at 20.5dp, top at 2dp, within 20dp width
 const NB = { step: { kind: 'steps', r: 4, gap: 6, steps: [[6, 9]] }, round: { kind: 'round', r: 9 } };
-for (const [name, base] of Object.entries(NB)) {
-  const d = G.duomoParts(G.DUOMO.notif, base);
+for (const [shape, P] of [['', G.DUOMO.notif], ['4_', G.DUOMO.notif4], ['4b_', G.DUOMO.notif4b]]) for (const [b, base] of Object.entries(NB)) {
+  const name = shape + b;
+  const d = G.duomoParts(P, base);
   const ext = base.steps ? Math.max(...base.steps.map(x => x[0])) : 0;
   const top = 2, bottom = 20.5;
   const k = Math.min((bottom - top) / (100 - d.top), 20 / (100 + 2 * ext));
