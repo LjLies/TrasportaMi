@@ -43,6 +43,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        io.github.ljlies.trasportami.realtime.AppLanguage.remember(this)
+        App.createChannels(this)
         setContent {
             TrasportaMiTheme {
                 AppRoot(

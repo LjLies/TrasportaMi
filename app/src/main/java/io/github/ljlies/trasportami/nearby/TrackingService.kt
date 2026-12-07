@@ -69,6 +69,8 @@ class TrackingService : Service() {
     private var pace = PaceLearner()
     private var atStop = false
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(io.github.ljlies.trasportami.realtime.AppLanguage.localized(base))
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

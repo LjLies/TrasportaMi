@@ -148,7 +148,8 @@ object Reminders {
 }
 
 class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(base: Context, intent: Intent) {
+        val context = io.github.ljlies.trasportami.realtime.AppLanguage.localized(base)
         when (intent.action) {
             Reminders.ACTION_REMIND -> Reminders.endFrom(intent)?.let { Reminders.showReminder(context, it) }
             Reminders.ACTION_STOP -> Reminders.stopCountdown(context)
