@@ -1,0 +1,3 @@
+• Nuova icona: il Duomo di Milano con un biglietto e le sue onde contactless
+• Biglietto: scorri per togliere i biglietti dalla cronologia, o cancellali tutti da lì, con annulla
+• Le notifiche in background seguono la lingua dell'app anziché quella del telefono

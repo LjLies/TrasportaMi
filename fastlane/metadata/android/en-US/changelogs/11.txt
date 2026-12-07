@@ -1,0 +1,3 @@
+• New icon: the Duomo di Milano with a ticket and its contactless waves
+• Ticket: swipe away tickets from the history, or clear them all from there, with undo
+• Background notifications now follow the app's language rather than the phone's
