@@ -3,7 +3,6 @@
 
 package io.github.ljlies.trasportami.ui
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
@@ -239,11 +238,20 @@ fun TicketScaffold(
                     item { ScanPrompt(big = true) }
                     if (state.history.isNotEmpty()) {
                         item {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.history_title)) }
-                                androidx.compose.material3.TextButton(onClick = { confirmClear = true }) {
-                                    Text(stringResource(R.string.history_clear_all))
-                                }
+                            // The button's text on the title's baseline
+                            Row {
+                                Text(
+                                    stringResource(R.string.history_title), style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f).alignByBaseline().padding(start = 4.dp, top = 16.dp, bottom = 4.dp),
+                                )
+                                Text(
+                                    stringResource(R.string.history_clear_all), style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.alignByBaseline().clip(MaterialTheme.shapes.small)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { confirmClear = true }
+                                        .padding(horizontal = 8.dp, vertical = 14.dp),
+                                )
                             }
                         }
                         items(state.history.size, key = { state.history[it].ticket.dump.uidHex }) { i ->
@@ -657,7 +665,7 @@ private fun SwipeAway(onGone: () -> Unit, modifier: Modifier = Modifier, content
             if (state.dismissDirection != SwipeToDismissBoxValue.Settled) {
                 val toEnd = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
                 Box(
-                    Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.errorContainer)
+                    Modifier.fillMaxSize().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.errorContainer)
                         .padding(horizontal = 24.dp),
                     contentAlignment = if (toEnd) Alignment.CenterStart else Alignment.CenterEnd,
                 ) {
