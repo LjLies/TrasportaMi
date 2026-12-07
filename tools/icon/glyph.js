@@ -1,9 +1,9 @@
+// Duomo di Milano façade for TrasportaMi's icons, in local units: façade 0..100 wide, ground at y=100.
+// Used by gen.js.
 const R = (a) => a * Math.PI / 180;
-function arcR(cx, cy, r, a) { const t = R(a); return `M${cx + r*Math.cos(t)},${cy - r*Math.sin(t)}A${r},${r} 0 0 1 ${cx + r*Math.cos(t)},${cy + r*Math.sin(t)}`; }
-function arcL(cx, cy, r, a) { const t = R(a); return `M${cx - r*Math.cos(t)},${cy - r*Math.sin(t)}A${r},${r} 0 0 0 ${cx - r*Math.cos(t)},${cy + r*Math.sin(t)}`; }
-// Contactless symbol filling a box (x0..x1, y0..y1), centred. Returns {dot, arcs, w}
+// Contactless symbol filling a box (x0..x1, y0..y1), centred: the dot, the arcs' radii and angle, the stroke width
 function waves(x0, y0, x1, y1, k = {}) {
-  const a = k.a ?? 40, n = 3;
+  const a = k.a ?? 40;
   const h = y1 - y0, wb = x1 - x0;
   // r3 from height and width; stroke and dot proportional
   let r3 = Math.min(h / 2 / Math.sin(R(a)), wb / 1.25);
@@ -11,7 +11,7 @@ function waves(x0, y0, x1, y1, k = {}) {
   const span = r3 + w / 2 + dotR; // dot left edge to outer arc right edge
   const cx = (x0 + x1) / 2 - span / 2 + dotR + (k.dx ?? 0), cy = (y0 + y1) / 2 + (k.dy ?? 0);
   const rs = [0.38, 0.69, 1].map(f => f * r3);
-  return { dot: { x: cx, y: cy, r: dotR }, arcs: rs.map(r => arcR(cx, cy, r, a)), w };
+  return { dot: { x: cx, y: cy, r: dotR }, radii: rs, a, w };
 }
 // --- Duomo, local units: façade 0..100 wide, ground at 100 ---
 const DUOMO = {
@@ -44,21 +44,6 @@ function duomoParts(P, base) {
   const mad = { x: 50, y: s.top - P.mad * 0.55, r: P.mad };
   return { body, piers, spire, mad, top: mad.y - mad.r };
 }
-// --- Ventotto (front), local units 0..100, ground at 100 ---
-function tramParts(notif) {
-  const t = notif ? { win: 2.5, bodyX: 12, panto: 5 } : { win: 0, bodyX: 14, panto: 3.2 };
-  const x0 = t.bodyX, x1 = 100 - t.bodyX;
-  const body = `M${x0},92V44C${x0},33 ${x0 + 8},29 30,28.5L70,28.5C${x1 - 8},29 ${x1},33 ${x1},44V92Z` +
-    `M${x0 - 4},90H${x1 + 4}V97H${x0 - 4}Z`;
-  const holes = notif
-    ? [`M${x0 + 5},42H${45}V62H${x0 + 5}Z`, `M55,42H${x1 - 5}V62H55Z`]
-    : [`M${x0 + 5},42H33V64H${x0 + 5}Z`, `M37,42H63V64H37Z`, `M67,42H${x1 - 5}V64H67Z`, `M42,32H58V37.5H42Z`];
-  const light = { x: 50, y: 78, r: notif ? 6 : 5 };
-  // diamond pantograph and contact strip
-  const pan = `M50,28L35,17L50,7L65,17Z`;
-  const strip = `M33,6H67`;
-  return { body, holes, light, pan, strip, pw: t.panto };
-}
 // fit a W×H glyph (bottom-heavy) inside a circle of radius Rc centred in a 108 box
 function fit(W, H, Rc = 31.5) { const s = 2 * H * Rc / (W * W / 4 + H * H); const d = H * s - Rc; return { s, ty: 54 + d - 100 * s * 1, tx: 54 - 50 * s }; }
 // base: {kind:'square'|'round'|'steps', r, gap, steps:[[ext,h],...]}
@@ -76,13 +61,3 @@ function duomoBody(P, base) {
   }
   return `M0,${yb - r}` + roof + `L100,${yb - r}Q100,${yb} ${100 - r},${yb}H${r}Q0,${yb} 0,${yb - r}Z` + slabs;
 }
-DUOMO.notif4 = { w: 11, crest: false,
-  roof: [[0, 56], [30, 44], [50, 31], [70, 44], [100, 56]],
-  piers: [[5.5, 46, 28], [31, 36, 15], [69, 36, 15], [94.5, 46, 28]],
-  apex: null, spire: { base: 36, bw: 14, tw: 6.5, top: -8, needle: 9 }, mad: 6 };
-
-// four piers, level roof out to the inner piers so the outer pinnacles stand straight
-DUOMO.notif4b = { w: 11, crest: false,
-  roof: [[0, 52], [31, 52], [50, 33], [69, 52], [100, 52]],
-  piers: [[5.5, 44, 27], [31, 34, 14], [69, 34, 14], [94.5, 44, 27]],
-  apex: null, spire: { base: 38, bw: 14, tw: 6.5, top: -8, needle: 9 }, mad: 6 };
