@@ -6,8 +6,16 @@
             android:label="Duomo R" android:icon="@mipmap/ic_launcher_r" android:roundIcon="@mipmap/ic_launcher_r">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".IconR2" android:targetActivity=".MainActivity" android:exported="true"
-            android:label="Duomo R2" android:icon="@mipmap/ic_launcher_r2" android:roundIcon="@mipmap/ic_launcher_r2">
+        <activity-alias android:name=".IconR2C" android:targetActivity=".MainActivity" android:exported="true"
+            android:label="Duomo R2C" android:icon="@mipmap/ic_launcher_r2c" android:roundIcon="@mipmap/ic_launcher_r2c">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconR2E" android:targetActivity=".MainActivity" android:exported="true"
+            android:label="Duomo R2E" android:icon="@mipmap/ic_launcher_r2e" android:roundIcon="@mipmap/ic_launcher_r2e">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconR2F" android:targetActivity=".MainActivity" android:exported="true"
+            android:label="Duomo R2F" android:icon="@mipmap/ic_launcher_r2f" android:roundIcon="@mipmap/ic_launcher_r2f">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity-alias>
         <activity-alias android:name=".IconS1" android:targetActivity=".MainActivity" android:exported="true"
