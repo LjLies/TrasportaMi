@@ -134,7 +134,6 @@ fun AppRoot(
                 onBack = ::back,
                 onDiagnostics = { screen = Screen.DIAGNOSTICS },
                 onAbout = { screen = Screen.ABOUT },
-                onClearHistory = { tickets.clearHistory() },
             )
             Screen.DIAGNOSTICS -> DiagnosticsScreen(onBack = ::back)
             Screen.ABOUT -> AboutScreen(onBack = ::back)

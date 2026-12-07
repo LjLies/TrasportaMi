@@ -222,6 +222,28 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(toAsk = emptyList()) }
     }
 
+    /** Scans taken out by the last [remove], for [undoRemove]. */
+    private var removed: List<TicketDump> = emptyList()
+
+    /** Forgets a ticket from the history (all its scans). */
+    fun remove(entry: HistoryEntry) {
+        _state.update { s -> s.copy(history = s.history.filter { it.ticket.dump.uidHex != entry.ticket.dump.uidHex }) }
+        // Its reminders go with it, if its journey is the one they're for
+        if (entry.journey?.isActive(java.time.Instant.now()) == true) Reminders.cancel(getApplication())
+        viewModelScope.launch {
+            removed = withContext(Dispatchers.IO) { store.remove(entry.ticket.dump.uidHex) }
+        }
+    }
+
+    fun undoRemove() {
+        val back = removed.takeIf { it.isNotEmpty() } ?: return
+        removed = emptyList()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { store.restore(back) }
+            loadHistory()
+        }
+    }
+
     fun clearHistory() {
         store.clear()
         Reminders.cancel(getApplication())

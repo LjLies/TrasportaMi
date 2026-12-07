@@ -46,7 +46,7 @@ import io.github.ljlies.trasportami.ticket.JourneyClock
 import io.github.ljlies.trasportami.ticket.Reminders
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () -> Unit, onClearHistory: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () -> Unit) {
     val context = LocalContext.current
     val s = remember { Settings(context) }
     var reminder by remember { mutableStateOf(s.reminderEnabled) }
@@ -155,7 +155,6 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
 
             SectionTitle(stringResource(R.string.settings_general))
             Row2(stringResource(R.string.settings_language), languageLabel()) { dialog = "language" }
-            Row2(stringResource(R.string.settings_clear), stringResource(R.string.settings_clear_desc)) { dialog = "clear" }
             Row2(stringResource(R.string.diag_title), stringResource(R.string.settings_diag_desc), onClick = onDiagnostics)
             Row2(stringResource(R.string.about_title), stringResource(R.string.settings_about_desc), onClick = onAbout)
         }
@@ -184,7 +183,6 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
         "names" -> ConfirmDialog(stringResource(R.string.settings_names_clear), {
             s.userNames = emptyMap(); s.askedCodes = emptySet(); named = 0; dialog = null
         }) { dialog = null }
-        "clear" -> ConfirmDialog(stringResource(R.string.settings_clear_confirm), { onClearHistory(); dialog = null }) { dialog = null }
     }
 }
 
