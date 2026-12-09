@@ -35,6 +35,10 @@ authentication codes, no signatures); they come from the same research, also pub
 
 ## Other files
 
+- `app/src/test/resources/trenord/` holds responses captured from Trenord's public web service,
+  used as test fixtures. They belong to Trenord and aren't covered by this project's licence.
+- The files in `app/src/test/resources/atm/` are synthetic: ATM's formats, with made-up texts.
+
 - `app/src/main/res/raw/hurry_toot.wav` is an original sound synthesised for TrasportaMi
   (same licence as the code).
 
