@@ -1,5 +1,3 @@
-A friendly companion for Milan's public transport.
-
 <b>Stops and stations around you</b>
 <ul>
 <li>The nearest stops and stations, each with a small arrow that turns with the phone to show the way.</li>
@@ -19,4 +17,4 @@ A friendly companion for Milan's public transport.
 
 Ticket decoding comes from independent reverse engineering and is experimental. Waiting times come from public websites that aren't official services for apps, so they can change or stop working.
 
-TrasportaMi is an independent project, not affiliated with ATM, Trenord, the Comune di Milano or any other operator. It works without Google Play Services. In English and Italian.
+TrasportaMi is an independent project, not affiliated with ATM, Trenord, the Comune di Milano or any other operator.

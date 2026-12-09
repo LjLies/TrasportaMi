@@ -1,5 +1,3 @@
-Un compagno di viaggio per i mezzi pubblici di Milano.
-
 <b>Fermate e stazioni intorno a te</b>
 <ul>
 <li>Le fermate e le stazioni più vicine, ognuna con una piccola freccia che gira con il telefono per indicare la strada.</li>
@@ -19,4 +17,4 @@ Un compagno di viaggio per i mezzi pubblici di Milano.
 
 La lettura dei biglietti viene da un'analisi indipendente ed è sperimentale. I tempi d'attesa vengono da siti pubblici che non sono servizi ufficiali per le app, quindi possono cambiare o smettere di funzionare.
 
-TrasportaMi è un progetto indipendente, non affiliato ad ATM, Trenord, al Comune di Milano o ad altri operatori. Funziona senza Google Play Services. In italiano e in inglese.
+TrasportaMi è un progetto indipendente, non affiliato ad ATM, Trenord, al Comune di Milano o ad altri operatori.
