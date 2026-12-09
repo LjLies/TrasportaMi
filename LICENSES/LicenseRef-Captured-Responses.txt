@@ -1,0 +1,4 @@
+Responses captured from a transport operator's public web service, kept unchanged or shortened
+as test fixtures, so that the app's parser is tested against the real format. They belong to
+the operator, which has not licensed them; they are not covered by this project's licence and
+are not part of the app.
