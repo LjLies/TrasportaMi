@@ -327,34 +327,44 @@ class NearbyTest {
         val m = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(html)!!
         val c = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(html)
         val n = io.github.ljlies.trasportami.news.NewsCheck
+        val rome = java.time.ZoneId.of("Europe/Rome")
+        val day = java.time.ZonedDateTime.of(2026, 12, 10, 12, 0, 0, 0, rome)
         // Off, nothing watched: nothing
-        assertTrue(n.relevant("off", emptySet(), m, c, b).isEmpty())
+        assertTrue(n.relevant("off", emptySet(), m, c, b, now = day).isEmpty())
         // Off, travelling on M5: the M5 slowdown and the strike, as on your line
-        val onM5 = n.relevant("off", setOf("M5"), m, c, b)
+        val onM5 = n.relevant("off", setOf("M5"), m, c, b, now = day)
         assertEquals(2, onM5.size); assertTrue(onM5.all { it.onWatchedLine })
         assertNotNull(onM5.first { it.key.startsWith("change:") }.url)
         // Important (and the old "metro"): metro disruptions and planned changes, no board notices
         for (mode in listOf("important", "metro")) {
-            val imp = n.relevant(mode, emptySet(), m, c, b)
+            val imp = n.relevant(mode, emptySet(), m, c, b, now = day)
             assertTrue(imp.all { it.key.startsWith("metro:") || it.key.startsWith("change:") })
             assertEquals(4, imp.count { it.key.startsWith("change:") })
         }
         // ...but the board's notices for a watched line still come
-        assertTrue(n.relevant("important", setOf("19"), m, c, b).any { it.key.startsWith("alert:") && it.onWatchedLine })
+        assertTrue(n.relevant("important", setOf("19"), m, c, b, now = day).any { it.key.startsWith("alert:") && it.onWatchedLine })
         // Board: the notices, without the car parks
-        val board = n.relevant("board", emptySet(), m, c, b).filter { it.key.startsWith("alert:") }
+        val board = n.relevant("board", emptySet(), m, c, b, now = day).filter { it.key.startsWith("alert:") }
         assertTrue(board.isNotEmpty()); assertTrue(board.none { it.text.contains("parcheggi") })
         // All: the car parks too, the line-19 notice flagged when watching 19
-        val all = n.relevant("all", setOf("19"), m, c, b)
+        val all = n.relevant("all", setOf("19"), m, c, b, now = day)
         assertTrue(all.any { it.text.contains("parcheggi") })
         assertTrue(all.first { it.key.startsWith("alert:") && it.text.contains("Linee") }.onWatchedLine)
         // A starred line: its news in any mode, at the regular pace (not "on your line")
-        val starred = n.relevant("off", emptySet(), m, c, b, favorites = setOf("19"))
+        val starred = n.relevant("off", emptySet(), m, c, b, favorites = setOf("19"), now = day)
         assertTrue(starred.any { it.key.startsWith("alert:") && it.text.contains("Linee") })
         assertTrue(starred.any { it.key.startsWith("change:") && it.text.contains("Tram 19") })
         assertTrue(starred.none { it.onWatchedLine })
         assertTrue(starred.none { it.key.startsWith("metro:") })
-        assertTrue(n.relevant("important", emptySet(), m, c, b, favorites = setOf("19")).any { it.key.startsWith("alert:") })
+        assertTrue(n.relevant("important", emptySet(), m, c, b, favorites = setOf("19"), now = day).any { it.key.startsWith("alert:") })
+        // The nightly closure: the status table says nothing; planned changes still come
+        for (h in listOf(0, 3, 6)) {
+            val night = n.relevant("off", setOf("M5"), m, c, b, now = java.time.ZonedDateTime.of(2026, 12, 10, h, 15, 0, 0, rome))
+            assertTrue(night.none { it.key.startsWith("metro:") }); assertTrue(night.any { it.key.startsWith("change:") })
+        }
+        assertTrue(n.relevant("off", setOf("M5"), m, c, b, now = java.time.ZonedDateTime.of(2026, 12, 10, 6, 30, 0, 0, rome)).any { it.key.startsWith("metro:") })
+        // In Milan's time, wherever the phone is
+        assertTrue(n.relevant("off", setOf("M5"), m, c, b, now = java.time.ZonedDateTime.of(2026, 12, 10, 1, 0, 0, 0, java.time.ZoneOffset.UTC)).none { it.key.startsWith("metro:") })
     }
 
     @Test

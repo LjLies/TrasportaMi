@@ -66,6 +66,16 @@ object NewsCheck {
     /** Older versions' "metro" is now "important". */
     fun normalize(mode: String): String = if (mode == "metro") "important" else mode.takeIf { it in MODES } ?: "important"
 
+    /**
+     * Whether it's the metro's nightly closure in Milan (about 00:30 to 06:00): the status
+     * table then says the lines are closed, which is no news. What's still wrong when they open
+     * is told then; planned changes and the board aren't affected.
+     */
+    fun metroNight(now: java.time.ZonedDateTime): Boolean {
+        val t = now.withZoneSameInstant(java.time.ZoneId.of("Europe/Rome")).toLocalTime()
+        return t < java.time.LocalTime.of(6, 30)
+    }
+
     fun relevant(
         mode: String,
         watched: Set<String>,
@@ -73,13 +83,15 @@ object NewsCheck {
         changes: List<ServiceChange>?,
         board: AlertBoard?,
         favorites: Set<String> = emptySet(),
+        now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(),
     ): List<NewsItem> {
         val m = normalize(mode)
+        val night = metroNight(now)
         // The user's lines: travelled on or followed (told as "on your line"), or starred
         val mine = watched + favorites
         val out = mutableListOf<NewsItem>()
         for (l in metro?.lines.orEmpty()) for (d in l.directions) {
-            if (d.severity == Severity.OK) continue
+            if (d.severity == Severity.OK || night) continue
             val onWatched = l.line in watched
             if (m == "off" && l.line !in mine) continue
             out += NewsItem("metro:${l.line}:${d.label}:${d.text}", "Ⓜ️ ${l.line}${if (d.label.isEmpty()) "" else " → " + d.label}: ${d.text}" +
