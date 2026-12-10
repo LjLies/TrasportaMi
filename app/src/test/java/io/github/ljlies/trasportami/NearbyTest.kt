@@ -355,6 +355,20 @@ class NearbyTest {
         assertTrue(starred.none { it.onWatchedLine })
         assertTrue(starred.none { it.key.startsWith("metro:") })
         assertTrue(n.relevant("important", emptySet(), m, c, b, favorites = setOf("19")).any { it.key.startsWith("alert:") })
+        // The nightly closure: "Chiusa" at night with no reason is no news; with one, or by day, it is
+        val rome = java.time.ZoneId.of("Europe/Rome")
+        val night = java.time.ZonedDateTime.of(2026, 12, 10, 0, 42, 0, 0, rome)
+        val day = java.time.ZonedDateTime.of(2026, 12, 10, 6, 30, 0, 0, rome)
+        fun closed(msg: String?) = io.github.ljlies.trasportami.realtime.MetroReport(listOf(io.github.ljlies.trasportami.realtime.MetroLine("M2", listOf(io.github.ljlies.trasportami.realtime.MetroDirection("", "Chiusa")))), msg)
+        fun told(msg: String?, at: java.time.ZonedDateTime) = n.relevant("all", setOf("M2"), closed(msg), null, null, now = at).size
+        assertEquals(0, told(null, night))
+        assertEquals(0, told("M5: circolazione rallentata per un guasto.", night))
+        assertEquals(1, told("M2 chiusa per sciopero.", night))
+        assertEquals(1, told("Linee chiuse per un allagamento.", night))
+        assertEquals(1, told(null, day))
+        // In Milan's time, wherever the phone is (23:42 UTC is 00:42 in Milan)
+        assertEquals(0, told(null, java.time.ZonedDateTime.of(2026, 12, 9, 23, 42, 0, 0, java.time.ZoneOffset.UTC)))
+        assertFalse(n.routineClosure("M2", "Circolazione rallentata", null, night))
     }
 
     @Test

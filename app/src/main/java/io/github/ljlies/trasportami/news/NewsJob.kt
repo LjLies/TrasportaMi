@@ -22,6 +22,7 @@ import io.github.ljlies.trasportami.Settings
 import io.github.ljlies.trasportami.realtime.AlertBoard
 import io.github.ljlies.trasportami.realtime.AtmAlerts
 import io.github.ljlies.trasportami.realtime.MetroReport
+import io.github.ljlies.trasportami.realtime.MetroStatus
 import io.github.ljlies.trasportami.realtime.AtmHomepage
 import io.github.ljlies.trasportami.realtime.ServiceChange
 import io.github.ljlies.trasportami.realtime.Severity
@@ -66,6 +67,19 @@ object NewsCheck {
     /** Older versions' "metro" is now "important". */
     fun normalize(mode: String): String = if (mode == "metro") "important" else mode.takeIf { it in MODES } ?: "important"
 
+    /**
+     * Whether a closed line is just the nightly closure: between midnight and 06:30 in Milan,
+     * ATM says "Chiusa" with no explanation, while a real closure comes with a message giving
+     * the reason. A message about other lines only doesn't explain this one. If a line is still
+     * closed at 06:30, that is told then.
+     */
+    fun routineClosure(line: String, text: String, message: String?, now: java.time.ZonedDateTime): Boolean {
+        val night = now.withZoneSameInstant(java.time.ZoneId.of("Europe/Rome")).toLocalTime() < java.time.LocalTime.of(6, 30)
+        if (!night || !MetroStatus.closed(text)) return false
+        val named = message?.let { m -> Regex("""\bM[1-5]\b""", RegexOption.IGNORE_CASE).findAll(m).map { it.value.uppercase() }.toSet() }
+        return message.isNullOrBlank() || (named!!.isNotEmpty() && line.uppercase() !in named)
+    }
+
     fun relevant(
         mode: String,
         watched: Set<String>,
@@ -73,13 +87,14 @@ object NewsCheck {
         changes: List<ServiceChange>?,
         board: AlertBoard?,
         favorites: Set<String> = emptySet(),
+        now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(),
     ): List<NewsItem> {
         val m = normalize(mode)
         // The user's lines: travelled on or followed (told as "on your line"), or starred
         val mine = watched + favorites
         val out = mutableListOf<NewsItem>()
         for (l in metro?.lines.orEmpty()) for (d in l.directions) {
-            if (d.severity == Severity.OK) continue
+            if (d.severity == Severity.OK || routineClosure(l.line, d.text, metro?.message, now)) continue
             val onWatched = l.line in watched
             if (m == "off" && l.line !in mine) continue
             out += NewsItem("metro:${l.line}:${d.label}:${d.text}", "Ⓜ️ ${l.line}${if (d.label.isEmpty()) "" else " → " + d.label}: ${d.text}" +

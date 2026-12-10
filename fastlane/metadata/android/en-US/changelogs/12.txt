@@ -1,0 +1,1 @@
+• No more metro notifications for the normal night-time closure: a line closed at night is only notified if ATM gives a reason
