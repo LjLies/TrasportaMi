@@ -25,6 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 
@@ -131,7 +132,10 @@ class StibmTicketTest {
 
     @Test
     fun journeyAssumedWithoutHistory() {
-        val t = load("a_trip1_after_tapin")
+        // Without products the ticket's date can't be read: the time of day alone
+        val full = load("a_trip1_after_tapin")
+        val t = StibmTicket(TicketDump(full.dump.pages.mapIndexed { i, p -> if (i in 10..23) ByteArray(4) else p }, full.dump.counters, full.dump.scannedAt))
+        assertNull(t.journeyDate(t.lastTap!!))
         val times = JourneyClock.resolve(t, 90, null, null)!!
         assertEquals(LocalDateTime.of(2026, 11, 27, 16, 29), local(times.start))
         assertEquals(LocalDateTime.of(2026, 11, 27, 17, 59), local(times.end))
@@ -156,6 +160,52 @@ class StibmTicketTest {
         val mid = load("a_after_topup_mid_journey")
         store.add(mid.dump)
         assertTrue(store.journeyTimes(mid, 90)!!.certain)
+    }
+
+    @Test
+    fun journeyDates() {
+        fun date(name: String) = load(name).let { t -> t.journeyDate(t.lastTap!!) }
+        val nov18 = LocalDate.of(2026, 11, 18)
+        val nov27 = LocalDate.of(2026, 11, 27)
+        val dec1 = LocalDate.of(2026, 12, 1)
+        // A train tap on another ticket, on a product loaded long before
+        assertEquals(nov18, date("used_before_topup"))
+        for (n in listOf("a_trip1_after_tapin", "a_trip1_after_tapout", "a_after_tapin", "a_after_tapout", "a_after_topup_mid_journey"))
+            assertEquals(n, nov27, date(n))
+        for (n in listOf("b_tretorri_after_tapin", "b_garibaldi_m2_after_tapout", "b_gioia_after_reentry", "b_centrale_after_tapout",
+            "b_centrale_after_topup", "b_caiazzo_after_tapin", "b_gerusalemme_after_tapout"))
+            assertEquals(n, dec1, date(n))
+        // Top-ups a week and ten days later rewrote the last record, still dated 1 Dec
+        assertEquals(dec1, date("two_rides_after_topup"))
+        assertEquals(dec1, date("three_rides_after_topup"))
+        // Products loaded on a ticket with nothing left carry that day
+        assertEquals(LocalDate.of(2026, 11, 19), load("used_after_topup").products.single().let { StibmTicket.DAY_ZERO.plusDays(it.issueCounter.toLong()) })
+        assertEquals(nov27, load("a_after_topup").products.single().let { StibmTicket.DAY_ZERO.plusDays(it.issueCounter.toLong()) })
+    }
+
+    @Test
+    fun oldJourneyDatedFromTheTicket() {
+        // Scanned on 11 Dec at 17:02: the last journey started at 18:23, on 1 Dec, not on 10 Dec
+        val t = load("three_rides_after_topup")
+        val times = JourneyClock.resolve(t, 90, null, null)!!
+        assertEquals(LocalDateTime.of(2026, 12, 1, 18, 23), local(times.start))
+        assertTrue(times.certain)
+        // The same journey as on the 1 Dec scans, though top-ups since added 3 to its number
+        assertTrue(JourneyClock.sameJourney(load("b_gerusalemme_after_tapout"), t))
+        assertFalse(JourneyClock.sameJourney(load("b_tretorri_after_tapin"), t))
+    }
+
+    @Test
+    fun moreRidesThanSlots() {
+        val two = load("two_rides_after_topup")
+        assertEquals(2, two.unusedRides)
+        assertEquals(listOf(0x3938, 0x5e00), two.products.map { it.salePoint })
+        // Three rides, two slots: the 1 Dec product (unused) was overwritten
+        val three = load("three_rides_after_topup")
+        assertEquals(3, three.unusedRides)
+        assertEquals(11, three.topUps)
+        assertEquals(listOf(0x3938, 0x36ee), three.products.map { it.salePoint })
+        assertEquals(listOf(0x617, 0x618), three.products.map { it.issueCounter })
     }
 
     @Test
@@ -241,6 +291,7 @@ class StibmTicketTest {
         assertEquals(TapType.OUT, load("b_gerusalemme_after_tapout").lastTap!!.type)
         assertEquals("Centrale M2", names.name(CodeKind.SALE, 0x3b56))
         assertTrue(load("b_centrale_after_topup").unknownCodes(names).isEmpty())
+        assertEquals(listOf("Gerusalemme M5", "Moscova M2"), load("three_rides_after_topup").products.map { names.name(CodeKind.SALE, it.salePoint) })
     }
 
     @Test

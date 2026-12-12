@@ -7,19 +7,25 @@ package io.github.ljlies.trasportami.ticket
  * Milan (STIBM) paper tickets on MIFARE Ultralight EV1 (MF0UL21), as sold and reloaded at the
  * machines. Layout reverse engineered from before/after dumps of purchases, tap-ins and
  * tap-outs (also documented in the "milan-ultralight" branch of LjLies/metrodroid). Partly
- * decoded: in particular the date of a tap is not known, only its time of day.
+ * decoded.
  *
  *   0-1    UID; printed on the ticket as "01-" + UID bytes reversed, in decimal
  *   4      86 08 00 00 on every sample: used for detection (page 5 all zero)
  *   6-9    authentication codes (never used or shown here)
- *   10-16  product slot 1   } a top-up writes the new product into one slot and clears the
- *   17-23  product slot 2   } other, unless a journey is still running
+ *   10-16  product slot 1   } the last two products loaded: a top-up overwrites the older one
+ *   17-23  product slot 2   } (ATM machines also clear a used one). They aren't the rides
+ *                             left: a ticket can hold three rides in two slots (counter 0)
  *            bits 0-23     38 07 12 (network)
  *            bits 24-31    03 on every sample so far (all Mi1-Mi3 tickets): product type?
- *            bits 56-67    grows over time, roughly one step a day
+ *            bits 56-67    day number: days since 25 Aug 2022 when loaded on a ticket with
+ *                          nothing left on it, otherwise the previous one + 1 (the ticket's
+ *                          "base day", which tap records count from)
  *            bits 128-143  sale point / machine
  *   24-28  area A   } tap records; the reader picks the area. Current records use 3 pages:
- *   30-34  area B   }   bits 0-10  journey number (grows), 11-21 time of this tap (minutes),
+ *   30-34  area B   }   bits 0-10  0x7f2 - (day of the journey's first tap-in - base day),
+ *                       i.e. the journey's date (a top-up adds one to both, and copies the
+ *                       latest record over the older one so it stays dated), 11-21 time of
+ *                       this tap (minutes),
  *                       37 set on a tap-in again within the journey, 38-39 1 = the journey's
  *                       first tap-in, 2 = any later validation, 57-67 ATM's station number
  *                       (the one the old RicaricaMi card used; consecutive along M5 from
@@ -91,16 +97,38 @@ class StibmTicket(val dump: TicketDump) {
 
     /**
      * The latest tap: the one whose time of day came most recently before the scan (journey
-     * numbers don't keep growing: 2031 on 1 Dec came after 2035 on 27 Nov). Without a scan
-     * time, the furthest into the latest-starting journey.
+     * numbers don't keep growing: 2031 on 1 Dec came after 2035 on 27 Nov); of two copies of
+     * it, the one a top-up rewrote (one higher). Without a scan time, the furthest into the
+     * latest-starting journey.
      */
     val lastTap: TapRecord?
         get() {
             if (dump.scannedAt <= 0) return taps.maxWithOrNull(compareBy({ it.journeyNumber }, { it.minutesIntoJourney }))
             val scan = java.time.Instant.ofEpochMilli(dump.scannedAt).atZone(MILAN)
             val scanMinute = scan.hour * 60 + scan.minute
-            return taps.minByOrNull { ((scanMinute - it.minuteOfDay) % 1440 + 1440) % 1440 }
+            return taps.minWithOrNull(compareBy({ ((scanMinute - it.minuteOfDay) % 1440 + 1440) % 1440 }, { -it.journeyNumber }))
         }
+
+    /** The ticket's base day (see the layout above): the latest product's day number. */
+    val baseDay: Int? get() = products.maxOfOrNull { it.issueCounter }
+
+    /**
+     * The date of [tap]'s journey (of its first tap-in), from the base day. Checked on taps on
+     * three dates and on the records top-ups rewrote days later, but not yet on a tap-in made
+     * while two products were unused, so it is only trusted where it agrees with the scans
+     * (see [JourneyClock.resolve]). Null without products or if it falls after the scan.
+     */
+    fun journeyDate(tap: TapRecord): java.time.LocalDate? {
+        val base = baseDay ?: return null
+        var day = base + JOURNEY_TODAY - tap.journeyNumber
+        if (dump.scannedAt > 0) {
+            val scanDay = java.time.temporal.ChronoUnit.DAYS.between(DAY_ZERO, java.time.Instant.ofEpochMilli(dump.scannedAt).atZone(MILAN).toLocalDate()).toInt()
+            // Journey numbers are 11 bits
+            while (day > scanDay + 1) day -= 2048
+            if (day > scanDay) return null
+        }
+        return DAY_ZERO.plusDays(day.toLong())
+    }
 
     /** Taps of the latest journey, in order. */
     val lastJourneyTaps: List<TapRecord>
@@ -123,6 +151,12 @@ class StibmTicket(val dump: TicketDump) {
         }
 
     companion object {
+        /** Day number 0. */
+        val DAY_ZERO: java.time.LocalDate = java.time.LocalDate.of(2022, 8, 25)
+
+        /** The journey number of a journey started on the base day. */
+        const val JOURNEY_TODAY = 0x7f2
+
         /** True for a STIBM paper ticket: page 4 is 86 08 00 00 and page 5 empty on every sample. */
         fun isStibm(dump: TicketDump): Boolean =
             dump.pages.size >= 36 &&

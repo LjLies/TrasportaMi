@@ -1,0 +1,155 @@
+{
+    "tagId": "04a1a2a3a4a5a1",
+    "scannedAt": {
+        "timeInMillis": 1797004952487,
+        "tz": "Europe/Rome"
+    },
+    "mifareUltralight": {
+        "cardModel": "EV1_MF0UL21",
+        "pages": [
+            {
+                "data": "04a1a28f"
+            },
+            {
+                "data": "a3a4a5a1"
+            },
+            {
+                "data": "03480000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "86080000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "9838e95f"
+            },
+            {
+                "data": "9d20b60b"
+            },
+            {
+                "data": "8eab35ef"
+            },
+            {
+                "data": "8530fd6a"
+            },
+            {
+                "data": "38071203"
+            },
+            {
+                "data": "e5d7e161"
+            },
+            {
+                "data": "7d6103d3"
+            },
+            {
+                "data": "f5a37c02"
+            },
+            {
+                "data": "39382000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "38071203"
+            },
+            {
+                "data": "e5d7e161"
+            },
+            {
+                "data": "8d6103d3"
+            },
+            {
+                "data": "f4a35c02"
+            },
+            {
+                "data": "36ee2000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "fe718404"
+            },
+            {
+                "data": "6258203b"
+            },
+            {
+                "data": "c189fc40"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000001"
+            },
+            {
+                "data": "fe518404"
+            },
+            {
+                "data": "6258203b"
+            },
+            {
+                "data": "c189fc40"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "000000bd"
+            },
+            {
+                "data": "000000ff"
+            },
+            {
+                "data": "00050000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            }
+        ],
+        "cardRawModel": {
+            "versionCmd": "0004030101000e03"
+        }
+    },
+    "ulDumper": {
+        "app": "UL Dumper 1.1",
+        "localTime": "2026-12-11 17:02:32 GMT+01:00",
+        "note": "AFTER TOPPING UP at Moscova M2",
+        "counters": [
+            786428,
+            0,
+            22528
+        ],
+        "tearingFlags": [
+            null,
+            null,
+            null
+        ],
+        "signature": null,
+        "errors": []
+    }
+}
