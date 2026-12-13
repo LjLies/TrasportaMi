@@ -109,6 +109,19 @@ class ScreenshotTest {
     fun twoTripsItalian() = ticketScreen("06f-two-trips-it",
         ticketState("b_centrale_after_tapout", listOf("b_tretorri_after_tapin", "b_garibaldi_m2_after_tapout", "b_gioia_after_reentry")), 1)
 
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun busTramItalian() = ticketScreen("06g-bus-tram-it", ticketState("b_ticket_bus_tram"), 0)
+
+    /** The same bus/tram validation as if read right after it, while the ticket is valid. */
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun busTramActiveItalian() {
+        val d = dump("b_ticket_bus_tram")
+        val at = java.time.ZonedDateTime.of(2026, 11, 3, 18, 27, 0, 0, java.time.ZoneId.of("Europe/Rome")).toInstant().toEpochMilli()
+        val t = StibmTicket(TicketDump(d.pages, d.counters, at))
+        val state = TicketState(ticket = t, journey = io.github.ljlies.trasportami.ticket.JourneyClock.resolve(t, 90, null, null), names = names)
+        ticketScreen("06h-bus-tram-active-it", state, 0)
+    }
+
     @Test fun ticketHistory() {
         val entries = listOf("a_after_tapout", "used_after_topup", "mi1mi3_loaded_b").map { n ->
             val t = StibmTicket(dump(n)); io.github.ljlies.trasportami.ticket.HistoryEntry(t, JourneyClockFor(t))

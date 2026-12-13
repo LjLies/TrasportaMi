@@ -37,9 +37,13 @@
     <string name="no_journey">No journey in progress</string>
     <string name="last_journey">Last journey: %1$s – %2$s</string>
     <string name="last_journey_started">Last journey started at %1$s</string>
-    <string name="day_unknown">The ticket stores times, not dates, so the day of this journey isn\'t known.</string>
+    <string name="day_unknown">The date of this journey couldn\'t be read from the ticket, so its day isn\'t known.</string>
     <string name="journey_start">Start of the journey</string>
     <string name="journey_start_desc">First tap-in (no longer on the ticket)</string>
+    <string name="journey_start_surface">First validation (a guess, to be confirmed)</string>
+    <string name="tap_surface">Validated on a bus or tram</string>
+    <string name="tap_surface_line">Line %1$d? (a guess)</string>
+    <string name="surface_guess">Bus and tram validations are only partly decoded so far: the start time (and so the validity) and the line are guesses still to be confirmed.</string>
     <string name="no_journey_recorded">No journey recorded on this ticket.</string>
 
     <!-- Rides and products -->

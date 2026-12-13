@@ -31,6 +31,9 @@ package io.github.ljlies.trasportami.ticket
  *                       (the one the old RicaricaMi card used; consecutive along M5 from
  *                       0x3b1 Bignami), 68-71 always 0001, 72-82 time of the journey's first
  *                       tap-in (minutes)
+ *                     Bus/tram validations write a longer record (5 pages; one seen so far): bits
+ *                       0-21 and 37-39 as above; guesses, to be confirmed: 66-81 the line,
+ *                       117-127 time of the journey's first validation
  *   29, 35 flags for areas A and B
  *
  * Counter 0 = (loads << 16) + (0xffff - products not yet used); the purchase is the first load.
@@ -49,8 +52,14 @@ class ProductSlot(val slot: Int, val raw: ByteArray) {
 enum class TapType { IN, OUT, REENTRY, OTHER }
 
 class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
-    /** Records written today use the first 3 pages; an older 5-page format isn't decoded. */
-    val isDecodable: Boolean get() = !raw.isAllZero() && raw.copyOfRange(13, 20).isAllZero() && (raw[12].toInt() and 0x0f) == 0
+    /**
+     * A bus/tram validation: a longer record, using all 5 pages. Only one has been seen (a bus
+     * then a tram on 3 Nov), so its start time and line are guesses.
+     */
+    val isSurface: Boolean get() = !raw.copyOfRange(13, 20).isAllZero()
+
+    /** Metro/train records use the first 3 pages (and a flag in the fourth). */
+    val isDecodable: Boolean get() = !raw.isAllZero() && (isSurface || (raw[12].toInt() and 0x0f) == 0)
 
     /**
      * A flag in the fourth page (0x20 in its first byte), seen on records written after tapping
@@ -66,9 +75,14 @@ class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
             2 -> if (raw.bits(37, 1) == 1) TapType.REENTRY else TapType.OUT
             else -> TapType.OTHER
         }
-    /** ATM's station number (11 bits at 57-67). */
+    /** ATM's station number (11 bits at 57-67); meaningless on a bus/tram validation. */
     val stationCode: Int get() = raw.bits(57, 11)
-    val journeyStartMinute: Int get() = raw.bits(72, 11)
+
+    /** Time of the journey's first validation; on a bus/tram one, a guess (bits 117-127). */
+    val journeyStartMinute: Int get() = if (isSurface) raw.bits(117, 11) else raw.bits(72, 11)
+
+    /** The line of a bus/tram validation (a guess: bits 66-81 read 85 on a bus 85 journey). */
+    val line: Int? get() = if (isSurface) raw.bits(66, 16) else null
 
     /** Minutes from the journey's first tap-in to this tap (journeys can cross midnight). */
     val minutesIntoJourney: Int get() = ((minuteOfDay - journeyStartMinute) % 1440 + 1440) % 1440
@@ -109,8 +123,21 @@ class StibmTicket(val dump: TicketDump) {
             return taps.minWithOrNull(compareBy({ ((scanMinute - it.minuteOfDay) % 1440 + 1440) % 1440 }, { -it.journeyNumber }))
         }
 
-    /** The ticket's base day (see the layout above): the latest product's day number. */
-    val baseDay: Int? get() = products.maxOfOrNull { it.issueCounter }
+    /**
+     * The day tap records count from: the newest product's day number (see the layout
+     * above). A top-up that continues the numbering (+1) rewrites the last record to match;
+     * one that starts afresh from the date doesn't, so while that newest product is unused the
+     * records still count from the older one. Null when that can't be told (no counters).
+     */
+    val baseDay: Int?
+        get() {
+            val sorted = products.map { it.issueCounter }.sorted()
+            val newest = sorted.lastOrNull() ?: return null
+            val older = sorted.getOrNull(sorted.size - 2) ?: return newest
+            if (newest == older + 1) return newest
+            val unused = unusedRides ?: return null
+            return if (unused >= 1) older else newest
+        }
 
     /**
      * The date of [tap]'s journey (of its first tap-in), from the base day. Checked on taps on

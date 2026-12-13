@@ -4,6 +4,7 @@
 package io.github.ljlies.trasportami.ui
 
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
@@ -403,6 +404,7 @@ private fun JourneyCard(
                 )
             }
             if (!journey.certain) AssumptionNote()
+            if (ticket.lastTap?.isSurface == true) AssumptionNote(R.string.surface_guess)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.TaskAlt, null, tint = MaterialTheme.colorScheme.primary)
@@ -489,12 +491,12 @@ private fun HistoryCard(e: io.github.ljlies.trasportami.ticket.HistoryEntry, now
 }
 
 @Composable
-private fun AssumptionNote() {
+private fun AssumptionNote(text: Int = R.string.date_assumed) {
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 4.dp)) {
         Icon(Icons.Filled.Info, null, Modifier.size(16.dp).padding(top = 2.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(6.dp))
         Text(
-            stringResource(R.string.date_assumed), style = MaterialTheme.typography.bodySmall,
+            stringResource(text), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -590,7 +592,8 @@ private fun TapsCard(ticket: StibmTicket, journey: JourneyTimes?, names: Station
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.journey_start), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        stringResource(R.string.journey_start_desc), style = MaterialTheme.typography.bodySmall,
+                        stringResource(if (taps.any { it.isSurface }) R.string.journey_start_surface else R.string.journey_start_desc),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -604,21 +607,28 @@ private fun TapsCard(ticket: StibmTicket, journey: JourneyTimes?, names: Station
         for (tap in taps) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (tap.type == TapType.OUT) Icons.AutoMirrored.Filled.Logout else Icons.AutoMirrored.Filled.Login,
+                    when {
+                        tap.isSurface -> Icons.Filled.DirectionsBus
+                        tap.type == TapType.OUT -> Icons.AutoMirrored.Filled.Logout
+                        else -> Icons.AutoMirrored.Filled.Login
+                    },
                     null, tint = MaterialTheme.colorScheme.secondary,
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        stringResource(when (tap.type) {
-                            TapType.OUT -> R.string.tap_out
-                            TapType.REENTRY -> R.string.tap_reentry
+                        stringResource(when {
+                            tap.isSurface -> R.string.tap_surface
+                            tap.type == TapType.OUT -> R.string.tap_out
+                            tap.type == TapType.REENTRY -> R.string.tap_reentry
                             else -> R.string.tap_in
                         }),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(
-                        stationLabel(tap, names), style = MaterialTheme.typography.bodySmall,
+                        if (tap.isSurface) tap.line?.let { stringResource(R.string.tap_surface_line, it) } ?: ""
+                        else stationLabel(tap, names),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -630,6 +640,7 @@ private fun TapsCard(ticket: StibmTicket, journey: JourneyTimes?, names: Station
                 )
             }
         }
+        if (taps.any { it.isSurface }) AssumptionNote(R.string.surface_guess)
     }
 }
 

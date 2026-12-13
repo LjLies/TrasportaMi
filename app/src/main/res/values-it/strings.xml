@@ -36,9 +36,13 @@
     <string name="no_journey">Nessun viaggio in corso</string>
     <string name="last_journey">Ultimo viaggio: %1$s – %2$s</string>
     <string name="last_journey_started">Ultimo viaggio iniziato alle %1$s</string>
-    <string name="day_unknown">Il biglietto registra gli orari ma non le date, quindi il giorno di questo viaggio non è noto.</string>
+    <string name="day_unknown">Non è stato possibile leggere dal biglietto la data di questo viaggio, quindi il giorno non è noto.</string>
     <string name="journey_start">Inizio del viaggio</string>
     <string name="journey_start_desc">Primo ingresso (non più sul biglietto)</string>
+    <string name="journey_start_surface">Prima convalida (ipotesi da confermare)</string>
+    <string name="tap_surface">Convalidato su bus o tram</string>
+    <string name="tap_surface_line">Linea %1$d? (ipotesi)</string>
+    <string name="surface_guess">Le convalide su bus e tram sono decifrate solo in parte: l\'ora d\'inizio (e quindi la validità) e la linea sono ipotesi ancora da confermare.</string>
     <string name="no_journey_recorded">Nessun viaggio registrato su questo biglietto.</string>
 
     <plurals name="rides_left">
