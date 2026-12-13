@@ -32,7 +32,7 @@
         <item quantity="other">Promemoria %1$d minuti prima</item>
     </plurals>
     <string name="reminder_chip_off">Nessun promemoria</string>
-    <string name="date_assumed">Il biglietto registra l\'ora di un viaggio ma non la data (per quanto ne sappiamo), quindi si suppone che sia iniziato nelle ultime 24 ore. Leggendolo prima di validarlo diventa certo.</string>
+    <string name="date_assumed">Non è stato possibile confermare dal biglietto la data di questo viaggio, quindi si suppone che sia iniziato nelle ultime 24 ore. Leggendolo prima di validarlo diventa certo.</string>
     <string name="no_journey">Nessun viaggio in corso</string>
     <string name="last_journey">Ultimo viaggio: %1$s – %2$s</string>
     <string name="last_journey_started">Ultimo viaggio iniziato alle %1$s</string>
@@ -54,6 +54,7 @@
     </plurals>
     <string name="product_ordinary">Biglietto ordinario</string>
     <string name="product_unknown">Titolo sconosciuto (codice %1$s)</string>
+    <string name="never_topped_up">Mai ricaricato</string>
     <string name="loaded_at">Caricato a %1$s</string>
     <string name="loaded_at_unknown">Caricato a una macchinetta non ancora nota (%1$s)</string>
 

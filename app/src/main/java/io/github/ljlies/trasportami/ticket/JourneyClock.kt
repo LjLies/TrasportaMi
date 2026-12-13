@@ -14,10 +14,12 @@ val MILAN: ZoneId = ZoneId.of("Europe/Rome")
 /**
  * When the ticket's last journey started and until when it is valid.
  *
- * The ticket stores the time of day of the journey's first tap-in, but (as far as is known) not
- * the date. The journey is placed at the latest such time before it was first seen on a scan.
- * That is certain when an earlier scan of the same ticket, less than a day before, didn't have
- * the journey yet; otherwise it is an assumption ("within the last 24 hours").
+ * The ticket stores the time of day of the journey's first tap-in, and its date relative to the
+ * latest product ([StibmTicket.journeyDate]). The journey is placed at the latest such time
+ * before it was first seen on a scan. That is certain when an earlier scan of the same ticket,
+ * less than a day before, didn't have the journey yet, or when the ticket's date agrees; a
+ * ticket's date that is earlier is used instead (if wrong, it could only be later). Otherwise
+ * it is an assumption ("within the last 24 hours").
  */
 data class JourneyTimes(
     val start: ZonedDateTime,
@@ -37,15 +39,16 @@ object JourneyClock {
 
     /**
      * True if [a] and [b] are scans of the same ticket showing the same last journey: same
-     * start time and journey number. A top-up during a journey keeps its record but adds one
-     * to the number, so a difference of one still matches.
+     * start time and date. A top-up keeps the record but adds one to its journey number (and
+     * to the ticket's base day): without dates, a difference of one still matches.
      */
     fun sameJourney(a: StibmTicket, b: StibmTicket): Boolean {
         val ta = a.lastTap ?: return false
         val tb = b.lastTap ?: return false
-        return a.dump.uidHex == b.dump.uidHex &&
-            ta.journeyStartMinute == tb.journeyStartMinute &&
-            kotlin.math.abs(ta.journeyNumber - tb.journeyNumber) <= 1
+        if (a.dump.uidHex != b.dump.uidHex || ta.journeyStartMinute != tb.journeyStartMinute) return false
+        val da = a.journeyDate(ta)
+        val db = b.journeyDate(tb)
+        return if (da != null && db != null) da == db else kotlin.math.abs(ta.journeyNumber - tb.journeyNumber) <= 1
     }
 
     /**
@@ -61,10 +64,14 @@ object JourneyClock {
     ): JourneyTimes? {
         val tap = ticket.lastTap ?: return null
         val seen = firstSeenWith ?: Instant.ofEpochMilli(ticket.dump.scannedAt)
-        val start = latestAtOrBefore(seen, tap.journeyStartMinute, zone)
-        val certain = lastSeenWithout != null &&
-            !start.toInstant().isBefore(lastSeenWithout) &&
-            Duration.between(lastSeenWithout, seen) < Duration.ofDays(1)
+        val assumed = latestAtOrBefore(seen, tap.journeyStartMinute, zone)
+        val dated = ticket.journeyDate(tap)?.atTime(tap.journeyStartMinute / 60 % 24, tap.journeyStartMinute % 60)?.atZone(zone)
+        val start = if (dated != null && dated.isBefore(assumed)) dated else assumed
+        val certain = (dated != null && !dated.isAfter(assumed)) || (
+            lastSeenWithout != null &&
+                !start.toInstant().isBefore(lastSeenWithout) &&
+                Duration.between(lastSeenWithout, seen) < Duration.ofDays(1)
+            )
         return JourneyTimes(
             start = start,
             end = start.plusMinutes(validityMinutes.toLong()),

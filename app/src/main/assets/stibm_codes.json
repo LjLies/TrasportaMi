@@ -35,7 +35,9 @@
     "0x57d": "Milano Domodossola (train)"
   },
   "sale": {
+    "0x36e": "Moscova M2",
     "0x392": "Garibaldi M5",
+    "0x393": "Gerusalemme M5",
     "0x394": "Domodossola M5",
     "0x395": "Tre Torri M5",
     "0x3b5": "Centrale M2",

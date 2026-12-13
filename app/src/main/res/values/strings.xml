@@ -33,7 +33,7 @@
         <item quantity="other">Reminder %1$d minutes before</item>
     </plurals>
     <string name="reminder_chip_off">No reminder</string>
-    <string name="date_assumed">The ticket stores the time of a journey but not its date (as far as we know), so this assumes it started in the last 24 hours. Scanning before you tap in makes it certain.</string>
+    <string name="date_assumed">The date of this journey couldn\'t be confirmed from the ticket, so this assumes it started in the last 24 hours. Scanning before you tap in makes it certain.</string>
     <string name="no_journey">No journey in progress</string>
     <string name="last_journey">Last journey: %1$s – %2$s</string>
     <string name="last_journey_started">Last journey started at %1$s</string>
@@ -54,6 +54,7 @@
     </plurals>
     <string name="product_ordinary">Ordinary ticket</string>
     <string name="product_unknown">Unknown product (code %1$s)</string>
+    <string name="never_topped_up">Never topped up</string>
     <string name="loaded_at">Loaded at %1$s</string>
     <string name="loaded_at_unknown">Loaded at a machine not known yet (%1$s)</string>
 
