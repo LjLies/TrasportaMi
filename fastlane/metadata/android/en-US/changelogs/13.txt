@@ -1,0 +1,5 @@
+• Ticket: the journey's date is now read from the ticket, so older journeys show their real day
+• Ticket: bus and tram validations are shown (start time and line still guesses, marked as such)
+• Ticket: "topped up" no longer counts the purchase
+• Board: icons for ✅ and 🪧 notices
+• More known ticket machines

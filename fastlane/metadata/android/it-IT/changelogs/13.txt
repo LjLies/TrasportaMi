@@ -1,0 +1,5 @@
+• Biglietto: la data del viaggio ora si legge dal biglietto, quindi i viaggi passati mostrano il giorno vero
+• Biglietto: le convalide su bus e tram sono mostrate (ora d'inizio e linea sono ancora ipotesi, indicate come tali)
+• Biglietto: "ricaricato" non conta più l'acquisto
+• Bacheca: icone per gli avvisi ✅ e 🪧
+• Più macchinette conosciute
