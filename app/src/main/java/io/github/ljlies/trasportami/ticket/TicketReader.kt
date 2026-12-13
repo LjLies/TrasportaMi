@@ -7,12 +7,18 @@ import android.nfc.Tag
 import android.nfc.tech.NfcA
 import java.io.IOException
 
-/** Reads a whole MIFARE Ultralight EV1 ticket: 41 pages and the three one-way counters. */
+/**
+ * Reads a whole MIFARE Ultralight EV1 ticket: 41 pages, the three one-way counters and, for the
+ * record, the chip's version, signature and tearing flags.
+ */
 object TicketReader {
     private const val LAST_PAGE = 40
     private const val READ: Byte = 0x30
     private const val FAST_READ: Byte = 0x3a
     private const val READ_CNT: Byte = 0x39
+    private const val GET_VERSION: Byte = 0x60
+    private const val READ_SIG: Byte = 0x3c
+    private const val CHECK_TEARING_EVENT: Byte = 0x3e
 
     class NotATicket : IOException("Not a MIFARE Ultralight tag")
 
@@ -29,7 +35,13 @@ object TicketReader {
                 slowRead(it)
             }
             val counters = (0..2).map { n -> readCounter(it, n) }
-            return TicketDump(pages, counters, now)
+            // Not needed to decode the ticket: any of these may fail without losing the scan
+            val version = optional(it) { n -> n.transceive(byteArrayOf(GET_VERSION)).takeIf { r -> r.size >= 8 }?.copyOf(8) }
+            val signature = optional(it) { n -> n.transceive(byteArrayOf(READ_SIG, 0)).takeIf { r -> r.size >= 32 }?.copyOf(32) }
+            val tearing = (0..2).map { c ->
+                optional(it) { n -> n.transceive(byteArrayOf(CHECK_TEARING_EVENT, c.toByte())).firstOrNull()?.let { b -> b.toInt() and 0xff } }
+            }
+            return TicketDump(pages, counters, now, version, signature, tearing)
         }
     }
 
@@ -56,6 +68,13 @@ object TicketReader {
         val r = nfc.transceive(byteArrayOf(READ_CNT, n.toByte()))
         if (r.size >= 3) (r[0].toInt() and 0xff) or ((r[1].toInt() and 0xff) shl 8) or ((r[2].toInt() and 0xff) shl 16)
         else null
+    } catch (e: IOException) {
+        try { reconnect(nfc) } catch (_: IOException) {}
+        null
+    }
+
+    private fun <T> optional(nfc: NfcA, command: (NfcA) -> T?): T? = try {
+        command(nfc)
     } catch (e: IOException) {
         try { reconnect(nfc) } catch (_: IOException) {}
         null

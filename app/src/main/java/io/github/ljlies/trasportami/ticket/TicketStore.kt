@@ -8,8 +8,17 @@ import org.json.JSONArray
 import java.io.File
 import java.time.Instant
 
-/** The last scans of each ticket, kept on the phone only (they help date journeys). */
+/**
+ * The scans of each ticket, kept on the phone only. They help date journeys, and they are the
+ * raw data Diagnostics can export: every distinct state of a ticket is kept, while repeated scans
+ * of an unchanged ticket only keep the first and the last (all that dating needs).
+ */
 class TicketStore(private val file: File) {
+    companion object {
+        const val PER_TICKET = 100
+        const val OVERALL = 1000
+    }
+
     constructor(context: Context) : this(File(context.filesDir, "scans.json"))
 
     fun all(): List<TicketDump> = try {
@@ -21,12 +30,18 @@ class TicketStore(private val file: File) {
 
     fun add(dump: TicketDump) {
         val list = (all() + dump).sortedBy { it.scannedAt }
-        // Keep the last 20 scans per ticket and 200 overall
-        val kept = list.groupBy { it.uidHex }.values.flatMap { it.takeLast(20) }.sortedBy { it.scannedAt }.takeLast(200)
+        val kept = list.groupBy { it.uidHex }.values.flatMap { prune(it).takeLast(PER_TICKET) }
+            .sortedBy { it.scannedAt }.takeLast(OVERALL)
         file.writeText(JSONArray(kept.map { it.toJson() }).toString())
     }
 
-    fun latest(): TicketDump? = all().maxByOrNull { it.scannedAt }
+    /** The last scan of a STIBM ticket (other tags are kept for the record, not shown). */
+    fun latest(): TicketDump? = all().filter { StibmTicket.isStibm(it) }.maxByOrNull { it.scannedAt }
+
+    /** Drops the scans in the middle of a run of identical ones ([scans] of one ticket, in time order). */
+    private fun prune(scans: List<TicketDump>): List<TicketDump> = scans.filterIndexed { i, d ->
+        i == 0 || i == scans.lastIndex || !d.sameContent(scans[i - 1]) || !d.sameContent(scans[i + 1])
+    }
 
     fun clear() {
         file.delete()
