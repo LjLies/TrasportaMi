@@ -29,7 +29,9 @@ import androidx.compose.material.icons.outlined.DirectionsBus
 import androidx.compose.material.icons.outlined.Elevator
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocalParking
+import androidx.compose.material.icons.outlined.Signpost
 import androidx.compose.material.icons.outlined.Subway
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Traffic
 import androidx.compose.material.icons.outlined.Train
 import androidx.compose.material.icons.outlined.Tram
@@ -104,6 +106,8 @@ private fun boardIcon(emoji: String?): androidx.compose.ui.graphics.vector.Image
         0x1F6D7 -> Icons.Outlined.Elevator                       // 🛗
         0x26D4, 0x1F6AB -> Icons.Outlined.Block                  // ⛔ 🚫
         0x1F4E2, 0x1F4E3 -> Icons.Outlined.Campaign              // 📢
+        0x2705, 0x2714 -> Icons.Outlined.TaskAlt                 // ✅ ✔️
+        0x1FAA7 -> Icons.Outlined.Signpost                       // 🪧
         else -> Icons.Outlined.Info
     }
 
