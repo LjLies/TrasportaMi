@@ -548,10 +548,10 @@ private fun RidesCard(ticket: StibmTicket, names: StationNames?) {
         } else {
             Text(stringResource(R.string.rides_unreadable), style = MaterialTheme.typography.bodyMedium)
         }
-        ticket.topUps?.takeIf { it > 0 }?.let {
+        ticket.topUps?.let {
             Text(
-                pluralStringResource(R.plurals.top_ups, it, it), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (it == 0) stringResource(R.string.never_topped_up) else pluralStringResource(R.plurals.top_ups, it, it),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (ticket.products.isNotEmpty()) Spacer(Modifier.height(4.dp))

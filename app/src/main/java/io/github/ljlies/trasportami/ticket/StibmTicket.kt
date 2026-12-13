@@ -33,7 +33,7 @@ package io.github.ljlies.trasportami.ticket
  *                       tap-in (minutes)
  *   29, 35 flags for areas A and B
  *
- * Counter 0 = (top-ups << 16) + (0xffff - products not yet used).
+ * Counter 0 = (loads << 16) + (0xffff - products not yet used); the purchase is the first load.
  */
 
 const val AREA_PAGES = 5
@@ -139,8 +139,14 @@ class StibmTicket(val dump: TicketDump) {
                 .ifEmpty { listOf(last) }
         }
 
-    /** Times topped up, from counter 0; null if unreadable. */
-    val topUps: Int? get() = dump.counters.getOrNull(0)?.let { it ushr 16 }
+    /**
+     * Times products were loaded, from counter 0: the purchase counts, so a ticket never
+     * topped up reads 1. Null if unreadable.
+     */
+    val loads: Int? get() = dump.counters.getOrNull(0)?.let { it ushr 16 }
+
+    /** Times topped up after the purchase; null if unreadable. */
+    val topUps: Int? get() = loads?.let { (it - 1).coerceAtLeast(0) }
 
     /** Products (rides) loaded and not yet started, from counter 0; null if unreadable. */
     val unusedRides: Int?

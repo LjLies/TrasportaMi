@@ -54,6 +54,7 @@
     </plurals>
     <string name="product_ordinary">Biglietto ordinario</string>
     <string name="product_unknown">Titolo sconosciuto (codice %1$s)</string>
+    <string name="never_topped_up">Mai ricaricato</string>
     <string name="loaded_at">Caricato a %1$s</string>
     <string name="loaded_at_unknown">Caricato a una macchinetta non ancora nota (%1$s)</string>
 

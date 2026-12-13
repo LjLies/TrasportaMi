@@ -108,10 +108,10 @@ class StibmTicketTest {
     @Test
     fun counters() {
         val before = load("used_before_topup")
-        assertEquals(1, before.topUps)
+        assertEquals(1, before.loads); assertEquals(0, before.topUps)
         assertEquals(0, before.unusedRides)
         val after = load("used_after_topup")
-        assertEquals(2, after.topUps)
+        assertEquals(2, after.loads); assertEquals(1, after.topUps)
         assertEquals(1, after.unusedRides)
         assertEquals(0, load("a_after_tapin").unusedRides)
         assertEquals(1, load("a_after_topup_mid_journey").unusedRides)
@@ -203,7 +203,7 @@ class StibmTicketTest {
         // Three rides, two slots: the 1 Dec product (unused) was overwritten
         val three = load("three_rides_after_topup")
         assertEquals(3, three.unusedRides)
-        assertEquals(11, three.topUps)
+        assertEquals(11, three.loads); assertEquals(10, three.topUps)
         assertEquals(listOf(0x3938, 0x36ee), three.products.map { it.salePoint })
         assertEquals(listOf(0x617, 0x618), three.products.map { it.issueCounter })
     }

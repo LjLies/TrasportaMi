@@ -54,6 +54,7 @@
     </plurals>
     <string name="product_ordinary">Ordinary ticket</string>
     <string name="product_unknown">Unknown product (code %1$s)</string>
+    <string name="never_topped_up">Never topped up</string>
     <string name="loaded_at">Loaded at %1$s</string>
     <string name="loaded_at_unknown">Loaded at a machine not known yet (%1$s)</string>
 
