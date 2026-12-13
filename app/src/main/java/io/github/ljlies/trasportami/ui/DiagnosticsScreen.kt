@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -97,6 +98,31 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 Text(stringResource(R.string.diag_board_emoji), style = MaterialTheme.typography.titleSmall)
                 Text(emoji.joinToString("  ") { if (hasBoardIcon(it)) it else "$it?" }, style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(R.string.diag_board_emoji_hint), style = MaterialTheme.typography.bodySmall)
+            }
+            // The raw ticket scans, for research on tickets read with this app only
+            val scanCount = remember { io.github.ljlies.trasportami.ticket.TicketStore(context).all().size }
+            SoftCard {
+                Text(stringResource(R.string.diag_scans), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    pluralStringResource(R.plurals.diag_scans_count, scanCount, scanCount),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(stringResource(R.string.diag_scans_hint), style = MaterialTheme.typography.bodySmall)
+                var withLocation by remember { mutableStateOf(true) }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(checked = withLocation, onCheckedChange = { withLocation = it })
+                    Text(stringResource(R.string.diag_scans_location), style = MaterialTheme.typography.bodyMedium)
+                }
+                if (withLocation) Text(
+                    stringResource(R.string.diag_scans_location_warning), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                OutlinedButton(enabled = scanCount > 0, onClick = {
+                    scope.launch {
+                        val intent = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.ticket.ScanExport.shareIntent(context, withLocation) }
+                        intent?.let(context::startActivity)
+                    }
+                }) { Text(stringResource(R.string.diag_scans_share)) }
             }
             Text(
                 stringResource(R.string.atm_notice), style = MaterialTheme.typography.bodySmall,

@@ -307,6 +307,16 @@
     <string name="diag_survey_desc">Chiede a GiroMilano una fermata alla volta (circa 60 fermate, una ogni 4 secondi: circa 5 minuti; lo schermo resta acceso) per vedere se gli avvisi delle linee sono gli stessi dei cambiamenti programmati di ATM, e se arrivano anche in inglese. Si ferma prima se ATM smette di rispondere. Solo nelle versioni di debug. Condividi il resoconto con lo sviluppatore.</string>
     <string name="diag_survey_run">Avvia l\'indagine</string>
     <string name="diag_survey_share">Condividi il resoconto</string>
+    <string name="diag_scans">Scansioni dei biglietti</string>
+    <plurals name="diag_scans_count">
+        <item quantity="one">%1$d scansione conservata sul telefono</item>
+        <item quantity="many">%1$d scansioni conservate sul telefono</item>
+        <item quantity="other">%1$d scansioni conservate sul telefono</item>
+    </plurals>
+    <string name="diag_scans_hint">Tutto ciò che è stato letto da ogni biglietto, anche quello che l\'app ancora non mostra. Condividerle aiuta a capire come i biglietti registrano le corse su bus e tram. Il file contiene i numeri di serie dei biglietti.</string>
+    <string name="diag_scans_share">Condividi le scansioni</string>
+    <string name="diag_scans_location">Includi dove è stata fatta ogni scansione</string>
+    <string name="diag_scans_location_warning">Il file mostrerà dove eri ogni volta che hai scansionato un biglietto (per quanto il telefono lo sapesse già). Condividilo solo con qualcuno a cui affideresti questa informazione.</string>
     <string name="diag_clear">Cancella</string>
     <string name="tab_lines">Le mie linee</string>
     <string name="lines_search">Cerca linee</string>

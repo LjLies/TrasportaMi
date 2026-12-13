@@ -67,6 +67,16 @@
             android:exported="false" />
 
         <!-- Keeps the chosen app language on Android 12 and older -->
+        <!-- Hands exported ticket scans (Diagnostics) to the app the user shares them with -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.exports"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/export_paths" />
+        </provider>
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false"

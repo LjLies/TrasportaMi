@@ -31,6 +31,24 @@ object Locations {
         return new.accuracy <= old.accuracy || age > 5_000 && new.accuracy < old.accuracy * 2
     }
 
+    /**
+     * The freshest position the phone already has (no more than [maxAgeMs] old), without asking
+     * for permission or waiting for a fix: null if there's none.
+     */
+    @SuppressLint("MissingPermission")
+    fun lastKnown(context: Context, maxAgeMs: Long = 15 * 60_000L, now: Long = System.currentTimeMillis()): Location? {
+        val granted = listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            .any { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (!granted) return null
+        val lm = context.getSystemService(LocationManager::class.java) ?: return null
+        var best: Location? = null
+        for (p in lm.allProviders) {
+            val loc = try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } ?: continue
+            if (now - loc.time <= maxAgeMs && better(loc, best)) best = loc
+        }
+        return best
+    }
+
     @SuppressLint("MissingPermission")
     fun updates(context: Context, intervalMs: Long = 3_000, minMetres: Float = 5f): Flow<Location> = callbackFlow {
         val lm = context.getSystemService(LocationManager::class.java)

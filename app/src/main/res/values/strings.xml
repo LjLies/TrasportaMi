@@ -306,6 +306,15 @@
     <string name="diag_survey_desc">Asks GiroMilano about one stop at a time (about 60 stops, one every 4 seconds: about 5 minutes; the screen stays on) to see whether its line notices are the same as ATM\'s planned changes, and whether they also come in English. Stops early if ATM stops answering. Only in debug builds. Share the report with the developer.</string>
     <string name="diag_survey_run">Run the survey</string>
     <string name="diag_survey_share">Share the report</string>
+    <string name="diag_scans">Ticket scans</string>
+    <plurals name="diag_scans_count">
+        <item quantity="one">%1$d scan kept on this phone</item>
+        <item quantity="other">%1$d scans kept on this phone</item>
+    </plurals>
+    <string name="diag_scans_hint">Everything read from each ticket, including what the app doesn\'t show yet. Sharing them helps work out how tickets store bus and tram rides. The file contains the tickets\' serial numbers.</string>
+    <string name="diag_scans_share">Share the scans</string>
+    <string name="diag_scans_location">Include where each scan was made</string>
+    <string name="diag_scans_location_warning">The file will show where you were each time you scanned a ticket (as far as the phone already knew). Only share it with someone you trust with that.</string>
     <string name="diag_clear">Clear</string>
     <string name="tab_lines">My lines</string>
     <string name="lines_search">Search lines</string>

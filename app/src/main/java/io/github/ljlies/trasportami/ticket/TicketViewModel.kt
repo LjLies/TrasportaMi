@@ -167,10 +167,18 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
                 } catch (e: Exception) {
                     null
                 }
+            }?.let { d ->
+                // Where the phone already knows it is, if it does: no waiting for a fix
+                val loc = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.nearby.Locations.lastKnown(getApplication()) }
+                d.withLocation(loc?.let { ScanLocation(it.latitude, it.longitude, if (it.hasAccuracy()) it.accuracy else null, it.time) })
             }
             when {
                 dump == null -> _state.update { it.copy(reading = false, error = ReadError.READ_FAILED) }
-                !StibmTicket.isStibm(dump) -> _state.update { it.copy(reading = false, error = ReadError.NOT_A_TICKET) }
+                !StibmTicket.isStibm(dump) -> {
+                    // Kept anyway (not shown): it may be a kind of ticket worth studying
+                    withContext(Dispatchers.IO) { store.add(dump) }
+                    _state.update { it.copy(reading = false, error = ReadError.NOT_A_TICKET) }
+                }
                 else -> {
                     withContext(Dispatchers.IO) { store.add(dump) }
                     show(StibmTicket(dump), fresh = true)
