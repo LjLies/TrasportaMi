@@ -59,7 +59,8 @@ data class UnknownCode(val kind: CodeKind, val code: Int, val minuteOfDay: Int?,
 
 fun StibmTicket.unknownCodes(names: StationNames): List<UnknownCode> {
     val out = mutableListOf<UnknownCode>()
-    for (t in taps) if (!names.isKnown(CodeKind.TAP, t.stationCode))
+    // A bus/tram validation has no station number
+    for (t in taps) if (!t.isSurface && !names.isKnown(CodeKind.TAP, t.stationCode))
         out += UnknownCode(CodeKind.TAP, t.stationCode, t.minuteOfDay, t.type, t.raw.copyOfRange(0, 12).toHex())
     for (p in products) if (!names.isKnown(CodeKind.SALE, p.salePoint))
         out += UnknownCode(CodeKind.SALE, p.salePoint, null, null, "")

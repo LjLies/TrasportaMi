@@ -73,8 +73,8 @@ class StibmTicketTest {
         val t = load("a_after_tapout").lastTap!!
         assertEquals(TapType.OUT, t.type)
         assertEquals(hm(18, 58), t.minuteOfDay)
-        // The old 5-page record on the loaded tickets isn't decoded, so no journey there
-        assertNull(load("mi1mi3_loaded_a").lastTap)
+        // The 5-page record on the loaded tickets is a bus/tram validation
+        assertTrue(load("mi1mi3_loaded_a").lastTap!!.isSurface)
         assertEquals(hm(18, 46), load("a_after_topup_mid_journey").lastTap!!.journeyStartMinute)
     }
 
@@ -193,6 +193,33 @@ class StibmTicketTest {
         // The same journey as on the 1 Dec scans, though top-ups since added 3 to its number
         assertTrue(JourneyClock.sameJourney(load("b_gerusalemme_after_tapout"), t))
         assertFalse(JourneyClock.sameJourney(load("b_tretorri_after_tapin"), t))
+    }
+
+    @Test
+    fun busTramValidation() {
+        // Bus 85, then (probably) tram 19, on 3 Nov; tickets A and B were used together
+        for (n in listOf("a_before_trip1", "b_ticket_bus_tram")) {
+            val t = load(n)
+            val tap = t.lastTap!!
+            assertTrue(n, tap.isSurface)
+            assertEquals(n, hm(18, 26), tap.minuteOfDay)
+            assertEquals(n, TapType.REENTRY, tap.type)
+            // Guesses, from this one journey
+            assertEquals(n, hm(18, 9), tap.journeyStartMinute)
+            assertEquals(n, 85, tap.line)
+            // Bought on 7 Nov, the newest product doesn't date it: the older one does
+            assertEquals(n, LocalDate.of(2026, 11, 3), t.journeyDate(tap))
+            val j = JourneyClock.resolve(t, 90, null, null)!!
+            assertEquals(LocalDateTime.of(2026, 11, 3, 18, 9), local(j.start))
+            assertEquals(LocalDateTime.of(2026, 11, 3, 18, 26), local(j.lastTapAt))
+            // No station number to ask about
+            assertTrue(t.unknownCodes(StationNames(emptyMap(), emptyMap())).none { it.kind == CodeKind.TAP })
+        }
+        // Without counters it can't tell which product the record counts from
+        assertNull(load("mi1mi3_loaded_a").let { it.journeyDate(it.lastTap!!) })
+        // Metro records carry no line
+        assertNull(load("a_after_tapin").lastTap!!.line)
+        assertFalse(load("a_after_tapin").lastTap!!.isSurface)
     }
 
     @Test
