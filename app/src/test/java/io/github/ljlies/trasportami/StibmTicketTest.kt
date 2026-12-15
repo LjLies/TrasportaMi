@@ -196,6 +196,40 @@ class StibmTicketTest {
     }
 
     @Test
+    fun twoJourneysWithRidesInReserve() {
+        // Replay only the changed validation areas on an existing anonymised ticket.
+        val before = dump("three_rides_after_topup")
+        val pages = before.pages.toMutableList()
+        fun scan(area: Int, record: String, time: String, rides: Int): StibmTicket {
+            record.chunked(8).forEachIndexed { i, page ->
+                pages[area + i] = page.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            }
+            val at = Instant.parse("2026-12-15T${time}:00+01:00").toEpochMilli()
+            return StibmTicket(TicketDump(pages.toList(), listOf(0xbffff - rides, 0, null), at))
+        }
+        val metro = scan(30, "fcaf84046158203bd17c3c410000000000000000", "16:34", 2)
+        val exit = scan(24, "fcafd8046258203a317c3c410000000000000000", "16:57", 2)
+        val tram = scan(30, "fcb1c0042159e07b8002803e718e1c4100000000", "18:57", 1)
+        val repeat = scan(24, "fcb1d8042659e07b8002803e718e1c4120000000", "19:03", 1)
+        for (t in listOf(metro, exit, tram, repeat)) {
+            assertEquals(0x7e5, t.lastTap!!.journeyNumber)
+            assertEquals(LocalDate.of(2026, 12, 15), t.journeyDate(t.lastTap!!))
+        }
+        assertEquals(0x3bd, metro.lastTap!!.stationCode)
+        assertEquals(0x3a3, exit.lastTap!!.stationCode)
+        assertFalse(JourneyClock.sameJourney(exit, tram))
+        assertTrue(JourneyClock.sameJourney(tram, repeat))
+        assertEquals(listOf(TapType.IN, TapType.REENTRY), repeat.lastJourneyTaps.map { it.type })
+        assertEquals(6, repeat.lastTap!!.minutesIntoJourney)
+        for (t in listOf(tram, repeat)) {
+            assertEquals(10, t.lastTap!!.line)
+            assertEquals(hm(18, 56), t.lastTap!!.journeyStartMinute)
+            val journey = JourneyClock.resolve(t, 90, null, null)!!
+            assertEquals(LocalDateTime.of(2026, 12, 15, 20, 26), local(journey.end))
+        }
+    }
+
+    @Test
     fun busTramValidation() {
         // Bus 85, then (probably) tram 19, on 3 Nov; tickets A and B were used together
         for (n in listOf("a_before_trip1", "b_ticket_bus_tram")) {
@@ -204,13 +238,13 @@ class StibmTicketTest {
             assertTrue(n, tap.isSurface)
             assertEquals(n, hm(18, 26), tap.minuteOfDay)
             assertEquals(n, TapType.REENTRY, tap.type)
-            // Guesses, from this one journey
-            assertEquals(n, hm(18, 9), tap.journeyStartMinute)
+            // The start is inferred from the field repeated on tram 10, not independently timed
+            assertEquals(n, hm(17, 4), tap.journeyStartMinute)
             assertEquals(n, 85, tap.line)
             // Bought on 7 Nov, the newest product doesn't date it: the older one does
             assertEquals(n, LocalDate.of(2026, 11, 3), t.journeyDate(tap))
             val j = JourneyClock.resolve(t, 90, null, null)!!
-            assertEquals(LocalDateTime.of(2026, 11, 3, 18, 9), local(j.start))
+            assertEquals(LocalDateTime.of(2026, 11, 3, 17, 4), local(j.start))
             assertEquals(LocalDateTime.of(2026, 11, 3, 18, 26), local(j.lastTapAt))
             // No station number to ask about
             assertTrue(t.unknownCodes(StationNames(emptyMap(), emptyMap())).none { it.kind == CodeKind.TAP })
@@ -312,6 +346,7 @@ class StibmTicketTest {
     @Test
     fun shippedNamesCoverTheSeenStations() {
         val names = StationNames(StationNames.parseKnown(java.io.File("src/main/assets/stibm_codes.json").readText()), emptyMap())
+        assertEquals("Loreto", names.name(CodeKind.TAP, 0x3a3))
         assertEquals("Tre Torri M5", names.name(CodeKind.TAP, 0x3be))
         assertEquals("Caiazzo M2", names.name(CodeKind.TAP, load("b_caiazzo_after_tapin").lastTap!!.stationCode))
         assertEquals("Gerusalemme M5", names.name(CodeKind.TAP, load("b_gerusalemme_after_tapout").lastTap!!.stationCode))
