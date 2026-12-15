@@ -31,9 +31,8 @@ package io.github.ljlies.trasportami.ticket
  *                       (the one the old RicaricaMi card used; consecutive along M5 from
  *                       0x3b1 Bignami), 68-71 always 0001, 72-82 time of the journey's first
  *                       tap-in (minutes)
- *                     Bus/tram validations write a longer record (5 pages; one seen so far): bits
- *                       0-21 and 37-39 as above; guesses, to be confirmed: 66-81 the line,
- *                       117-127 time of the journey's first validation
+ *                     Bus/tram validations use up to 5 pages. Bits 0-21 and 37-39 as
+ *                       above, 66-81 line, 104-114 likely first validation time.
  *   29, 35 flags for areas A and B
  *
  * Counter 0 = (loads << 16) + (0xffff - products not yet used); the purchase is the first load.
@@ -52,10 +51,7 @@ class ProductSlot(val slot: Int, val raw: ByteArray) {
 enum class TapType { IN, OUT, REENTRY, OTHER }
 
 class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
-    /**
-     * A bus/tram validation: a longer record, using all 5 pages. Only one has been seen (a bus
-     * then a tram on 3 Nov), so its start time and line are guesses.
-     */
+    /** Even a first tram validation with an empty fifth page uses the fourth page. */
     val isSurface: Boolean get() = !raw.copyOfRange(13, 20).isAllZero()
 
     /** Metro/train records use the first 3 pages (and a flag in the fourth). */
@@ -78,10 +74,18 @@ class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
     /** ATM's station number (11 bits at 57-67); meaningless on a bus/tram validation. */
     val stationCode: Int get() = raw.bits(57, 11)
 
-    /** Time of the journey's first validation; on a bus/tram one, a guess (bits 117-127). */
-    val journeyStartMinute: Int get() = if (isSurface) raw.bits(117, 11) else raw.bits(72, 11)
+    /**
+     * Both tram 10 taps carry 18:56 at 104-114. Bits 117-127 read 18:09 even on
+     * boarding. Use the tap itself when possible, as the repeated field is tentative.
+     */
+    val journeyStartMinute: Int
+        get() = when {
+            !isSurface -> raw.bits(72, 11)
+            type == TapType.IN -> minuteOfDay
+            else -> raw.bits(104, 11)
+        }
 
-    /** The line of a bus/tram validation (a guess: bits 66-81 read 85 on a bus 85 journey). */
+    /** Matches lines 85 and 10. Which line survives a transfer is still unclear. */
     val line: Int? get() = if (isSurface) raw.bits(66, 16) else null
 
     /** Minutes from the journey's first tap-in to this tap (journeys can cross midnight). */
@@ -140,10 +144,9 @@ class StibmTicket(val dump: TicketDump) {
         }
 
     /**
-     * The date of [tap]'s journey (of its first tap-in), from the base day. Checked on taps on
-     * three dates and on the records top-ups rewrote days later, but not yet on a tap-in made
-     * while two products were unused, so it is only trusted where it agrees with the scans
-     * (see [JourneyClock.resolve]). Null without products or if it falls after the scan.
+     * The date of [tap]'s journey (of its first tap-in), from the base day. Both
+     * journeys on 15 Dec counted from the newest product even with rides in reserve.
+     * Null without products or if it falls after the scan.
      */
     fun journeyDate(tap: TapRecord): java.time.LocalDate? {
         val base = baseDay ?: return null

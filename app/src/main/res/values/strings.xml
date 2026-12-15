@@ -43,7 +43,7 @@
     <string name="journey_start_surface">First validation (a guess, to be confirmed)</string>
     <string name="tap_surface">Validated on a bus or tram</string>
     <string name="tap_surface_line">Line %1$d? (a guess)</string>
-    <string name="surface_guess">Bus and tram validations are only partly decoded so far: the start time (and so the validity) and the line are guesses still to be confirmed.</string>
+    <string name="surface_guess">On buses and trams, the line after a transfer and the start time used for validity when the first tap is missing are estimates.</string>
     <string name="no_journey_recorded">No journey recorded on this ticket.</string>
 
     <!-- Rides and products -->
