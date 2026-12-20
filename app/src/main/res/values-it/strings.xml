@@ -42,7 +42,7 @@
     <string name="journey_start_surface">Prima convalida (ipotesi da confermare)</string>
     <string name="tap_surface">Convalidato su bus o tram</string>
     <string name="tap_surface_line">Linea %1$d? (ipotesi)</string>
-    <string name="surface_guess">Le convalide su bus e tram sono decifrate solo in parte: l\'ora d\'inizio (e quindi la validità) e la linea sono ipotesi ancora da confermare.</string>
+    <string name="surface_guess">Su bus e tram la linea dopo un cambio è incerta. Se manca la prima convalida, anche l’ora di inizio e la scadenza sono stime.</string>
     <string name="no_journey_recorded">Nessun viaggio registrato su questo biglietto.</string>
 
     <plurals name="rides_left">
