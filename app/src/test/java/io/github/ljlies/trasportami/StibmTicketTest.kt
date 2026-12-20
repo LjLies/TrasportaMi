@@ -310,6 +310,27 @@ class StibmTicketTest {
     }
 
     @Test
+    fun tramTapInStartsAJourney() {
+        // 20 Dec 23:34: first validation on tram 19, after the Portello top-up. The old build
+        // read the start as 18:09 and showed no journey in progress
+        val t = load("a_tram19_after_tapin")
+        val tap = t.lastTap!!
+        assertTrue(tap.isSurface)
+        assertEquals(TapType.IN, tap.type)
+        assertEquals(hm(23, 34), tap.minuteOfDay)
+        assertEquals(hm(23, 34), tap.journeyStartMinute)
+        assertEquals(19, tap.line)
+        assertEquals(2, t.unusedRides)
+        assertEquals(LocalDate.of(2026, 12, 20), t.journeyDate(tap))
+        val j = JourneyClock.resolve(t, 90, null, null)!!
+        assertEquals(LocalDateTime.of(2026, 12, 20, 23, 34), local(j.start))
+        assertTrue(j.certain)
+        assertTrue(j.isActive(Instant.ofEpochMilli(t.dump.scannedAt)))
+        // Only this validation belongs to the journey, not the 15 Dec tram 10 record
+        assertEquals(listOf(hm(23, 34)), t.lastJourneyTaps.map { it.minuteOfDay })
+    }
+
+    @Test
     fun doubleTopUpAtPortello() {
         // 20 Dec: two rides loaded at once at Portello. One product (day +1), the other slot
         // cleared, and only the 19:02 tram record kept: it still carries the 18:56 start
