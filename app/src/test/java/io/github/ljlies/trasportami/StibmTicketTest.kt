@@ -281,7 +281,7 @@ class StibmTicketTest {
 
     @Test
     fun unknownCodesAskedOnce() {
-        val names = StationNames(StationNames.parseKnown("""{"tap": {"0x3bd": "Domodossola"}, "sale": {"0x392": "Garibaldi M5"}}"""), emptyMap())
+        val names = StationNames(StationNames.parseKnown("""{"tap": {"0x3bd": "Domodossola"}, "sale": {"0x3926": "Garibaldi M5"}}"""), emptyMap())
         val unknown = load("a_trip1_after_tapout").unknownCodes(names)
         assertEquals(listOf("tap:${0x39f}"), unknown.filter { it.kind == CodeKind.TAP }.map { it.kind.key(it.code) })
         assertEquals("Domodossola", names.name(CodeKind.TAP, 0x3bd))
@@ -307,6 +307,50 @@ class StibmTicketTest {
         assertTrue(j.showable(end.minusSeconds(60)))
         assertTrue(j.showable(end.plusSeconds(9 * 60)))
         assertFalse(j.showable(end.plusSeconds(11 * 60)))
+    }
+
+    @Test
+    fun doubleTopUpAtPortello() {
+        // 20 Dec: two rides loaded at once at Portello. One product (day +1), the other slot
+        // cleared, and only the 19:02 tram record kept: it still carries the 18:56 start
+        val t = load("a_after_double_topup")
+        assertEquals(listOf(0x395e), t.products.map { it.salePoint })
+        assertEquals(listOf(0x619), t.products.map { it.issueCounter })
+        val tap = t.lastTap!!
+        assertEquals(hm(19, 2), tap.minuteOfDay)
+        assertEquals(hm(18, 56), tap.journeyStartMinute)
+        assertEquals(LocalDate.of(2026, 12, 15), t.journeyDate(tap))
+        assertTrue(JourneyClock.sameJourney(load("a_before_double_topup"), t))
+        val names = StationNames(StationNames.parseKnown(File("src/main/assets/stibm_codes.json").readText()), emptyMap())
+        assertEquals("Portello M5", names.name(CodeKind.SALE, 0x395e))
+    }
+
+    @Test
+    fun foundTicket() {
+        // Bought 19 Dec (sale point 0x3874, unknown), first tap-in 11:32 (gone), in again at
+        // 0x39d at 12:22, out at Domodossola 12:47
+        val t = load("found_ticket")
+        assertEquals(listOf(0x3874), t.products.map { it.salePoint })
+        assertEquals(0, t.unusedRides)
+        assertEquals(0, t.topUps)
+        assertEquals(listOf(TapType.REENTRY to 0x39d, TapType.OUT to 0x3bd), t.lastJourneyTaps.map { it.type to it.stationCode })
+        assertEquals(LocalDate.of(2026, 12, 19), t.journeyDate(t.lastTap!!))
+        assertEquals(hm(11, 32), t.lastTap!!.journeyStartMinute)
+    }
+
+    @Test
+    fun salePointsNamedByMachine() {
+        val names = StationNames(StationNames.parseKnown(File("src/main/assets/stibm_codes.json").readText()), emptyMap())
+        // Tre Torri's machines 0x3950 and 0x3956, Portello's 0x395e: not by first three digits
+        assertEquals("Tre Torri M5", names.name(CodeKind.SALE, 0x3953))
+        assertNull(names.name(CodeKind.SALE, 0x395a))
+        assertNull(names.name(CodeKind.SALE, 0x3874))
+        // The user's own names from earlier versions, keyed by the first three digits
+        val legacy = StationNames(emptyMap(), mapOf("sale:${0x387}" to "Somewhere"))
+        assertEquals("Somewhere", legacy.name(CodeKind.SALE, 0x3874))
+        val now = StationNames(emptyMap(), mapOf(CodeKind.SALE.key(0x3874) to "Somewhere"))
+        assertEquals("Somewhere", now.name(CodeKind.SALE, 0x3874))
+        assertNull(now.name(CodeKind.SALE, 0x3875))
     }
 
     @Test

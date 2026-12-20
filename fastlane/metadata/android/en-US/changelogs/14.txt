@@ -1,3 +1,5 @@
 • Diagnostics can share every ticket scan, raw, including what the app doesn't show yet: it helps work out how tickets record bus and tram rides
 • Optionally with where each scan was made (as far as the phone already knew)
 • Scans also keep the chip's signature and version, and more of them are kept
+• Tickets: the machine where rides were loaded is recognised by its own number, so a top-up at Portello no longer shows as Tre Torri
+• Bus and tram rides: the journey's start time is read correctly, so the validity no longer ends too early
