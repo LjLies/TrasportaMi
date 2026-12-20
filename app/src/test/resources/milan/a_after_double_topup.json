@@ -1,0 +1,154 @@
+{
+    "tagId": "04a1a2a3a4a5a1",
+    "scannedAt": {
+        "timeInMillis": 1797780301915,
+        "tz": "Europe/Rome"
+    },
+    "mifareUltralight": {
+        "cardModel": "",
+        "pages": [
+            {
+                "data": "04a1a28f"
+            },
+            {
+                "data": "a3a4a5a1"
+            },
+            {
+                "data": "03480000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "86080000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "2795edec"
+            },
+            {
+                "data": "4c174890"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "38071203"
+            },
+            {
+                "data": "e5d7e161"
+            },
+            {
+                "data": "9d6103d3"
+            },
+            {
+                "data": "f0a2dc02"
+            },
+            {
+                "data": "395e2000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "fcd1d804"
+            },
+            {
+                "data": "2659e07b"
+            },
+            {
+                "data": "8002803e"
+            },
+            {
+                "data": "718e1c40"
+            },
+            {
+                "data": "20000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "000000bd"
+            },
+            {
+                "data": "000000ff"
+            },
+            {
+                "data": "00050000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            }
+        ]
+    },
+    "ulDumper": {
+        "app": "UL Dumper 1.1",
+        "localTime": "2026-12-20 16:25:01 GMT+01:00",
+        "note": "After Portello M5 top up",
+        "counters": [
+            null,
+            null,
+            null
+        ],
+        "tearingFlags": [
+            null,
+            null,
+            null
+        ],
+        "signature": null,
+        "errors": [
+            "GET_VERSION not supported (not an EV1?)"
+        ]
+    }
+}

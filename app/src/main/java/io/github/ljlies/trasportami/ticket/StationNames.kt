@@ -13,13 +13,14 @@ enum class CodeKind(val prefix: String) {
     TAP("tap"),
 
     /**
-     * Machine or sale point where a product was loaded. The 16-bit code reads as station (first
-     * three hex digits) and machine (last digit): 0x3950 and 0x3956 are both at Tre Torri. Names
-     * belong to the station.
+     * Machine where a product was loaded: a 16-bit number. Machines seem to be numbered in
+     * sequence along a line rather than by station: 0x3950 and 0x3956 are at Tre Torri, 0x395e
+     * at Portello, so the first three hex digits don't name the station. Names are kept per
+     * machine.
      */
     SALE("sale");
 
-    fun key(code: Int) = if (this == SALE) "$prefix:${code ushr 4}" else "$prefix:$code"
+    fun key(code: Int) = "$prefix:$code"
 }
 
 /**
@@ -27,11 +28,35 @@ enum class CodeKind(val prefix: String) {
  * contributions) and the user's own.
  */
 class StationNames(private val known: Map<String, String>, private val user: Map<String, String>) {
-    fun name(kind: CodeKind, code: Int): String? = user[kind.key(code)] ?: known[kind.key(code)]
+    fun name(kind: CodeKind, code: Int): String? =
+        user[kind.key(code)] ?: known[kind.key(code)] ?: if (kind == CodeKind.SALE) saleBetween(code) ?: legacyUserSale(code) else null
 
-    fun isKnown(kind: CodeKind, code: Int): Boolean = known.containsKey(kind.key(code)) || user.containsKey(kind.key(code))
+    fun isKnown(kind: CodeKind, code: Int): Boolean = name(kind, code) != null
+
+    /**
+     * A machine not named yet but numbered between two machines of the same station (0x3953
+     * between Tre Torri's 0x3950 and 0x3956) is at that station too, if machines are numbered
+     * in sequence. Between two stations it could be either, so it stays unknown.
+     */
+    private fun saleBetween(code: Int): String? {
+        val sale = (known + user).mapNotNull { (k, v) ->
+            k.removePrefix("sale:").takeIf { it != k }?.toIntOrNull()?.takeIf { it >= LEGACY_SALE_LIMIT }?.let { it to v }
+        }.toMap()
+        val below = sale.keys.filter { it < code }.maxOrNull() ?: return null
+        val above = sale.keys.filter { it > code }.minOrNull() ?: return null
+        return sale[below]?.takeIf { it == sale[above] }
+    }
+
+    /**
+     * Names the user gave in earlier versions were stored by the first three hex digits
+     * (keys below 0x1000; real machine numbers are all above it).
+     */
+    private fun legacyUserSale(code: Int): String? = user["sale:${code ushr 4}"]
 
     companion object {
+        /** Sale point keys below this are station prefixes from earlier versions (code >> 4). */
+        const val LEGACY_SALE_LIMIT = 0x1000
+
         fun parseKnown(json: String): Map<String, String> {
             val o = JSONObject(json)
             val out = mutableMapOf<String, String>()
@@ -40,8 +65,7 @@ class StationNames(private val known: Map<String, String>, private val user: Map
                 for (k in section.keys()) {
                     if (k.startsWith("_")) continue
                     val code = if (k.startsWith("0x")) k.substring(2).toInt(16) else k.toInt()
-                    // Sale points are listed by station (three hex digits)
-                    out[if (kind == CodeKind.SALE) "${kind.prefix}:$code" else kind.key(code)] = section.getString(k)
+                    out[kind.key(code)] = section.getString(k)
                 }
             }
             return out
