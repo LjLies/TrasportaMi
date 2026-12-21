@@ -1,0 +1,2 @@
+• Tickets: the machine where rides were loaded is recognised by its own number, so a top-up at Portello no longer shows as Tre Torri
+• Bus and tram rides: the journey's start time is read correctly, so the validity no longer ends too early

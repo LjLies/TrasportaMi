@@ -1,5 +1,3 @@
 • La diagnostica può condividere tutte le scansioni dei biglietti, grezze, anche ciò che l'app non mostra ancora: aiuta a capire come i biglietti registrano le corse su bus e tram
 • A scelta con il luogo di ogni scansione (per quanto il telefono lo sapesse già)
 • Le scansioni conservano anche firma e versione del chip, e ne vengono tenute di più
-• Biglietti: la macchinetta dove sono state caricate le corse è riconosciuta dal suo numero, quindi una ricarica a Portello non appare più come Tre Torri
-• Corse su bus e tram: l'ora d'inizio del viaggio è letta correttamente, quindi la validità non finisce più troppo presto

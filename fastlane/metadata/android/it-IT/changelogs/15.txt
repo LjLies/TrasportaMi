@@ -1,0 +1,2 @@
+• Biglietti: la macchinetta dove sono state caricate le corse è riconosciuta dal suo numero, quindi una ricarica a Portello non appare più come Tre Torri
+• Corse su bus e tram: l'ora d'inizio del viaggio è letta correttamente, quindi la validità non finisce più troppo presto
