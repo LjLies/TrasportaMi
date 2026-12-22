@@ -1,3 +1,4 @@
 • La diagnostica può condividere tutte le scansioni dei biglietti, grezze, anche ciò che l'app non mostra ancora: aiuta a capire come i biglietti registrano le corse su bus e tram
 • A scelta con il luogo di ogni scansione (per quanto il telefono lo sapesse già)
 • Le scansioni conservano anche firma e versione del chip, e ne vengono tenute di più
+• Le convalide su bus e tram mostrano la linea e il numero della vettura
