@@ -1,0 +1,6 @@
+Prima versione stabile
+• Le convalide su bus e tram mostrano la linea e il numero della vettura, anche dopo un cambio
+• Corse su bus e tram: l'ora d'inizio è letta correttamente, quindi la validità non finisce più troppo presto
+• La stazione dove sono state caricate le corse è riconosciuta con più precisione
+• Orari ATM e Trenord aggiornati
+• Corretto un arresto anomalo su Android da 8 a 10 quando la posizione è disattivata
