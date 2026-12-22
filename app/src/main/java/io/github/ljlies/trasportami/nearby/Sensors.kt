@@ -11,12 +11,12 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
 import android.view.Surface
 import android.view.WindowManager
+import androidx.core.location.LocationListenerCompat
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -53,7 +53,9 @@ object Locations {
     fun updates(context: Context, intervalMs: Long = 3_000, minMetres: Float = 5f): Flow<Location> = callbackFlow {
         val lm = context.getSystemService(LocationManager::class.java)
         var best: Location? = null
-        val listener = LocationListener { loc -> if (better(loc, best)) { best = loc; trySend(loc) } }
+        // Not the platform's LocationListener: before Android 11 its other methods have no default
+        // body, so a lambda would crash when the system reports a provider switched off or on
+        val listener = LocationListenerCompat { loc -> if (better(loc, best)) { best = loc; trySend(loc) } }
         val providers = buildList {
             if (Build.VERSION.SDK_INT >= 31 && lm.allProviders.contains(LocationManager.FUSED_PROVIDER)) add(LocationManager.FUSED_PROVIDER)
             add(LocationManager.GPS_PROVIDER)
