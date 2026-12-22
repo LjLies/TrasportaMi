@@ -387,4 +387,6 @@
     <string name="line_direction_unknown">The next stop shows once you\'re moving along the line</string>
     <string name="settings_next_stop">Next stop after a scan</string>
     <string name="settings_next_stop_desc">When you read a ticket just validated on a bus or tram: the stops in a notification, until you leave the line. Needs the precise location</string>
+    <string name="channel_next_stop">Next stop</string>
+    <string name="channel_next_stop_desc">The next stop of the line you\'re on: pops up, without a sound, each time it changes</string>
 </resources>
