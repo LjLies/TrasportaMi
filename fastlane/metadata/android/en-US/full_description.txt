@@ -4,7 +4,7 @@
 <li>Sorted by distance, or by the first departure you can still reach on foot at your walking pace.</li>
 <li>Live waiting times for buses and trams, live departures and delays for trains (including Trenord and Ferrovienord), and average waits from the official timetables for the metro.</li>
 <li>Metro status at a glance, with a mark on nearby stations when their line isn't running normally, and ATM's service notices on the lines they concern.</li>
-<li>Search any stop or station by name.</li>
+<li>Search by stop, station or line, and see a bus, tram or metro line's stops in order.</li>
 <li>Follow a departure in a notification with a countdown and the distance left; it closes by itself when you reach the stop.</li>
 </ul>
 

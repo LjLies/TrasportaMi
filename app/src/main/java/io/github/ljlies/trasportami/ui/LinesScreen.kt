@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -185,7 +186,7 @@ class LinesViewModel(app: Application) : AndroidViewModel(app) {
 }
 
 @Composable
-fun LinesScreen(vm: LinesViewModel, onSettings: () -> Unit, insets: WindowInsets) {
+fun LinesScreen(vm: LinesViewModel, onSettings: () -> Unit, insets: WindowInsets, onLine: (Line) -> Unit = {}) {
     val state by vm.state.collectAsState()
     // Fresh while on screen: the board changes by the minute
     // (only while seen: not with the app in the background or the screen off)
@@ -204,11 +205,11 @@ fun LinesScreen(vm: LinesViewModel, onSettings: () -> Unit, insets: WindowInsets
         state, insets, onSettings, vm::query,
         onStar = { line, on -> vm.setStarred(line.short, on) },
         onPick = { line ->
-            // Tapping a search result stars it and goes back to the list
+            // A train line has no stops to show: tapping it stars it and goes back to the list
             if (line.short !in state.starredNow) vm.setStarred(line.short, true)
             vm.query(null)
         },
-        onStopWatching = vm::stopWatching,
+        onStopWatching = vm::stopWatching, onLine = onLine,
     )
 }
 
@@ -222,6 +223,8 @@ fun LinesContent(
     onStar: (Line, Boolean) -> Unit = { _, _ -> },
     onPick: (Line) -> Unit = {},
     onStopWatching: () -> Unit = {},
+    /** Opens the line's stops (not for trains). */
+    onLine: (Line) -> Unit = {},
 ) {
     val searching = state.query != null
     val starred = state.starredNow
@@ -279,7 +282,7 @@ fun LinesContent(
         ) {
             if (searching) {
                 items(state.results, key = { "r" + it.short }) { line ->
-                    SoftCard(Modifier.clickable { onPick(line) }) { LineHeader(line, state, line.short in starred, onStar) }
+                    SoftCard(Modifier.clickable { if (line.mode == Mode.TRAIN) onPick(line) else onLine(line) }) { LineHeader(line, state, line.short in starred, onStar) }
                 }
                 return@LazyColumn
             }
@@ -293,7 +296,7 @@ fun LinesContent(
                         ),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
-                    for (line in state.watched) LineNews(line, state, line.short in starred, onStar)
+                    for (line in state.watched) LineNews(line, state, line.short in starred, onStar, onLine)
                     FilledTonalButton(onClick = onStopWatching) { Text(stringResource(R.string.settings_watching_stop)) }
                 }
             }
@@ -321,7 +324,7 @@ fun LinesContent(
                         Text(stringResource(label), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
                     }
                 }
-                items(group, key = { "s" + it.short }) { line -> SoftCard { LineNews(line, state, line.short in starred, onStar) } }
+                items(group, key = { "s" + it.short }) { line -> SoftCard { LineNews(line, state, line.short in starred, onStar, onLine) } }
             }
         }
     }
@@ -342,8 +345,11 @@ private fun kindOf(line: Line): Int = when {
 
 /** A line's pill, route, metro status if it isn't running normally, and its star. */
 @Composable
-private fun LineHeader(line: Line, state: LinesState, starred: Boolean, onStar: (Line, Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+private fun LineHeader(line: Line, state: LinesState, starred: Boolean, onStar: (Line, Boolean) -> Unit, onLine: ((Line) -> Unit)? = null) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().then(if (onLine != null && line.mode != Mode.TRAIN) Modifier.clickable { onLine(line) } else Modifier),
+    ) {
         LineBadge(line)
         Spacer(Modifier.width(10.dp))
         Text(
@@ -358,6 +364,10 @@ private fun LineHeader(line: Line, state: LinesState, starred: Boolean, onStar: 
             Spacer(Modifier.width(6.dp))
             StatusPill(it.severity, trainStatusText(it))
         }
+        if (line.mode != Mode.TRAIN) Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.line_stops),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         IconButton(onClick = { onStar(line, !starred) }) {
             Icon(
                 if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
@@ -370,9 +380,9 @@ private fun LineHeader(line: Line, state: LinesState, starred: Boolean, onStar: 
 
 /** A line with its news: the board's notices, then the articles about it, unfolding in place. */
 @Composable
-private fun LineNews(line: Line, state: LinesState, starred: Boolean, onStar: (Line, Boolean) -> Unit) {
+private fun LineNews(line: Line, state: LinesState, starred: Boolean, onStar: (Line, Boolean) -> Unit, onLine: (Line) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        LineHeader(line, state, starred, onStar)
+        LineHeader(line, state, starred, onStar, onLine)
         if (line.mode == Mode.TRAIN) {
             // Trenord's news for the line, wherever the trouble is
             val news = state.trenord?.forLine(line.short).orEmpty()

@@ -1,5 +1,6 @@
 • Biglietti: le stazioni di ricarica sono riconosciute con più precisione; la validità su bus e tram non finisce più troppo presto
 • Nuovo «Scendo qui» per bus e tram: un suono passata la fermata prima della tua, e le fermate che mancano
 • Letto un biglietto convalidato su bus o tram, una notifica dice la prossima fermata
+• La ricerca trova anche le linee, da sole o con una fermata («14 cantore»), e le loro fermate
 • «Segui» ora si chiama «Salgo qui»
 • Orari aggiornati

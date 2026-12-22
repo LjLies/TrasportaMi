@@ -1,5 +1,6 @@
 • Tickets: loading stations are recognised more accurately; bus and tram validity no longer ends too early
 • New “Get off here” on buses and trams: a chime once you're past the stop before yours, and the stops left
 • After reading a ticket validated on a bus or tram, a notification says the next stop
+• Search finds lines too, alone or with a stop (“14 cantore”), and shows their stops in order
 • “Follow” is now “Get on here”
 • Updated timetables

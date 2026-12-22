@@ -228,6 +228,35 @@ class ScreenshotTest {
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
     }
 
+    /** The stops of a tram, with one unfolded: just looked up, or while riding it. */
+    private fun lineStops(file: String, aboard: Boolean, dark: Boolean = false) {
+        val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
+        val stops = db.directionsOf("14").first().stops
+        val here = db.stop(stops[5])!!
+        val request = io.github.ljlies.trasportami.ui.LineRequest("14", if (aboard) here.id else null, if (aboard) stops.last() else null, aboard)
+        val view = io.github.ljlies.trasportami.ui.lineView(db, request, here.lat, here.lon)
+        shoot(file, dark) {
+            io.github.ljlies.trasportami.ui.LineContent(request, view, true, initiallyOpen = stops[9])
+        }
+    }
+
+    @Test fun lineStops() = lineStops("21-line-stops", false)
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi") fun lineStopsAboard() = lineStops("21b-line-stops-aboard-it", true, dark = true)
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi") fun lineSearch() = shoot("22-line-search-it") {
+        val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
+        val now = java.time.ZonedDateTime.of(2027, 1, 20, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
+        val found = db.find("14 cantore", 45.4642, 9.19)
+        val views = found.stops.map { s ->
+            val only = found.servedBy[s.id]
+            val rows = io.github.ljlies.trasportami.nearby.Departures.rows(s, db.linesAt(s), now).filter { only == null || it.line.short in only }
+            io.github.ljlies.trasportami.nearby.StopView(s, 900.0, 0.0, 14.0, rows, io.github.ljlies.trasportami.nearby.Live.NONE)
+        }
+        io.github.ljlies.trasportami.ui.NearbyScaffold(
+            io.github.ljlies.trasportami.nearby.NearbyState(stops = views, query = "14 cantore", lines = found.lines, updatedAt = 1), true, null,
+            androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+    }
+
     @Test fun nearbyClosest() = nearby("12-nearby", false)
 
     @Test fun nearbyExpanded() {

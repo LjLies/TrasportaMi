@@ -71,7 +71,11 @@ towards each one:
 - or **by the earliest departure you can still reach on foot**: the stops within a quarter of an
   hour's walk (straight-line distance with a detour allowance, at your walking pace; no routing),
   each ranked by its first departure you'd make in time;
-- **search** for a stop or station by name;
+- **search** for a stop or station by name, for a line ("14"), or for a stop on a line
+  ("14 cantore"), which shows only that line there;
+- **a line's stops** in order, in either direction: tap the line in the search or in My lines, or
+  **stops** under an unfolded line. Tap a stop for its waits or, on buses and trams, to **get off
+  here**. **I'm on this line** follows it before you've chosen a stop;
 - **metro trouble**, as on ATM's website, at the top of the list only when a line isn't running
   normally (with ATM's message), and on the nearby stations of that line, whose average wait is
   doubled while it's slowed;
@@ -89,16 +93,16 @@ towards each one:
   follow that departure (**get on here**) in an ongoing notification with a countdown and the
   distance left, with a sound if, at your walking pace, it would now leave before you reach the
   stop (it's early, or you're slower than planned), closing by itself when you reach the stop (both optional);
-- on a bus or tram, **get off here** (unfold the line at the stop you're going to): a chime once
+- on a bus or tram, **get off here** (on the stop you're going to, in the line's list of stops or with the line unfolded there): a chime once
   you're past the stop before it, also with the screen off, and the stops left in a notification.
   After **get on here** on the same line, there's one notification for both: the departure, then
   the ride once you're aboard. It closes by itself shortly after your stop. It needs the precise location, and uses GPS only when the stop could be near. Without a position it goes by the timetable, and says
   so. It's new and little tested: keep an eye on the stops. A diverted line can mislead it;
 - after you read a ticket just validated on a bus or tram, a notification says the next stop,
-  once you've moved enough to tell the direction. Tap it to open that stop. It ends some minutes
+  once you've moved enough to tell the direction. Tap it to pick the stop to get off at. It ends some minutes
   after you've left the line, or from **stop**; Settings can switch it off.
 
-**My lines**: star a line (bus, tram, metro or train) to keep its news together, and get it in
+**My lines**: star a line (bus, tram, metro or train), from its details or the search, to keep its news together, and get it in
 the background whatever the news settings. Its menu also opens ATM's whole notice board and all of
 Trenord's news.
 
