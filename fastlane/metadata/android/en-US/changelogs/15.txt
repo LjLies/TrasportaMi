@@ -1,5 +1,5 @@
 • Tickets: the station where rides were loaded is now recognised more accurately
 • Bus and tram rides: the journey's start time is read correctly, so the validity no longer ends too early
-• New “Get off here” on buses and trams: a chime once you're past the stop before yours. Unfold the line at the stop you're going to
+• New “Get off here” on buses and trams: a chime once you're past the stop before yours, and the stops left. Unfold the line at the stop you're going to
 • “Follow” is now “Get on here”
 • Updated timetables

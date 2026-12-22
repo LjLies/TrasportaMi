@@ -184,8 +184,8 @@
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
     <string name="track_distance">%1$d m, %2$d min on foot</string>
     <string name="track_stop">Stop</string>
-    <string name="channel_tracking">Departure you\'re following</string>
-    <string name="channel_tracking_desc">The departure you chose to follow, while you walk to the stop</string>
+    <string name="channel_tracking">Departure or ride you\'re following</string>
+    <string name="channel_tracking_desc">The departure you chose to follow until you\'re aboard, and the stop you\'re riding to</string>
     <string name="live_notice_title">Live waiting times</string>
     <string name="live_notice_body">Nearby stops come with waiting times: live ones for buses, trams and trains where available, otherwise averages worked out from the official timetables.</string>
     <string name="live_notice_ok">Understood</string>
@@ -361,8 +361,7 @@
     <string name="ride_started">You\'ll be alerted before %1$s, on line %2$s</string>
     <string name="ride_needs_precise">This needs the precise location: with an approximate one, the app can\'t tell which stop you\'re at</string>
     <string name="line_ends_here">Last stop</string>
-    <string name="ride_title">%1$s: get off at %2$s</string>
-    <string name="ride_distance">%1$s to go</string>
+    <string name="ride_title">Line %1$s: get off at %2$s</string>
     <string name="ride_locating">Finding where you are…</string>
     <string name="ride_estimating">No position right now: the alert will go by the timetable</string>
     <string name="ride_lost">No position: keep an eye on the stops yourself</string>
@@ -370,11 +369,16 @@
     <string name="alight_title">Next stop: %1$s</string>
     <string name="alight_text">Get off line %1$s at the next stop</string>
     <string name="alight_text_estimated">Estimated from the timetable: check which stop you\'re at</string>
-    <string name="channel_ride">Stop to get off at</string>
-    <string name="channel_ride_desc">The stop you\'re riding to, until you\'re almost there</string>
     <string name="channel_alight">Get off at the next stop</string>
     <string name="channel_alight_desc">A chime once you\'re past the stop before yours</string>
     <string name="channel_alight_alarm">Get off at the next stop (as an alarm)</string>
     <string name="settings_alight">Get-off alert even when silenced</string>
     <string name="settings_alight_desc">“Get off here” rings like an alarm, also with the phone on silent</string>
+    <plurals name="ride_stops_left">
+        <item quantity="one">%1$d stop left: %2$s</item>
+        <item quantity="other">%1$d stops left: %2$s</item>
+    </plurals>
+    <string name="ride_next">next: %1$s</string>
+    <string name="track_then_alight">Then get off at %1$s</string>
+    <string name="line_name">Line %1$s</string>
 </resources>

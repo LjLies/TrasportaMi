@@ -21,7 +21,7 @@ class App : Application() {
         fun createChannels(context: android.content.Context) {
             Reminders.createChannels(context)
             io.github.ljlies.trasportami.nearby.TrackingService.createChannel(context)
-            io.github.ljlies.trasportami.nearby.RideService.createChannels(context)
+            io.github.ljlies.trasportami.nearby.RideFollower.createChannels(context)
             io.github.ljlies.trasportami.news.NewsJob.createChannels(context)
         }
     }

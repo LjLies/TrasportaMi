@@ -1,5 +1,5 @@
 • Biglietti: la stazione dove sono state caricate le corse ora è riconosciuta con più precisione
 • Corse su bus e tram: l'ora d'inizio del viaggio è letta correttamente, quindi la validità non finisce più troppo presto
-• Nuovo «Scendo qui» per bus e tram: un suono quando hai passato la fermata prima della tua. Apri la linea alla fermata a cui vai
+• Nuovo «Scendo qui» per bus e tram: un suono quando hai passato la fermata prima della tua, e le fermate che mancano. Apri la linea alla fermata a cui vai
 • «Segui» ora si chiama «Salgo qui»
 • Orari aggiornati

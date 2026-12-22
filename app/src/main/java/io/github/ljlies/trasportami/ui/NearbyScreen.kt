@@ -97,7 +97,6 @@ import io.github.ljlies.trasportami.nearby.Live
 import io.github.ljlies.trasportami.nearby.NearbyState
 import io.github.ljlies.trasportami.nearby.NearbyViewModel
 import io.github.ljlies.trasportami.nearby.Ride
-import io.github.ljlies.trasportami.nearby.RideService
 import io.github.ljlies.trasportami.nearby.StopView
 import io.github.ljlies.trasportami.nearby.Tracked
 import io.github.ljlies.trasportami.nearby.TrackingService
@@ -151,7 +150,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
         // Follow anyway: without the permission the departure is still tracked, just quietly
         pendingFollow?.let { t -> TrackingService.start(context, t) }
         pendingFollow = null
-        pendingRide?.let { r -> RideService.start(context, r) }
+        pendingRide?.let { r -> TrackingService.start(context, r) }
         pendingRide = null
     }
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -175,7 +174,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
         ) {
             pendingRide = r
             notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else RideService.start(context, r)
+        } else TrackingService.start(context, r)
     }
     val listState = rememberLazyListState()
     LaunchedEffect(listState) {
