@@ -404,4 +404,6 @@
     <string name="line_near_you">Vicino a te</string>
     <string name="line_open_stop">Attese a questa fermata</string>
     <string name="search_none_on_line">Nessuna fermata con quel nome su questa linea.</string>
+    <string name="channel_next_stop">Prossima fermata</string>
+    <string name="channel_next_stop_desc">La prossima fermata della linea su cui sei: compare in alto, senza suono, ogni volta che cambia</string>
 </resources>

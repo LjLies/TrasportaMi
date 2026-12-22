@@ -6,6 +6,8 @@ package io.github.ljlies.trasportami.nearby
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -50,6 +52,10 @@ class LineFollower(
     private var provider: String? = null
     private var shown = "" to ""
     private var closed = false
+
+    /** It has popped up at the start, and for these stops: the last two, as a position can waver between them. */
+    private var popped = false
+    private val told = ArrayDeque<Long>()
     private val endsAt = SystemClock.elapsedRealtime() + MAX_MS
 
     private val listener = object : LocationListenerCompat {
@@ -149,11 +155,21 @@ class LineFollower(
             listOfNotNull(line, pattern.headsign.takeIf { it.isNotEmpty() }?.let { service.getString(R.string.line_towards, it) }, w.distance?.let { metres(it) }).joinToString(" · ")
     }
 
-    /** The ongoing one, with [stop] to end it. A tap leads to choosing where to get off. */
-    fun notification(channel: String, stop: PendingIntent): Notification {
+    /**
+     * The ongoing one, with [stop] to end it. A tap leads to choosing where to get off. It pops up,
+     * without a sound, at the start and for each new stop; in between it changes quietly.
+     */
+    fun notification(stop: PendingIntent): Notification {
         shown = texts()
+        val next = nextStop?.id
+        val popUp = !popped || next != null && next !in told
+        popped = true
+        if (next != null && next !in told) {
+            told.addLast(next)
+            if (told.size > 2) told.removeFirst()
+        }
         val last = watch?.next?.let { patterns[it.first].stops.last() }
-        return NotificationCompat.Builder(service, channel)
+        return NotificationCompat.Builder(service, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(service, R.color.notification))
             .setContentTitle(shown.first)
@@ -161,8 +177,8 @@ class LineFollower(
             .setStyle(NotificationCompat.BigTextStyle().bigText(shown.second))
             .setShowWhen(false)
             .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
+            .setOnlyAlertOnce(!popUp)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setContentIntent(TrackingService.openLine(service, aboard.line, nextStop?.id, last))
             .addAction(0, service.getString(R.string.track_stop), stop)
@@ -170,6 +186,18 @@ class LineFollower(
     }
 
     companion object {
+        private const val CHANNEL = "next_stop"
+
+        /** Its own channel, so that the system's settings can keep it from popping up. */
+        fun createChannel(context: Context) = context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, context.getString(R.string.channel_next_stop), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = context.getString(R.string.channel_next_stop_desc)
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            },
+        )
+
         private const val EVERY_MS = 10_000L
 
         /** Forgotten, it ends by itself. */

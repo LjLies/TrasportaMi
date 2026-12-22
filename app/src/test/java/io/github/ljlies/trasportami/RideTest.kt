@@ -315,6 +315,7 @@ class RideTest {
         service.onStartCommand(ride(target), 0, 2)
         settle()
         assertTrue(ongoing(), ongoing().startsWith("Line $line → Somewhere") && ongoing().contains("get off at ${target.name}"))
+        assertEquals("at the stop to get on", line, TrackingService.riding.value)
         for (i in 0..20) at(2, 3, i / 20.0, 8f)
         for (i in 0..10) at(3, 4, i / 20.0, 8f)
         assertTrue(ongoing(), ongoing().startsWith("6 stops left: ${target.name} | Line $line"))

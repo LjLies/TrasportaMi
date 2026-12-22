@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -98,6 +99,7 @@ class TrackingService : Service() {
         val t = intent?.let { fromIntent(it) }
         val a = intent?.let { aboardFrom(it) }
         createChannel(this)
+        LineFollower.createChannel(this)
         when {
             t != null -> {
                 // Same line as the ride under way or planned: this is where it starts, if it's on the way there
@@ -147,10 +149,13 @@ class TrackingService : Service() {
 
     private fun hasLocation() = granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
 
-    private fun foreground() = ServiceCompat.startForeground(
-        this, NOTIFICATION_ID, notification(),
-        if (hasLocation() && Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
-    )
+    private fun foreground() {
+        publish()
+        ServiceCompat.startForeground(
+            this, NOTIFICATION_ID, notification(),
+            if (hasLocation() && Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
+        )
+    }
 
     private fun dropLine() {
         line?.close()
@@ -328,7 +333,15 @@ class TrackingService : Service() {
         }
     }
 
+    /** The line the user is on, or at the stop to get on. */
+    private fun publish() {
+        val t = tracked
+        _riding.value = line?.aboard?.line ?: ride?.takeIf { t == null || it.aboard }?.ride?.line
+            ?: t?.takeIf { wasAtStop && !it.isTrain }?.line
+    }
+
     private fun update() {
+        publish()
         val n = notification()
         try {
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, n)
@@ -338,7 +351,7 @@ class TrackingService : Service() {
 
     private fun notification(): Notification {
         val stop = stopIntent(this)
-        val t = tracked ?: return ride?.notification(CHANNEL, stop) ?: line!!.notification(CHANNEL, stop)
+        val t = tracked ?: return ride?.notification(CHANNEL, stop) ?: line!!.notification(stop)
         val past = !t.departure.isAfter(Instant.now())
         val time = if (past) getString(R.string.track_now)
         else DateTimeFormatter.ofPattern("HH:mm").format(t.departure.atZone(ZoneId.systemDefault()))
@@ -370,6 +383,7 @@ class TrackingService : Service() {
     }
 
     override fun onDestroy() {
+        _riding.value = null
         dropRide()
         dropLine()
         scope.cancel()
@@ -377,6 +391,11 @@ class TrackingService : Service() {
     }
 
     companion object {
+        private val _riding = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+        /** The number of the bus or tram line the user is on, or has reached the stop of to get on; null otherwise. */
+        val riding: kotlinx.coroutines.flow.StateFlow<String?> = _riding.asStateFlow()
+
         /**
          * How long a followed line's news is watched after its departure: the ride itself (most
          * rides on one line in Milan take well under 45 minutes), until another line is followed

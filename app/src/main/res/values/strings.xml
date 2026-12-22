@@ -399,4 +399,6 @@
     <string name="line_near_you">Near you</string>
     <string name="line_open_stop">Waits at this stop</string>
     <string name="search_none_on_line">No stop by that name on this line.</string>
+    <string name="channel_next_stop">Next stop</string>
+    <string name="channel_next_stop_desc">The next stop of the line you\'re on: pops up, without a sound, each time it changes</string>
 </resources>

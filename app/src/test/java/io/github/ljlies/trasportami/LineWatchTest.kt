@@ -155,6 +155,10 @@ class LineWatchTest {
         val controller = Robolectric.buildService(TrackingService::class.java, aboard(short, now)).create().startCommand(0, 1)
         settle()
         assertEquals("Line $short", title())
+        assertEquals(short, TrackingService.riding.value)
+        val quiet = { nm.getNotification(3).flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE != 0 }
+        val popUps = mutableListOf<String?>()
+        var seen = nm.getNotification(3)
         for (i in 4..5) for (f in 0..9) {
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(11))
             lm.simulateLocation(Location(LocationManager.NETWORK_PROVIDER).apply {
@@ -164,7 +168,14 @@ class LineWatchTest {
                 time = System.currentTimeMillis(); elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
             })
             shadowOf(Looper.getMainLooper()).idle()
+            if (nm.getNotification(3) !== seen && !quiet()) popUps += title()
+            seen = nm.getNotification(3)
         }
+        // Without a sound, once for each stop
+        assertEquals(listOf("Next stop: ${stops[5].name}", "Next stop: ${stops[6].name}"), popUps)
+        val channel = app.getSystemService(android.app.NotificationManager::class.java).getNotificationChannel(nm.getNotification(3).channelId)
+        assertEquals(android.app.NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertNull(channel.sound)
         assertEquals("Next stop: ${stops[6].name}", title())
         assertTrue(lm.getLocationRequests(LocationManager.GPS_PROVIDER).isEmpty())
         val opens = shadowOf(nm.getNotification(3).contentIntent).savedIntent
@@ -180,7 +191,9 @@ class LineWatchTest {
         controller.get().onStartCommand(aboard("other", now - 60_000), 0, 4)
         settle()
         assertTrue(title()!!, title()!!.contains(target.name))
+        assertEquals(short, TrackingService.riding.value)
         controller.destroy()
+        assertNull(TrackingService.riding.value)
         assertTrue(lm.getLocationRequests(LocationManager.NETWORK_PROVIDER).isEmpty())
     }
 }

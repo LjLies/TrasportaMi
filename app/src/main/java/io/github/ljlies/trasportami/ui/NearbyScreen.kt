@@ -163,6 +163,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
         } else TrackingService.start(context, t)
     }
     val rides = rememberRideActions()
+    val riding by TrackingService.riding.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     LaunchedEffect(listState) {
         // Only cards that stay on screen for a moment get live data: a quick fling fetches nothing
@@ -195,7 +196,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
             ))
         },
         onAlight = { stop, line -> rides.alight(Ride(stop.stop.id, stop.stop.name, line.short)) },
-        onQuery = vm::search, listState = listState, onHold = { vm.hold(it) }, onLine = onLine,
+        onQuery = vm::search, listState = listState, onHold = { vm.hold(it) }, onLine = onLine, riding = riding,
     )
 
 }
