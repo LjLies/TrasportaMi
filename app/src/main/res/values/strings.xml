@@ -392,7 +392,8 @@
     <string name="line_pick_stop">Tap the stop you\'re going to, to be alerted before it.</string>
     <string name="line_aboard">I\'m on this line</string>
     <string name="line_aboard_started">You\'ll see the next stops of line %1$s in the notifications</string>
-    <string name="line_towards_via">towards %1$s via %2$s</string>
+    <string name="line_direction_via">%1$s via %2$s</string>
+    <string name="line_directions">Towards</string>
     <string name="line_next_here">Next stop</string>
     <string name="line_from_here">From here</string>
     <string name="line_near_you">Near you</string>

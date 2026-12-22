@@ -27,15 +27,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -204,23 +203,22 @@ fun LineContent(
             list.scrollToItem(if (at == null) 0 else maxOf(0, at - 1))
         }
         Column(Modifier.padding(padding).fillMaxSize()) {
-            val chip: @Composable (Int) -> Unit = { i ->
-                val d = view.directions[i]
-                val via = d.via(view.directions)
-                FilterChip(chosen == i, { chosen = i }, {
-                    Text(
-                        if (via != null) stringResource(R.string.line_towards_via, d.headsign, via)
-                        else stringResource(R.string.line_towards, d.headsign),
-                    )
-                })
-            }
-            // Usually two; a line with many branches has them on one row, to leave room for the stops
-            if (view.directions.size <= 3) FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (i in view.directions.indices) chip(i)
-            } else LazyRow(
+            // On one row however many they are: usually two, but some lines have several branches
+            LazyRow(
                 state = rememberLazyListState(view.initial), contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) { items(view.directions.size) { chip(it) } }
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                item {
+                    Text(stringResource(R.string.line_directions), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                items(view.directions.size) { i ->
+                    val d = view.directions[i]
+                    val via = d.via(view.directions)
+                    FilterChip(chosen == i, { chosen = i }, {
+                        Text(if (via != null) stringResource(R.string.line_direction_via, d.headsign, via) else d.headsign)
+                    })
+                }
+            }
             // Metro rides can't be followed: nothing to pick
             if (surface) Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -230,7 +228,10 @@ fun LineContent(
                     stringResource(R.string.line_pick_stop), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (!request.aboard) OutlinedButton(onClick = onAboard, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                if (!request.aboard) TextButton(onClick = onAboard, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                    // The bell, as on the other buttons that start a notification
+                    Icon(Icons.Filled.NotificationsActive, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.line_aboard))
                 }
             }
@@ -281,10 +282,8 @@ private fun StopRow(
             )
             if (label != null) Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             if (open) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onAlight != null) FilledTonalButton(onClick = onAlight, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                    Text(stringResource(R.string.ride_start))
-                }
-                TextButton(onClick = onStop) { Text(stringResource(R.string.line_open_stop)) }
+                if (onAlight != null) NotifyButton(stringResource(R.string.ride_start), onAlight)
+                OpenButton(stringResource(R.string.line_open_stop), onStop)
             }
         }
     }

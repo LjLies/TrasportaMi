@@ -397,7 +397,8 @@
     <string name="line_pick_stop">Tocca la fermata a cui vai: ti avviso prima di arrivarci.</string>
     <string name="line_aboard">Sono su questa linea</string>
     <string name="line_aboard_started">Vedrai le prossime fermate della linea %1$s nelle notifiche</string>
-    <string name="line_towards_via">verso %1$s via %2$s</string>
+    <string name="line_direction_via">%1$s via %2$s</string>
+    <string name="line_directions">Verso</string>
     <string name="line_next_here">Prossima fermata</string>
     <string name="line_from_here">Da qui</string>
     <string name="line_near_you">Vicino a te</string>

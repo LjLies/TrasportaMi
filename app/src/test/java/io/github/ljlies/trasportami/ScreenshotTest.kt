@@ -229,11 +229,11 @@ class ScreenshotTest {
     }
 
     /** The stops of a tram, with one unfolded: just looked up, or while riding it. */
-    private fun lineStops(file: String, aboard: Boolean, dark: Boolean = false) {
+    private fun lineStops(file: String, aboard: Boolean, dark: Boolean = false, line: String = "14") {
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
-        val stops = db.directionsOf("14").first().stops
+        val stops = db.directionsOf(line).first().stops
         val here = db.stop(stops[5])!!
-        val request = io.github.ljlies.trasportami.ui.LineRequest("14", if (aboard) here.id else null, if (aboard) stops.last() else null, aboard)
+        val request = io.github.ljlies.trasportami.ui.LineRequest(line, if (aboard) here.id else null, if (aboard) stops.last() else null, aboard)
         val view = io.github.ljlies.trasportami.ui.lineView(db, request, here.lat, here.lon)
         shoot(file, dark) {
             io.github.ljlies.trasportami.ui.LineContent(request, view, true, initiallyOpen = stops[9])
@@ -241,6 +241,8 @@ class ScreenshotTest {
     }
 
     @Test fun lineStops() = lineStops("21-line-stops", false)
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi") fun lineStopsBranches() = lineStops("21c-line-stops-branches-it", false, line = "80")
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi") fun lineStopsTwo() = lineStops("21d-line-stops-two-it", false, line = "90")
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi") fun lineStopsAboard() = lineStops("21b-line-stops-aboard-it", true, dark = true)
 
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi") fun lineSearch() = shoot("22-line-search-it") {

@@ -435,7 +435,7 @@ private fun StopCard(
             LineBadge(l)
             Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.line_ends_here), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { onAlight(l) }) { Text(stringResource(R.string.ride_start)) }
+            NotifyButton(stringResource(R.string.ride_start)) { onAlight(l) }
         }
         if (s.rows.isEmpty() && (s.endingHere.isEmpty() || s.live == Live.LOADING)) Text(
             stringResource(if (s.live == Live.LOADING) R.string.loading else R.string.no_service_soon),
@@ -618,42 +618,34 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onAlight: (() -> 
     ) {
         val small = MaterialTheme.typography.bodySmall
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
-        r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
-            if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
-            else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
-        val trains = r.estimates.filter { it.kind == Kind.TRAIN }
-        for (t in trains.take(4)) {
-            val parts = listOfNotNull(
-                waitString(t),
-                t.platform?.let { stringResource(R.string.platform, it) },
-                t.train?.let { stringResource(R.string.train_number, it) },
-            )
-            Text(parts.joinToString(" · "), style = small, color = soft,
-                textDecoration = if (t.cancelled) TextDecoration.LineThrough else null)
-        }
-        r.headwayMin?.let { Text(stringResource(R.string.runs_every, it.roundToInt().coerceAtLeast(1)), style = small, color = soft) }
-        if (r.estimates.any { it.kind == Kind.AVERAGE && !it.noService } && r.estimates.none { it.kind == Kind.LIVE }) {
-            Text(stringResource(R.string.average_note), style = small, color = soft)
-        }
-        r.catchable(walkMin)?.takeIf { it.kind != Kind.AVERAGE }?.let { c ->
-            val spare = (c.inMinutes - walkMin).roundToInt()
-            Text(
-                if (spare <= 0) stringResource(R.string.leave_now)
-                else stringResource(R.string.leave_in, spare),
-                style = small, color = soft,
-            )
-        }
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = onFollow, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                Icon(Icons.Filled.NotificationsActive, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.track_start))
-            }
-            if (onAlight != null) androidx.compose.material3.OutlinedButton(onClick = onAlight, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                Text(stringResource(R.string.ride_start))
-            }
-            if (onStops != null) TextButton(onClick = onStops, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-                Text(stringResource(R.string.line_stops))
+        // The star in the corner, where it stays whatever else there is
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
+                    if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
+                    else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
+                val trains = r.estimates.filter { it.kind == Kind.TRAIN }
+                for (t in trains.take(4)) {
+                    val parts = listOfNotNull(
+                        waitString(t),
+                        t.platform?.let { stringResource(R.string.platform, it) },
+                        t.train?.let { stringResource(R.string.train_number, it) },
+                    )
+                    Text(parts.joinToString(" · "), style = small, color = soft,
+                        textDecoration = if (t.cancelled) TextDecoration.LineThrough else null)
+                }
+                r.headwayMin?.let { Text(stringResource(R.string.runs_every, it.roundToInt().coerceAtLeast(1)), style = small, color = soft) }
+                if (r.estimates.any { it.kind == Kind.AVERAGE && !it.noService } && r.estimates.none { it.kind == Kind.LIVE }) {
+                    Text(stringResource(R.string.average_note), style = small, color = soft)
+                }
+                r.catchable(walkMin)?.takeIf { it.kind != Kind.AVERAGE }?.let { c ->
+                    val spare = (c.inMinutes - walkMin).roundToInt()
+                    Text(
+                        if (spare <= 0) stringResource(R.string.leave_now)
+                        else stringResource(R.string.leave_in, spare),
+                        style = small, color = soft,
+                    )
+                }
             }
             // Starred lines get their news at the regular pace, whatever the news setting
             if (r.line.mode != Mode.TRAIN || io.github.ljlies.trasportami.realtime.TrenordNews.isLine(r.line.short)) {
@@ -674,6 +666,12 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onAlight: (() -> 
                 }
             }
         }
+        // What to be notified of
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NotifyButton(stringResource(R.string.track_start), onFollow)
+            if (onAlight != null) NotifyButton(stringResource(R.string.ride_start), onAlight)
+        }
+        if (onStops != null) OpenButton(stringResource(R.string.line_stops), onStops)
     }
 }
 
