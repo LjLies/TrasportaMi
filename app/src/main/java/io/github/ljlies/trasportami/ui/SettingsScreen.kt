@@ -61,6 +61,7 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
     var live by remember { mutableStateOf(s.liveTimes) }
     var arrival by remember { mutableStateOf(s.dismissOnArrival) }
     var hurry by remember { mutableStateOf(s.hurrySound) }
+    var alightAlarm by remember { mutableStateOf(s.alightAlarm) }
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings), onBack) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
@@ -82,6 +83,9 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
             }
             SwitchRow(stringResource(R.string.settings_arrival), stringResource(R.string.settings_arrival_desc), arrival) {
                 arrival = it; s.dismissOnArrival = it
+            }
+            SwitchRow(stringResource(R.string.settings_alight), stringResource(R.string.settings_alight_desc), alightAlarm) {
+                alightAlarm = it; s.alightAlarm = it
             }
 
             var news by remember { mutableStateOf(s.newsMode) }

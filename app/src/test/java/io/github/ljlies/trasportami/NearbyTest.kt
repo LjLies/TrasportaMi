@@ -33,7 +33,7 @@ import java.time.ZonedDateTime
 @RunWith(RobolectricTestRunner::class)
 class NearbyTest {
     private val milan = ZoneId.of("Europe/Rome")
-    private val wednesday = ZonedDateTime.of(2026, 11, 25, 18, 30, 0, 0, milan)
+    private val wednesday = ZonedDateTime.of(2027, 1, 20, 18, 30, 0, 0, milan)
 
     private fun line(short: String, mode: Int = Mode.BUS) = Line(1, Source.ATM, short, "", mode, null)
 

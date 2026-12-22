@@ -58,6 +58,11 @@
             android:foregroundServiceType="location" />
 
         <service
+            android:name=".nearby.RideService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <service
             android:name=".news.NewsJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />

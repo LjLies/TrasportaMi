@@ -179,7 +179,7 @@
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
     <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · calendar: change to the service, tap to read it. Tap a line for details and to follow it.</string>
-    <string name="track_start">Follow</string>
+    <string name="track_start">Get on here</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
     <string name="track_distance">%1$d m, %2$d min on foot</string>
@@ -355,4 +355,26 @@
     <string name="diag_trenord">Trenord news</string>
     <string name="news_sources">News from ATM and Trenord</string>
     <string name="catch_in">you can catch the one in %1$s</string>
+
+    <!-- "Scendo qui": the alert before the stop to get off at -->
+    <string name="ride_start">Get off here</string>
+    <string name="ride_started">You\'ll be alerted before %1$s, on line %2$s</string>
+    <string name="ride_needs_precise">This needs the precise location: with an approximate one, the app can\'t tell which stop you\'re at</string>
+    <string name="line_ends_here">Last stop</string>
+    <string name="ride_title">%1$s: get off at %2$s</string>
+    <string name="ride_distance">%1$s to go</string>
+    <string name="ride_locating">Finding where you are…</string>
+    <string name="ride_estimating">No position right now: the alert will go by the timetable</string>
+    <string name="ride_lost">No position: keep an eye on the stops yourself</string>
+    <string name="ride_battery_saver">Battery saver can stop the position while the screen is off: keep it on</string>
+    <string name="alight_title">Next stop: %1$s</string>
+    <string name="alight_text">Get off line %1$s at the next stop</string>
+    <string name="alight_text_estimated">Estimated from the timetable: check which stop you\'re at</string>
+    <string name="channel_ride">Stop to get off at</string>
+    <string name="channel_ride_desc">The stop you\'re riding to, until you\'re almost there</string>
+    <string name="channel_alight">Get off at the next stop</string>
+    <string name="channel_alight_desc">A chime once you\'re past the stop before yours</string>
+    <string name="channel_alight_alarm">Get off at the next stop (as an alarm)</string>
+    <string name="settings_alight">Get-off alert even when silenced</string>
+    <string name="settings_alight_desc">“Get off here” rings like an alarm, also with the phone on silent</string>
 </resources>

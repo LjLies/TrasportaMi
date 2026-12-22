@@ -86,9 +86,13 @@ towards each one:
   worked out from the official timetables' departures per hour on weekdays, Saturdays and
   Sundays/holidays; trains fall back to their timetable;
 - tap a line to unfold its next departures, how often it runs and when to leave, and to
-  **follow that departure** in an ongoing notification with a countdown and the distance left,
-  with a sound if, at your walking pace, it would now leave before you reach the stop (it's early,
-  or you're slower than planned), closing by itself when you reach the stop (both optional).
+  follow that departure (**get on here**) in an ongoing notification with a countdown and the
+  distance left, with a sound if, at your walking pace, it would now leave before you reach the
+  stop (it's early, or you're slower than planned), closing by itself when you reach the stop (both optional);
+- on a bus or tram, **get off here** (unfold the line at the stop you're going to): a chime once
+  you're past the stop before it, also with the screen off. It needs the precise location, and
+  uses GPS only when the stop could be near. Without a position it goes by the timetable, and says
+  so. It's new and little tested: keep an eye on the stops. A diverted line can mislead it.
 
 **My lines**: star a line (bus, tram, metro or train) to keep its news together, and get it in
 the background whatever the news settings. Its menu also opens ATM's whole notice board and all of

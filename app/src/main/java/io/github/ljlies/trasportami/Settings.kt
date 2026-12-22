@@ -79,6 +79,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("hurry_sound", true)
         set(v) = prefs.edit().putBoolean("hurry_sound", v).apply()
 
+    /** The alert to get off rings as an alarm, so also with the phone silenced. */
+    var alightAlarm: Boolean
+        get() = prefs.getBoolean("alight_alarm", false)
+        set(v) = prefs.edit().putBoolean("alight_alarm", v).apply()
+
     /** Adjust the walking pace from walks to followed stops. */
     var learnPace: Boolean
         get() = prefs.getBoolean("learn_pace", true)
