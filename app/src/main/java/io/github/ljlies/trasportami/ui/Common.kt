@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -64,14 +66,20 @@ fun SoftCard(
     }
 }
 
-/** Starts a notification (a departure, a stop to get off at): one look for all of them. */
+/**
+ * Starts a notification (a departure, a stop to get off at). Of two side by side, the [main] one
+ * is filled: the one that makes sense now.
+ */
 @Composable
-fun NotifyButton(text: String, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+fun NotifyButton(text: String, main: Boolean = true, onClick: () -> Unit) {
+    val padding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+    val content: @Composable RowScope.() -> Unit = {
         Icon(Icons.Filled.NotificationsActive, null, Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(text)
     }
+    if (main) FilledTonalButton(onClick = onClick, contentPadding = padding, content = content)
+    else OutlinedButton(onClick = onClick, contentPadding = padding, content = content)
 }
 
 /** Opens another screen, as its arrow says. */

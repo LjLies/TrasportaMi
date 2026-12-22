@@ -223,9 +223,9 @@ class ScreenshotTest {
             trenord = trenord)
     }
 
-    private fun nearby(file: String, soonest: Boolean, dark: Boolean = false) = shoot(file, dark) {
+    private fun nearby(file: String, soonest: Boolean, dark: Boolean = false, riding: String? = null) = shoot(file, dark) {
         io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(soonest), true, 40f,
-            androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+            androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> }, riding = riding)
     }
 
     /** The stops of a tram, with one unfolded: just looked up, or while riding it. */
@@ -273,15 +273,20 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "it-w360dp-h891dp-xhdpi")
-    fun nearbyRideItalian() {
-        nearby("12r-nearby-ride-it", false)
+    fun nearbyRideItalian() = nearbyRide("12r-nearby-ride-it", null)
+
+    @Test @Config(qualifiers = "it-w360dp-h891dp-xhdpi")
+    fun nearbyRidingItalian() = nearbyRide("12s-nearby-riding-it", "19")
+
+    private fun nearbyRide(file: String, riding: String?) {
+        nearby(file, false, riding = riding)
         compose.mainClock.autoAdvance = true
         compose.onAllNodesWithText("19")[0].performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Salgo qui").assertIsDisplayed()
         compose.onNodeWithText("Scendo qui").assertIsDisplayed()
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        File(System.getProperty("screenshots")!!, "12r-nearby-ride-it.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(System.getProperty("screenshots")!!, "$file.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun nearbyNotice() {

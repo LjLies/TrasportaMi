@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -237,6 +238,8 @@ fun NearbyScaffold(
     onHold: (Long) -> Unit = {},
     /** Opens a line's stops, from the stop it was tapped at if any. */
     onLine: (Line, StopView?) -> Unit = { _, _ -> },
+    /** The line the user is on, or at the stop to get on: getting off is what's next there. */
+    riding: String? = null,
 ) {
     val searching = state.query != null
     Scaffold(
@@ -300,7 +303,7 @@ fun NearbyScaffold(
             // A line, and a stop's name that isn't one of its stops
             if (searching && state.lines.isNotEmpty() && state.stops.isEmpty() && ' ' in state.query!!.trim()) item { Hint(stringResource(R.string.search_none_on_line)) }
             items(state.stops, key = { it.stop.id }) { s ->
-                StopCard(s, heading, state.sortBySoonest, onHold, state.trenord, onAlight = { onAlight(s, it) }, onLine = { onLine(it, s) }) { onFollow(s, it) }
+                StopCard(s, heading, state.sortBySoonest, onHold, state.trenord, onAlight = { onAlight(s, it) }, onLine = { onLine(it, s) }, riding = riding) { onFollow(s, it) }
             }
             if (!searching && !state.sortBySoonest && state.complete && state.stops.isNotEmpty()) item {
                 Text(
@@ -355,6 +358,7 @@ private fun StopCard(
     shownAbove: Set<String> = emptySet(),
     onAlight: (Line) -> Unit = {},
     onLine: (Line) -> Unit = {},
+    riding: String? = null,
     onFollow: (DepartureRow) -> Unit,
 ) {
     var open by remember(s.stop.id) { mutableStateOf<String?>(null) }
@@ -421,6 +425,7 @@ private fun StopCard(
                 DepartureDetails(
                     r, s.walkMin, onAlight = if (r.line.short in s.reachedBy) ({ onAlight(r.line) }) else null,
                     onStops = if (r.line.mode != Mode.TRAIN) ({ onLine(r.line) }) else null,
+                    riding = r.line.short.equals(riding, ignoreCase = true),
                 ) { onFollow(r) }
             }
             // The line's own notices show without unfolding the line: the board's, then articles
@@ -611,7 +616,7 @@ private fun Notice(n: io.github.ljlies.trasportami.realtime.Bulletin) {
 
 /** A line unfolded: its next departures, how often it runs, when to leave, and Follow. */
 @Composable
-private fun DepartureDetails(r: DepartureRow, walkMin: Double, onAlight: (() -> Unit)? = null, onStops: (() -> Unit)? = null, onFollow: () -> Unit) {
+private fun DepartureDetails(r: DepartureRow, walkMin: Double, onAlight: (() -> Unit)? = null, onStops: (() -> Unit)? = null, riding: Boolean = false, onFollow: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(start = 50.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -653,7 +658,8 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onAlight: (() -> 
                 val settings = remember { io.github.ljlies.trasportami.Settings(context) }
                 var starred by remember(r.line.short) { mutableStateOf(r.line.short in settings.favoriteLines) }
                 // Just the star, as in most apps; its meaning is told in My lines
-                IconButton(onClick = {
+                // Its icon in line with the times above, not its touch area
+                IconButton(modifier = Modifier.offset(x = 12.dp), onClick = {
                     starred = !starred
                     settings.favoriteLines = if (starred) settings.favoriteLines + r.line.short else settings.favoriteLines - r.line.short
                     io.github.ljlies.trasportami.news.NewsJob.schedule(context)
@@ -668,8 +674,8 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onAlight: (() -> 
         }
         // What to be notified of
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NotifyButton(stringResource(R.string.track_start), onFollow)
-            if (onAlight != null) NotifyButton(stringResource(R.string.ride_start), onAlight)
+            NotifyButton(stringResource(R.string.track_start), main = !riding || onAlight == null, onFollow)
+            if (onAlight != null) NotifyButton(stringResource(R.string.ride_start), main = riding, onAlight)
         }
         if (onStops != null) OpenButton(stringResource(R.string.line_stops), onStops)
     }

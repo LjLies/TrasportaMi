@@ -282,7 +282,7 @@ private fun StopRow(
             )
             if (label != null) Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             if (open) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onAlight != null) NotifyButton(stringResource(R.string.ride_start), onAlight)
+                if (onAlight != null) NotifyButton(stringResource(R.string.ride_start), onClick = onAlight)
                 OpenButton(stringResource(R.string.line_open_stop), onStop)
             }
         }
