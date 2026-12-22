@@ -58,6 +58,10 @@ reproduce the release APK.
   (add the Italian one in `it-IT` too).
 - **Pre-releases:** a `versionName` with a hyphen (`0.4.0-beta1`) is published as a GitHub
   pre-release, and can come from any branch. Normal releases only come from the default branch.
+- **Branches:** `main` holds the stable version and its fixes; `beta` holds the features still being
+  tested, and gets `main` merged into it.
+- **Version codes:** 0.4.0 is 40099, 0.4.1 is 40199, 0.5.0-beta1 is 50001 and 0.5.0 is 50099, so a
+  fix to the stable version stays below the betas, and F-Droid can offer both.
 - The [LjL-Droid](https://github.com/LjLies/LjL-Droid) F-Droid repository picks up new releases
   within the hour. Pre-releases go to its Beta channel: F-Droid clients only offer them with
   "unstable updates" turned on, and never as the suggested version.

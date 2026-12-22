@@ -40,10 +40,11 @@
     <string name="day_unknown">The date of this journey couldn\'t be read from the ticket, so its day isn\'t known.</string>
     <string name="journey_start">Start of the journey</string>
     <string name="journey_start_desc">First tap-in (no longer on the ticket)</string>
-    <string name="journey_start_surface">First validation (a guess, to be confirmed)</string>
-    <string name="tap_surface">Validated on a bus or tram</string>
-    <string name="tap_surface_line">Line %1$d? (a guess)</string>
-    <string name="surface_guess">On buses and trams, the line after a transfer and the start time used for validity when the first tap is missing are estimates.</string>
+    <string name="journey_start_surface">First validation (no longer on the ticket)</string>
+    <string name="tap_bus">Validated on a bus</string>
+    <string name="tap_tram">Validated on a tram</string>
+    <string name="tap_surface_line">Line %1$d</string>
+    <string name="tap_surface_line_vehicle">Line %1$d, vehicle %2$d</string>
     <string name="no_journey_recorded">No journey recorded on this ticket.</string>
 
     <!-- Rides and products -->
