@@ -404,7 +404,6 @@ private fun JourneyCard(
                 )
             }
             if (!journey.certain) AssumptionNote()
-            if (ticket.lastTap?.isSurface == true) AssumptionNote(R.string.surface_guess)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.TaskAlt, null, tint = MaterialTheme.colorScheme.primary)
@@ -530,6 +529,15 @@ fun CountdownRing(fraction: Float, soon: Boolean, minutes: Long, seconds: Long) 
     }
 }
 
+/** Line and vehicle of a bus/tram validation. */
+@Composable
+private fun surfaceLabel(tap: TapRecord): String {
+    val line = tap.line ?: return ""
+    val vehicle = tap.vehicle
+    return if (vehicle != null && vehicle > 0) stringResource(R.string.tap_surface_line_vehicle, line, vehicle)
+    else stringResource(R.string.tap_surface_line, line)
+}
+
 @Composable
 fun stationLabel(tap: TapRecord, names: StationNames?): String =
     names?.name(CodeKind.TAP, tap.stationCode) ?: stringResource(R.string.station_unknown, "%03x".format(tap.stationCode))
@@ -626,7 +634,7 @@ private fun TapsCard(ticket: StibmTicket, journey: JourneyTimes?, names: Station
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(
-                        if (tap.isSurface) tap.line?.let { stringResource(R.string.tap_surface_line, it) } ?: ""
+                        if (tap.isSurface) surfaceLabel(tap)
                         else stationLabel(tap, names),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -640,7 +648,6 @@ private fun TapsCard(ticket: StibmTicket, journey: JourneyTimes?, names: Station
                 )
             }
         }
-        if (taps.any { it.isSurface }) AssumptionNote(R.string.surface_guess)
     }
 }
 

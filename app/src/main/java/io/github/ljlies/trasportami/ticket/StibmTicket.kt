@@ -76,9 +76,8 @@ class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
     val stationCode: Int get() = raw.bits(57, 11)
 
     /**
-     * Both taps of a tram journey carry the same start at 104-114. Bits 117-127 hold an
-     * earlier time even on boarding. Use the tap itself when possible, as the repeated field
-     * is tentative.
+     * Every validation of a bus/tram journey carries its start at 104-114 (the validators
+     * show the same start). Bits 117-127 are not a time.
      */
     val journeyStartMinute: Int
         get() = when {
@@ -96,7 +95,7 @@ class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
 
     /**
      * The tram or bus fleet number (bits 55-67, at least 13 bits: it reads the 7700-series
-     * Tramlink cars too). Confirmed on trams; bus numbers not checked yet.
+     * Tramlink cars too). Checked against the numbers on trams and on a bus.
      */
     val vehicle: Int? get() = if (isSurface) raw.bits(55, 13) else null
 
