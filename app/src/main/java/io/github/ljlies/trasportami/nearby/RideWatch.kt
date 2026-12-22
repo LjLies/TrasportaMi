@@ -249,7 +249,10 @@ class Arrival(private val lat: Double, private val lon: Double) {
     private var reachedAt: Long? = null
     private var nearest = Double.MAX_VALUE
 
-    /** Whether the ride is over: a little after getting to the stop, or once moving away from it. */
+    /**
+     * Whether the ride is over: a while after getting to the stop, or once well away from it. Never
+     * by speed: a tram can crawl, or be held just short of the stop.
+     */
     fun onFix(lat: Double, lon: Double, accuracy: Double, now: Long): Boolean {
         val d = Geo.distance(lat, lon, this.lat, this.lon)
         if (accuracy <= 100) {
@@ -257,12 +260,15 @@ class Arrival(private val lat: Double, private val lon: Double) {
             if (reachedAt == null && d <= accuracy.coerceIn(40.0, 60.0)) reachedAt = now
         }
         val reached = reachedAt
-        return if (reached != null) now - reached >= 30_000 || accuracy <= 100 && d > accuracy + 60
+        return if (reached != null) now - reached >= AT_STOP_MS || accuracy <= 100 && d > accuracy + LEFT_M
         // The positions skipped the stop itself, but the way is now away from it
         else nearest < 200 && accuracy <= 100 && d > nearest + accuracy + 100
     }
 
     companion object {
+        private const val AT_STOP_MS = 2 * 60_000L
+        private const val LEFT_M = 140
+
         /** With no position to tell, this long after the alert. */
         const val ENDS_AFTER_MS = 5 * 60_000L
     }
