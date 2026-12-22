@@ -32,7 +32,8 @@ package io.github.ljlies.trasportami.ticket
  *                       0x3b1 Bignami), 68-71 always 0001, 72-82 time of the journey's first
  *                       tap-in (minutes)
  *                     Bus/tram validations use up to 5 pages. Bits 0-21 and 37-39 as
- *                       above, 66-81 line, 104-114 likely first validation time.
+ *                       above, 55-67 vehicle number, 68-81 line of this validation,
+ *                       104-114 likely first validation time.
  *   29, 35 flags for areas A and B
  *
  * Counter 0 = (loads << 16) + (0xffff - products not yet used); the purchase is the first load.
@@ -86,8 +87,18 @@ class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
             else -> raw.bits(104, 11)
         }
 
-    /** Matches the lines of the known bus and tram validations. Which line survives a transfer is still unclear. */
-    val line: Int? get() = if (isSurface) raw.bits(66, 16) else null
+    /**
+     * The line of this bus/tram validation (bits 68-81): after a change it is the new line.
+     * The two bits before it belong to [vehicle], so reading from bit 66 gave nonsense for cars
+     * whose number has them set.
+     */
+    val line: Int? get() = if (isSurface) raw.bits(68, 14) else null
+
+    /**
+     * The tram or bus fleet number (bits 55-67, at least 13 bits: it reads the 7700-series
+     * Tramlink cars too). Confirmed on trams; bus numbers not checked yet.
+     */
+    val vehicle: Int? get() = if (isSurface) raw.bits(55, 13) else null
 
     /** Minutes from the journey's first tap-in to this tap (journeys can cross midnight). */
     val minutesIntoJourney: Int get() = ((minuteOfDay - journeyStartMinute) % 1440 + 1440) % 1440
