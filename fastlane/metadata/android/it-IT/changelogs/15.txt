@@ -1,5 +1,3 @@
-• Biglietti: le stazioni di ricarica sono riconosciute con più precisione; la validità su bus e tram non finisce più troppo presto
-• Nuovo «Scendo qui» per bus e tram: un suono passata la fermata prima della tua, e le fermate che mancano
-• Letto un biglietto convalidato su bus o tram, una notifica dice la prossima fermata
-• «Segui» ora si chiama «Salgo qui»
-• Orari aggiornati
+• Biglietti: la stazione dove sono state caricate le corse ora è riconosciuta con più precisione
+• Corse su bus e tram: l'ora d'inizio del viaggio è letta correttamente, quindi la validità non finisce più troppo presto
+• Corretto un arresto anomalo su Android da 8 a 10 quando la posizione è disattivata

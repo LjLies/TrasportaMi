@@ -1,0 +1,3 @@
+• Nuovo «Scendo qui» per bus e tram: un suono passata la fermata prima della tua, e le fermate che mancano
+• Letto un biglietto convalidato su bus o tram, una notifica dice la prossima fermata
+• «Segui» ora si chiama «Salgo qui»
