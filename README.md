@@ -93,7 +93,10 @@ towards each one:
   you're past the stop before it, also with the screen off, and the stops left in a notification.
   After **get on here** on the same line, there's one notification for both: the departure, then
   the ride once you're aboard. It closes by itself shortly after your stop. It needs the precise location, and uses GPS only when the stop could be near. Without a position it goes by the timetable, and says
-  so. It's new and little tested: keep an eye on the stops. A diverted line can mislead it.
+  so. It's new and little tested: keep an eye on the stops. A diverted line can mislead it;
+- after you read a ticket just validated on a bus or tram, a notification says the next stop,
+  once you've moved enough to tell the direction. Tap it to open that stop. It ends some minutes
+  after you've left the line, or from **stop**; Settings can switch it off.
 
 **My lines**: star a line (bus, tram, metro or train) to keep its news together, and get it in
 the background whatever the news settings. Its menu also opens ATM's whole notice board and all of
