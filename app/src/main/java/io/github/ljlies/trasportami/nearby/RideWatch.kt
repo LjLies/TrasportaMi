@@ -75,6 +75,11 @@ class RideWatch(private val paths: List<RidePath>) {
     var waiting = paths.any { it.board != null }
         private set
 
+    /** The user is known to be aboard, by other means than the position. */
+    fun board() {
+        waiting = false
+    }
+
     /** Has been where one gets on. */
     var wasAtBoard = false
     private var runPath: RidePath? = null

@@ -61,6 +61,7 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
     var live by remember { mutableStateOf(s.liveTimes) }
     var arrival by remember { mutableStateOf(s.dismissOnArrival) }
     var hurry by remember { mutableStateOf(s.hurrySound) }
+    var nextStop by remember { mutableStateOf(s.nextStopAfterScan) }
     var alightAlarm by remember { mutableStateOf(s.alightAlarm) }
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings), onBack) }) { padding ->
@@ -83,6 +84,9 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
             }
             SwitchRow(stringResource(R.string.settings_arrival), stringResource(R.string.settings_arrival_desc), arrival) {
                 arrival = it; s.dismissOnArrival = it
+            }
+            SwitchRow(stringResource(R.string.settings_next_stop), stringResource(R.string.settings_next_stop_desc), nextStop) {
+                nextStop = it; s.nextStopAfterScan = it
             }
             SwitchRow(stringResource(R.string.settings_alight), stringResource(R.string.settings_alight_desc), alightAlarm) {
                 alightAlarm = it; s.alightAlarm = it

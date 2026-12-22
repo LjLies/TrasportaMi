@@ -63,6 +63,8 @@ data class Tracked(
  * It also follows the ride to a stop to get off at ([RideFollower]). There's one notification for
  * both: the departure until the user is aboard, then the ride. If the two don't belong together
  * (another line, or the other way) the latest one asked for stays.
+ *
+ * With neither, it can say the next stop of the line a ticket was validated on ([LineFollower]).
  */
 class TrackingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -70,6 +72,8 @@ class TrackingService : Service() {
     private var ride: RideFollower? = null
     /** The ride was asked for before the departure. */
     private var rideIsOlder = false
+    private var line: LineFollower? = null
+    private var trackedSince = 0L
     private var following: kotlinx.coroutines.Job? = null
     private var motion = Motion()
     /** Has been at the stop: moving off fast from there means having got on. */
@@ -92,6 +96,7 @@ class TrackingService : Service() {
         }
         val r = intent?.let { rideFrom(it) }
         val t = intent?.let { fromIntent(it) }
+        val a = intent?.let { aboardFrom(it) }
         createChannel(this)
         when {
             t != null -> {
@@ -106,9 +111,36 @@ class TrackingService : Service() {
                 dropRide()
                 plan(r)
             }
+            a != null -> board(a)
             else -> stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    /** The user is on [a]'s line: anything followed on it goes on from there, or its next stops are shown. */
+    private fun board(a: Aboard) {
+        val r = ride
+        val t = tracked
+        val sameRide = r != null && r.ride.line.equals(a.line, ignoreCase = true)
+        val newer = a.since >= maxOf(if (r != null) r.since else 0, if (t != null) trackedSince else 0)
+        when {
+            sameRide -> {
+                dropDeparture()
+                r.fed = false
+                r.board()
+            }
+            // An old validation doesn't undo what was asked for since; one on the followed line is that departure
+            !newer && (r != null || t != null && (t.isTrain || !t.line.equals(a.line, ignoreCase = true))) -> Unit
+            else -> {
+                dropRide()
+                dropDeparture()
+                line = LineFollower(this, a, onChange = ::update, onEnd = ::stopSelf)
+                foreground()
+                line?.start()
+                return
+            }
+        }
+        foreground()
     }
 
     private fun granted(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -119,6 +151,11 @@ class TrackingService : Service() {
         this, NOTIFICATION_ID, notification(),
         if (hasLocation() && Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
     )
+
+    private fun dropLine() {
+        line?.close()
+        line = null
+    }
 
     private fun dropRide() {
         ride?.close()
@@ -134,6 +171,7 @@ class TrackingService : Service() {
     /** Follows the ride to the stop to get off at, from the departure's stop if one is followed. */
     private fun plan(r: Ride, older: Boolean = false) {
         rideIsOlder = older
+        dropLine()
         val f = RideFollower(this, r, tracked?.stopId, tracked != null && wasAtStop, onChange = ::onRide, onEnd = ::stopSelf)
         ride = f
         foreground()
@@ -154,7 +192,9 @@ class TrackingService : Service() {
 
     private fun follow(t: Tracked) {
         dropDeparture()
+        dropLine()
         tracked = t
+        trackedSince = System.currentTimeMillis()
         motion = Motion()
         wasAtStop = false
         atStop = false
@@ -298,7 +338,7 @@ class TrackingService : Service() {
 
     private fun notification(): Notification {
         val stop = stopIntent(this)
-        val t = tracked ?: return ride!!.notification(CHANNEL, stop)
+        val t = tracked ?: return ride?.notification(CHANNEL, stop) ?: line!!.notification(CHANNEL, stop)
         val past = !t.departure.isAfter(Instant.now())
         val time = if (past) getString(R.string.track_now)
         else DateTimeFormatter.ofPattern("HH:mm").format(t.departure.atZone(ZoneId.systemDefault()))
@@ -331,6 +371,7 @@ class TrackingService : Service() {
 
     override fun onDestroy() {
         dropRide()
+        dropLine()
         scope.cancel()
         super.onDestroy()
     }
@@ -357,6 +398,21 @@ class TrackingService : Service() {
             context, 3,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(MainActivity.EXTRA_STOP, stopId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        /**
+         * Opens the app on [line], to choose where to get off: from the stop [next], towards the
+         * one it ends at, [last], as far as they're known.
+         */
+        fun openLine(context: Context, line: String, next: Long?, last: Long?): PendingIntent = PendingIntent.getActivity(
+            context, 4,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(MainActivity.EXTRA_LINE, line)
+                .apply {
+                    next?.let { putExtra(MainActivity.EXTRA_NEXT_STOP, it) }
+                    last?.let { putExtra(MainActivity.EXTRA_LAST_STOP, it) }
+                },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -407,6 +463,14 @@ class TrackingService : Service() {
                 Intent(context, TrackingService::class.java).putExtra("rideStopId", r.stopId).putExtra("stopName", r.stopName).putExtra("line", r.line),
             )
         }
+
+        fun start(context: Context, a: Aboard) {
+            ContextCompat.startForegroundService(
+                context, Intent(context, TrackingService::class.java).putExtra("aboardLine", a.line).putExtra("since", a.since),
+            )
+        }
+
+        private fun aboardFrom(i: Intent): Aboard? = i.getStringExtra("aboardLine")?.let { Aboard(it, i.getLongExtra("since", 0)) }
 
         private fun rideFrom(i: Intent): Ride? {
             if (!i.hasExtra("rideStopId")) return null

@@ -386,4 +386,10 @@
     <string name="ride_next">prossima: %1$s</string>
     <string name="track_then_alight">Poi scendi a %1$s</string>
     <string name="line_name">Linea %1$s</string>
+    <string name="line_next_stop">Prossima fermata: %1$s</string>
+    <string name="line_towards">verso %1$s</string>
+    <string name="line_lost">Posizione non disponibile al momento</string>
+    <string name="line_direction_unknown">La prossima fermata compare quando ti muovi lungo la linea</string>
+    <string name="settings_next_stop">Prossima fermata dopo la scansione</string>
+    <string name="settings_next_stop_desc">Quando leggi un biglietto appena convalidato su bus o tram: le fermate in una notifica, finché non lasci la linea. Serve la posizione precisa</string>
 </resources>

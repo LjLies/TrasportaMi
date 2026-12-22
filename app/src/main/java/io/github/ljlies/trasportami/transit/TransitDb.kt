@@ -106,9 +106,9 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
             }
         }
 
-    /** The bus and tram lines' sequences of stops, under each stop they reach (all but their first). */
-    private val surfacePatterns: Map<Long, List<Pattern>> by lazy {
-        val all = db.rawQuery("SELECT line, headsign, trips, stops, hops FROM patterns", null).use { c ->
+    /** The bus and tram lines' sequences of stops. */
+    private val allPatterns: List<Pattern> by lazy {
+        db.rawQuery("SELECT line, headsign, trips, stops, hops FROM patterns", null).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val line = lines[c.getLong(0)]?.takeIf { it.mode == Mode.BUS || it.mode == Mode.TRAM } ?: continue
@@ -118,10 +118,18 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
                 }
             }
         }
+    }
+
+    /** The same, under each stop they reach (all but their first). */
+    private val surfacePatterns: Map<Long, List<Pattern>> by lazy {
         buildMap<Long, MutableList<Pattern>> {
-            for (p in all) for (s in p.stops.drop(1).distinct()) getOrPut(s) { mutableListOf() } += p
+            for (p in allPatterns) for (s in p.stops.drop(1).distinct()) getOrPut(s) { mutableListOf() } += p
         }
     }
+
+    /** The ways the bus or tram [short] runs, both directions, the most usual first; empty for other lines. */
+    fun patternsOf(short: String): List<Pattern> =
+        allPatterns.filter { it.line.short.equals(short, ignoreCase = true) }.sortedByDescending { it.trips }
 
     /** How the bus or tram [short] gets to [stop], the most usual way first; empty if one can't get off there. */
     fun patternsTo(stop: Long, short: String): List<Pattern> =

@@ -32,7 +32,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 /** The stop to get off at, and the bus or tram line taken there. */
 data class Ride(val stopId: Long, val stopName: String, val line: String)
@@ -62,6 +61,8 @@ class RideFollower(
     private var shown = "" to ""
 
     private var closed = false
+    private var known = false
+    val since = System.currentTimeMillis()
 
     /** Set once it has rung: from then on it only waits for the user to be off. */
     private var arrival: Arrival? = null
@@ -107,12 +108,23 @@ class RideFollower(
                 onEnd()
                 return@launch
             }
-            watch = RideWatch(through.ifEmpty { all }).also { it.wasAtBoard = wasAtBoard }
+            watch = RideWatch(through.ifEmpty { all }).also {
+                it.wasAtBoard = wasAtBoard
+                if (known) it.board()
+            }
             onChange()
             // Where the phone already knows it is; it may ring right away, if the stop is the next one
             Locations.lastKnown(service, maxAgeMs = 30_000)?.let { onFix(it) }
             step()
         }
+    }
+
+    /** A ticket's validation says the user has got on. */
+    fun board() {
+        known = true
+        watch?.board()
+        onChange()
+        step()
     }
 
     fun close() {
@@ -194,7 +206,7 @@ class RideFollower(
             d != null && !w.lost(SystemClock.elapsedRealtime()) -> listOfNotNull(
                 line,
                 w.nextStop?.takeIf { (w.stopsLeft ?: 0) > 1 }?.let { service.getString(R.string.ride_next, it) },
-                if (d < 1000) "${(d / 50).roundToInt() * 50} m" else "%.1f km".format(d / 1000),
+                metres(d),
             ).joinToString(" · ")
             w.canEstimate -> service.getString(R.string.ride_estimating)
             d != null || !usable(LocationManager.GPS_PROVIDER) -> service.getString(R.string.ride_lost)

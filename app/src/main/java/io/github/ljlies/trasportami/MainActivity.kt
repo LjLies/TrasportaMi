@@ -17,12 +17,18 @@ import io.github.ljlies.trasportami.ticket.TicketViewModel
 import io.github.ljlies.trasportami.ui.AppRoot
 import io.github.ljlies.trasportami.ui.TrasportaMiTheme
 
+/** The bus or tram [line] to show, from the stop [next] towards the one it ends at, [last], as far as they're known. */
+data class LineToOpen(val line: String, val next: Long?, val last: Long?)
+
 class MainActivity : AppCompatActivity() {
     private val tickets: TicketViewModel by viewModels()
     private val nearby: io.github.ljlies.trasportami.nearby.NearbyViewModel by viewModels()
 
     /** A stop to show, from a notification. */
     private val openStop = mutableStateOf<Long?>(null)
+
+    /** A line to choose a stop of, from the notification of its next stops. */
+    private val openLine = mutableStateOf<LineToOpen?>(null)
 
     /** An article to show (title, address), from a news notification. */
     private val openNotice = mutableStateOf<Pair<String, String>?>(null)
@@ -49,6 +55,7 @@ class MainActivity : AppCompatActivity() {
             TrasportaMiTheme {
                 AppRoot(
                     tickets, nearby, nfcState.value, openStop.value, onStopOpened = { openStop.value = null },
+                    openLine = openLine.value, onLineOpened = { openLine.value = null },
                     openNotice = openNotice.value, onNoticeClosed = { openNotice.value = null },
                     openBoard = openBoard.value, onBoardClosed = { openBoard.value = false },
                     openTrenord = openTrenord.value, onTrenordClosed = { openTrenord.value = false },
@@ -80,6 +87,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleStopIntent(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_LINE)?.let { line ->
+            fun stop(extra: String) = intent.getLongExtra(extra, -1).takeIf { it >= 0 }
+            openLine.value = LineToOpen(line, stop(EXTRA_NEXT_STOP), stop(EXTRA_LAST_STOP))
+            intent.removeExtra(EXTRA_LINE)
+        }
         val id = intent?.getLongExtra(EXTRA_STOP, -1) ?: -1
         if (id >= 0) {
             openStop.value = id
@@ -94,6 +106,11 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_BOARD = "board"
         const val EXTRA_TRENORD = "trenord"
         const val EXTRA_LINES = "lines"
+
+        /** A bus or tram line to choose a stop of; the next stop and the direction's last, if known. */
+        const val EXTRA_LINE = "line"
+        const val EXTRA_NEXT_STOP = "next_stop"
+        const val EXTRA_LAST_STOP = "last_stop"
     }
 
     override fun onNewIntent(intent: Intent) {
