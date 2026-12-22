@@ -310,6 +310,23 @@ class StibmTicketTest {
     }
 
     @Test
+    fun lineAndVehicleAfterAChange() {
+        // A change of tram within a journey: each record has the line of its own validation,
+        // and the vehicle number's low bits sit just before the line (they used to spill into it)
+        val t = load("a_two_trams_after_change")
+        assertEquals(listOf(9, 10), t.taps.map { it.line })
+        assertEquals(setOf(hm(18, 22)), t.taps.map { it.journeyStartMinute }.toSet())
+        assertEquals(10, t.lastTap!!.line)
+        // A newer car's number needs more than 11 bits
+        assertTrue(t.taps.first().vehicle!! > 0x7ff)
+        assertTrue(t.taps.all { it.vehicle != null })
+        // Older samples read the same as before
+        assertEquals(10, load("a_before_double_topup").lastTap!!.line)
+        assertEquals(19, load("a_tram_after_tapin").lastTap!!.line)
+        assertNull(load("a_after_tapin").lastTap!!.vehicle)
+    }
+
+    @Test
     fun tramTapInStartsAJourney() {
         // First validation on a tram, after a top-up: the journey starts with the tap itself, not
         // at the time in the record's last field
