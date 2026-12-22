@@ -1,0 +1,6 @@
+First stable version
+• Bus and tram validations show the line and the vehicle number, also after a change
+• Bus and tram rides: the start time is read correctly, so the validity no longer ends too early
+• The station where rides were loaded is recognised more accurately
+• Updated ATM and Trenord timetables
+• Fixed a crash on Android 8 to 10 when location is switched off
