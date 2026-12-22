@@ -14,9 +14,8 @@ enum class CodeKind(val prefix: String) {
 
     /**
      * Machine where a product was loaded: a 16-bit number. Machines seem to be numbered in
-     * sequence along a line rather than by station: 0x3950 and 0x3956 are at Tre Torri, 0x395e
-     * at Portello, so the first three hex digits don't name the station. Names are kept per
-     * machine.
+     * sequence along a line rather than by station, and two stations can share the first three
+     * hex digits, so those don't name the station. Names are kept per machine.
      */
     SALE("sale");
 
@@ -34,9 +33,8 @@ class StationNames(private val known: Map<String, String>, private val user: Map
     fun isKnown(kind: CodeKind, code: Int): Boolean = name(kind, code) != null
 
     /**
-     * A machine not named yet but numbered between two machines of the same station (0x3953
-     * between Tre Torri's 0x3950 and 0x3956) is at that station too, if machines are numbered
-     * in sequence. Between two stations it could be either, so it stays unknown.
+     * A machine not named yet but numbered between two machines of the same station is
+     * at that station too, if machines are numbered in sequence. Between two stations it could be either, so it stays unknown.
      */
     private fun saleBetween(code: Int): String? {
         val sale = (known + user).mapNotNull { (k, v) ->

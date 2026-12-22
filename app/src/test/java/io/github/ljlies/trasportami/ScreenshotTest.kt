@@ -107,7 +107,7 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
     fun twoTripsItalian() = ticketScreen("06f-two-trips-it",
-        ticketState("b_centrale_after_tapout", listOf("b_tretorri_after_tapin", "b_garibaldi_m2_after_tapout", "b_gioia_after_reentry")), 1)
+        ticketState("b_trip2_after_tapout", listOf("b_trip1_after_tapin", "b_trip1_after_tapout", "b_trip2_after_reentry")), 1)
 
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
     fun busTramItalian() = ticketScreen("06g-bus-tram-it", ticketState("b_ticket_bus_tram"), 0)
@@ -143,7 +143,7 @@ class ScreenshotTest {
         ticketScreen("06e-line-news", st.copy(lineNews = news), 3)
     }
 
-    /** The journey of 27 Nov read again two days later (date unknown, first tap-in overwritten). */
+    /** A journey read again two days later (date unknown, first tap-in overwritten). */
     @Test fun finishedJourney() {
         val d = dump("a_after_topup_mid_journey")
         val later = TicketDump(d.pages, d.counters, d.scannedAt + 2 * 86_400_000L - 3_600_000L)

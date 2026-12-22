@@ -1,7 +1,7 @@
 {
     "tagId": "04a1a2a3a4a5a1",
     "scannedAt": {
-        "timeInMillis": 1796140448134,
+        "timeInMillis": 1796138977384,
         "tz": "Europe/Rome"
     },
     "mifareUltralight": {
@@ -26,16 +26,16 @@
                 "data": "00000000"
             },
             {
-                "data": "1913a64f"
+                "data": "f34b4eda"
             },
             {
-                "data": "d262159f"
+                "data": "c14ad628"
             },
             {
                 "data": "00000000"
             },
             {
-                "data": "ecad3d24"
+                "data": "0fbc021a"
             },
             {
                 "data": "00000000"
@@ -80,16 +80,16 @@
                 "data": "00000000"
             },
             {
-                "data": "fdefd404"
+                "data": "fe71c804"
             },
             {
-                "data": "62582039"
+                "data": "6258203b"
             },
             {
-                "data": "f17bbc41"
+                "data": "d18cdc40"
             },
             {
-                "data": "20000000"
+                "data": "00000000"
             },
             {
                 "data": "00000000"
@@ -98,16 +98,16 @@
                 "data": "00000001"
             },
             {
-                "data": "fdefc404"
+                "data": "fdef7404"
             },
             {
-                "data": "66582036"
+                "data": "6158203b"
             },
             {
-                "data": "617bbc41"
+                "data": "e17bbc41"
             },
             {
-                "data": "20000000"
+                "data": "00000000"
             },
             {
                 "data": "00000000"
@@ -137,12 +137,10 @@
     },
     "ulDumper": {
         "app": "UL Dumper 1.1",
-        "localTime": "2026-12-01 16:54:08 GMT+01:00",
-        "note": "After tap out at Centrale M2",
         "counters": [
             524287,
             0,
-            19712
+            17920
         ],
         "tearingFlags": [
             null,

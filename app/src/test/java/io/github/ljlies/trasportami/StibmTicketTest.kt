@@ -64,7 +64,7 @@ class StibmTicketTest {
             listOf("A:IN@${hm(18, 46)}/${hm(18, 46)}", "B:OUT@${hm(18, 58)}/${hm(18, 46)}"),
             load("a_after_tapout").tapsString(),
         )
-        // The 18 Nov train validation
+        // A train validation
         assertEquals(listOf("A:IN@${hm(13, 43)}/${hm(13, 43)}"), load("empty").tapsString())
     }
 
@@ -86,15 +86,15 @@ class StibmTicketTest {
 
     @Test
     fun stationCodes() {
-        val domoIn = load("a_trip1_after_tapin").taps.single().stationCode
-        val domoOut = load("a_after_tapout").taps.first { it.type == TapType.OUT }.stationCode
-        assertEquals(domoIn, domoOut)
-        assertEquals(0x3bd, domoIn)
+        val firstIn = load("a_trip1_after_tapin").taps.single().stationCode
+        val laterOut = load("a_after_tapout").taps.first { it.type == TapType.OUT }.stationCode
+        assertEquals(firstIn, laterOut)
+        assertEquals(0x3bd, firstIn)
         assertEquals(0x39f, load("a_trip1_after_tapout").taps.first { it.type == TapType.OUT }.stationCode)
         assertEquals(0x3b9, load("a_after_tapin").taps.single().stationCode)
-        // 1 Dec: Tre Torri, and Garibaldi through the M2 turnstiles (not M5's code)
-        assertEquals(0x3be, load("b_tretorri_after_tapin").lastTap!!.stationCode)
-        assertEquals(0x367, load("b_garibaldi_m2_after_tapout").taps.first { it.type == TapType.OUT }.stationCode)
+        // An interchange has a number for each line: here the M2 turnstiles, not M5's
+        assertEquals(0x3be, load("b_trip1_after_tapin").lastTap!!.stationCode)
+        assertEquals(0x367, load("b_trip1_after_tapout").taps.first { it.type == TapType.OUT }.stationCode)
     }
 
     @Test
@@ -147,9 +147,9 @@ class StibmTicketTest {
     @Test
     fun journeyCertainAfterAScanWithoutIt() {
         val store = TicketStore(File.createTempFile("scans", ".json").apply { delete() })
-        store.add(dump("a_after_topup"))   // 18:45, no journey
-        store.add(dump("a_after_tapin"))   // 18:46, tapped in at 18:46
-        val later = load("a_after_tapout") // 18:58
+        store.add(dump("a_after_topup"))   // no journey
+        store.add(dump("a_after_tapin"))   // just tapped in
+        val later = load("a_after_tapout")
         store.add(later.dump)
         val times = store.journeyTimes(later, 90)!!
         assertTrue(times.certain)
@@ -172,10 +172,10 @@ class StibmTicketTest {
         assertEquals(nov18, date("used_before_topup"))
         for (n in listOf("a_trip1_after_tapin", "a_trip1_after_tapout", "a_after_tapin", "a_after_tapout", "a_after_topup_mid_journey"))
             assertEquals(n, nov27, date(n))
-        for (n in listOf("b_tretorri_after_tapin", "b_garibaldi_m2_after_tapout", "b_gioia_after_reentry", "b_centrale_after_tapout",
-            "b_centrale_after_topup", "b_caiazzo_after_tapin", "b_gerusalemme_after_tapout"))
+        for (n in listOf("b_trip1_after_tapin", "b_trip1_after_tapout", "b_trip2_after_reentry", "b_trip2_after_tapout",
+            "b_trip2_after_topup", "b_trip3_after_tapin", "b_trip3_after_tapout"))
             assertEquals(n, dec1, date(n))
-        // Top-ups a week and ten days later rewrote the last record, still dated 1 Dec
+        // Later top-ups rewrote the last record, which keeps its date
         assertEquals(dec1, date("two_rides_after_topup"))
         assertEquals(dec1, date("three_rides_after_topup"))
         // Products loaded on a ticket with nothing left carry that day
@@ -185,14 +185,14 @@ class StibmTicketTest {
 
     @Test
     fun oldJourneyDatedFromTheTicket() {
-        // Scanned on 11 Dec at 17:02: the last journey started at 18:23, on 1 Dec, not on 10 Dec
+        // Scanned days later, earlier in the day than the journey started: not yesterday's
         val t = load("three_rides_after_topup")
         val times = JourneyClock.resolve(t, 90, null, null)!!
         assertEquals(LocalDateTime.of(2026, 12, 1, 18, 23), local(times.start))
         assertTrue(times.certain)
-        // The same journey as on the 1 Dec scans, though top-ups since added 3 to its number
-        assertTrue(JourneyClock.sameJourney(load("b_gerusalemme_after_tapout"), t))
-        assertFalse(JourneyClock.sameJourney(load("b_tretorri_after_tapin"), t))
+        // The same journey as on the earlier scans, though top-ups since added 3 to its number
+        assertTrue(JourneyClock.sameJourney(load("b_trip3_after_tapout"), t))
+        assertFalse(JourneyClock.sameJourney(load("b_trip1_after_tapin"), t))
     }
 
     @Test
@@ -231,17 +231,17 @@ class StibmTicketTest {
 
     @Test
     fun busTramValidation() {
-        // Bus 85, then (probably) tram 19, on 3 Nov; tickets A and B were used together
+        // A bus, then (probably) a tram; tickets A and B carry the same validations
         for (n in listOf("a_before_trip1", "b_ticket_bus_tram")) {
             val t = load(n)
             val tap = t.lastTap!!
             assertTrue(n, tap.isSurface)
             assertEquals(n, hm(18, 26), tap.minuteOfDay)
             assertEquals(n, TapType.REENTRY, tap.type)
-            // The start is inferred from the field repeated on tram 10, not independently timed
+            // The start is inferred from the field repeated on tram records, not independently timed
             assertEquals(n, hm(17, 4), tap.journeyStartMinute)
             assertEquals(n, 85, tap.line)
-            // Bought on 7 Nov, the newest product doesn't date it: the older one does
+            // Bought after the journey, the newest product doesn't date it: the older one does
             assertEquals(n, LocalDate.of(2026, 11, 3), t.journeyDate(tap))
             val j = JourneyClock.resolve(t, 90, null, null)!!
             assertEquals(LocalDateTime.of(2026, 11, 3, 17, 4), local(j.start))
@@ -261,7 +261,7 @@ class StibmTicketTest {
         val two = load("two_rides_after_topup")
         assertEquals(2, two.unusedRides)
         assertEquals(listOf(0x3938, 0x5e00), two.products.map { it.salePoint })
-        // Three rides, two slots: the 1 Dec product (unused) was overwritten
+        // Three rides, two slots: an unused product was overwritten
         val three = load("three_rides_after_topup")
         assertEquals(3, three.unusedRides)
         assertEquals(11, three.loads); assertEquals(10, three.topUps)
@@ -311,9 +311,9 @@ class StibmTicketTest {
 
     @Test
     fun tramTapInStartsAJourney() {
-        // 20 Dec 23:34: first validation on tram 19, after the Portello top-up. The old build
-        // read the start as 18:09 and showed no journey in progress
-        val t = load("a_tram19_after_tapin")
+        // First validation on a tram, after a top-up: the journey starts with the tap itself, not
+        // at the time in the record's last field
+        val t = load("a_tram_after_tapin")
         val tap = t.lastTap!!
         assertTrue(tap.isSurface)
         assertEquals(TapType.IN, tap.type)
@@ -326,14 +326,14 @@ class StibmTicketTest {
         assertEquals(LocalDateTime.of(2026, 12, 20, 23, 34), local(j.start))
         assertTrue(j.certain)
         assertTrue(j.isActive(Instant.ofEpochMilli(t.dump.scannedAt)))
-        // Only this validation belongs to the journey, not the 15 Dec tram 10 record
+        // Only this validation belongs to the journey, not the older tram record
         assertEquals(listOf(hm(23, 34)), t.lastJourneyTaps.map { it.minuteOfDay })
     }
 
     @Test
-    fun doubleTopUpAtPortello() {
-        // 20 Dec: two rides loaded at once at Portello. One product (day +1), the other slot
-        // cleared, and only the 19:02 tram record kept: it still carries the 18:56 start
+    fun doubleTopUp() {
+        // Two rides loaded at once: one product (day +1), the other slot cleared, and only the
+        // latest tram record kept, still with the journey's start
         val t = load("a_after_double_topup")
         assertEquals(listOf(0x395e), t.products.map { it.salePoint })
         assertEquals(listOf(0x619), t.products.map { it.issueCounter })
@@ -348,8 +348,7 @@ class StibmTicketTest {
 
     @Test
     fun foundTicket() {
-        // Bought 19 Dec (sale point 0x3874, unknown), first tap-in 11:32 (gone), in again at
-        // 0x39d at 12:22, out at Domodossola 12:47
+        // Unknown sale point; the first tap-in is overwritten, leaving a re-entry and a tap-out
         val t = load("found_ticket")
         assertEquals(listOf(0x3874), t.products.map { it.salePoint })
         assertEquals(0, t.unusedRides)
@@ -362,7 +361,7 @@ class StibmTicketTest {
     @Test
     fun salePointsNamedByMachine() {
         val names = StationNames(StationNames.parseKnown(File("src/main/assets/stibm_codes.json").readText()), emptyMap())
-        // Tre Torri's machines 0x3950 and 0x3956, Portello's 0x395e: not by first three digits
+        // Machines sharing the first three digits can be at different stations
         assertEquals("Tre Torri M5", names.name(CodeKind.SALE, 0x3953))
         assertNull(names.name(CodeKind.SALE, 0x395a))
         assertNull(names.name(CodeKind.SALE, 0x3874))
@@ -383,26 +382,26 @@ class StibmTicketTest {
         assertEquals("Tre Torri M5", names.name(CodeKind.SALE, 0x3950))
         assertEquals("Garibaldi M5", names.name(CodeKind.SALE, 0x3926))
         assertNull(names.name(CodeKind.SALE, 0x2206))
-        // The loaded tickets' 7 Nov machine is no longer asked about
+        // The loaded tickets' machine is no longer asked about
         assertTrue(load("mi1mi3_loaded_a").unknownCodes(names).none { it.kind == CodeKind.SALE })
     }
 
     @Test
     fun twoTripsInOneJourney() {
-        // Tre Torri in 16:29, Garibaldi out 16:39, Gioia in again 16:49, Centrale out 16:53:
+        // In, out, in again, out:
         // one journey (same number and start), one ride used, later validations all "2"
-        val names = listOf("b_tretorri_after_tapin", "b_garibaldi_m2_after_tapout", "b_gioia_after_reentry", "b_centrale_after_tapout")
+        val names = listOf("b_trip1_after_tapin", "b_trip1_after_tapout", "b_trip2_after_reentry", "b_trip2_after_tapout")
         val tickets = names.map { load(it) }
         assertEquals(setOf(2031), tickets.flatMap { t -> t.lastJourneyTaps.map { it.journeyNumber } }.toSet())
         assertEquals(setOf(hm(16, 29)), tickets.flatMap { t -> t.lastJourneyTaps.map { it.journeyStartMinute } }.toSet())
         assertEquals(setOf(0), tickets.map { it.unusedRides }.toSet())
-        val gioia = load("b_gioia_after_reentry").lastTap!!
-        assertEquals(hm(16, 49), gioia.minuteOfDay)
-        assertEquals(TapType.REENTRY, gioia.type) // bit 37
-        assertEquals(0x366, gioia.stationCode)
-        assertEquals(TapType.IN, load("b_tretorri_after_tapin").lastTap!!.type)
-        // Topping up at Centrale (M2): sale point station 0x3b5, the journey record kept
-        val topup = load("b_centrale_after_topup")
+        val reentry = load("b_trip2_after_reentry").lastTap!!
+        assertEquals(hm(16, 49), reentry.minuteOfDay)
+        assertEquals(TapType.REENTRY, reentry.type) // bit 37
+        assertEquals(0x366, reentry.stationCode)
+        assertEquals(TapType.IN, load("b_trip1_after_tapin").lastTap!!.type)
+        // Topping up keeps the journey record
+        val topup = load("b_trip2_after_topup")
         assertEquals(listOf(0x3b56), topup.products.map { it.salePoint })
         assertEquals(1, topup.unusedRides)
         assertEquals(hm(16, 29), topup.lastTap!!.journeyStartMinute)
@@ -413,17 +412,17 @@ class StibmTicketTest {
         val names = StationNames(StationNames.parseKnown(java.io.File("src/main/assets/stibm_codes.json").readText()), emptyMap())
         assertEquals("Loreto", names.name(CodeKind.TAP, 0x3a3))
         assertEquals("Tre Torri M5", names.name(CodeKind.TAP, 0x3be))
-        assertEquals("Caiazzo M2", names.name(CodeKind.TAP, load("b_caiazzo_after_tapin").lastTap!!.stationCode))
-        assertEquals("Gerusalemme M5", names.name(CodeKind.TAP, load("b_gerusalemme_after_tapout").lastTap!!.stationCode))
-        assertEquals(TapType.OUT, load("b_gerusalemme_after_tapout").lastTap!!.type)
+        assertEquals("Caiazzo M2", names.name(CodeKind.TAP, load("b_trip3_after_tapin").lastTap!!.stationCode))
+        assertEquals("Gerusalemme M5", names.name(CodeKind.TAP, load("b_trip3_after_tapout").lastTap!!.stationCode))
+        assertEquals(TapType.OUT, load("b_trip3_after_tapout").lastTap!!.type)
         assertEquals("Centrale M2", names.name(CodeKind.SALE, 0x3b56))
-        assertTrue(load("b_centrale_after_topup").unknownCodes(names).isEmpty())
+        assertTrue(load("b_trip2_after_topup").unknownCodes(names).isEmpty())
         assertEquals(listOf("Gerusalemme M5", "Moscova M2"), load("three_rides_after_topup").products.map { names.name(CodeKind.SALE, it.salePoint) })
     }
 
     @Test
     fun reportsAreMinimalUnlessAsked() {
-        val code = load("b_caiazzo_after_tapin").unknownCodes(StationNames(emptyMap(), emptyMap())).first { it.kind == CodeKind.TAP }
+        val code = load("b_trip3_after_tapin").unknownCodes(StationNames(emptyMap(), emptyMap())).first { it.kind == CodeKind.TAP }
         val plain = io.github.ljlies.trasportami.contribute.Contribution.issueBody(code, "Caiazzo M2", "test")
         assertTrue(plain.contains("0x364"))
         assertFalse(plain.contains("18:23"))

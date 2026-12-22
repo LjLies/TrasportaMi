@@ -45,11 +45,10 @@ tickets done for this project (the layout is also documented in the `milan-ultra
 **experimental**. Known limits:
 
 - The ticket stores the time of day of the journey, and its date as a count of days from the
-  latest product loaded. The date is checked on journeys on three dates and two tickets, but not
-  yet on a tap-in while two rides were unused, so the app uses it only where it can't be off:
-  when it agrees with the last 24 hours, or is earlier. Otherwise it assumes the last 24 hours,
-  and is certain when an earlier scan of the same ticket (less than a day before) didn't have
-  the journey yet.
+  latest product loaded. The date has been checked on a few journeys, but not yet on a tap-in
+  while two rides were unused, so the app uses it only where it can't be off: when it agrees
+  with the last 24 hours, or is earlier. Otherwise it assumes the last 24 hours, and is certain
+  when an earlier scan of the same ticket (less than a day before) didn't have the journey yet.
 - The product type isn't decoded: the validity (Mi1–Mi3 90 min, +20 min per extra zone) is a
   setting.
 - Station codes in tap records (ATM's 11-bit station numbers) and sale point codes in product records are known only
