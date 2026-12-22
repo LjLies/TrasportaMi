@@ -45,11 +45,16 @@ import io.github.ljlies.trasportami.nearby.NearbyViewModel
 import io.github.ljlies.trasportami.ticket.TicketViewModel
 
 enum class Screen {
-    MAIN, SETTINGS, DIAGNOSTICS, ABOUT;
+    MAIN, SETTINGS, DIAGNOSTICS, ABOUT, LINE;
 
     /** Where back leads from here */
-    val parent get() = when (this) { MAIN, SETTINGS -> MAIN; DIAGNOSTICS, ABOUT -> SETTINGS }
+    val parent get() = when (this) { MAIN, SETTINGS, LINE -> MAIN; DIAGNOSTICS, ABOUT -> SETTINGS }
 }
+private val LINE_SAVER = androidx.compose.runtime.saveable.listSaver<LineRequest, Any>(
+    save = { listOf(it.line, it.from ?: -1L, it.towards ?: -1L, it.aboard) },
+    restore = { LineRequest(it[0] as String, (it[1] as Long).takeIf { id -> id >= 0 }, (it[2] as Long).takeIf { id -> id >= 0 }, it[3] as Boolean) },
+)
+
 enum class Tab { NEARBY, LINES, TICKET }
 
 @Composable
@@ -77,6 +82,12 @@ fun AppRoot(
     if (openTrenord) TrenordDialog(onTrenordClosed)
     var screen by rememberSaveable { mutableStateOf(Screen.MAIN) }
     var tab by rememberSaveable { mutableStateOf(startTab) }
+    // The line whose stops are shown, as strings and numbers so that it survives a restart
+    var lineShown by rememberSaveable(stateSaver = LINE_SAVER) { mutableStateOf(LineRequest("")) }
+    fun showLine(request: LineRequest) {
+        lineShown = request
+        screen = Screen.LINE
+    }
     val ticketState by tickets.state.collectAsState()
     // Reading a ticket shows it, whatever was on screen
     LaunchedEffect(ticketState.scanCount, ticketState.reading) {
@@ -99,12 +110,10 @@ fun AppRoot(
             onStopOpened()
         }
     }
-    // The line being ridden: its next stop, where its lines can be unfolded
+    // The line being ridden: its stops, to pick the one to get off at
     LaunchedEffect(openLine) {
         if (openLine != null) {
-            tab = Tab.NEARBY
-            screen = Screen.MAIN
-            openLine.next?.let { nearby.showStop(it) }
+            showLine(LineRequest(openLine.line, openLine.next, openLine.last, aboard = true))
             onLineOpened()
         }
     }
@@ -135,8 +144,14 @@ fun AppRoot(
                 val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                 Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
                     when (tab) {
-                        Tab.NEARBY -> NearbyScreen(nearby, onSettings = { screen = Screen.SETTINGS }, insets = insets)
-                        Tab.LINES -> if (lines != null) LinesScreen(lines, onSettings = { screen = Screen.SETTINGS }, insets = insets)
+                        Tab.NEARBY -> NearbyScreen(
+                            nearby, onSettings = { screen = Screen.SETTINGS }, insets = insets,
+                            onLine = { line, stop -> showLine(LineRequest(line.short, stop?.stop?.id)) },
+                        )
+                        Tab.LINES -> if (lines != null) LinesScreen(
+                            lines, onSettings = { screen = Screen.SETTINGS }, insets = insets,
+                            onLine = { showLine(LineRequest(it.short)) },
+                        )
                         Tab.TICKET -> TicketScreen(tickets, nfcEnabled, onSettings = { screen = Screen.SETTINGS }, insets = insets)
                     }
                 }
@@ -148,6 +163,11 @@ fun AppRoot(
             )
             Screen.DIAGNOSTICS -> DiagnosticsScreen(onBack = ::back)
             Screen.ABOUT -> AboutScreen(onBack = ::back)
+            Screen.LINE -> LineScreen(lineShown, onBack = ::back, onStop = { stop ->
+                tab = Tab.NEARBY
+                screen = Screen.MAIN
+                nearby.showStop(stop.id)
+            })
         }
     }
 }

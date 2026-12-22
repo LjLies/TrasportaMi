@@ -58,6 +58,8 @@ data class NearbyState(
     val updatedAt: Long = 0,
     /** Non-null while searching by name. */
     val query: String? = null,
+    /** Lines found by the search. */
+    val lines: List<io.github.ljlies.trasportami.transit.Line> = emptyList(),
     /** The distance list has reached its end. */
     val complete: Boolean = false,
     /** The metro lines' status, when known. */
@@ -90,6 +92,8 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var byDistance: List<Stop> = emptyList()
     @Volatile private var shown = PAGE
     @Volatile private var searchResults: List<Stop>? = null
+    /** Of the search results, those found through a line: only that line is shown there. */
+    @Volatile private var searchedLines: Map<Long, Set<String>> = emptyMap()
     @Volatile private var visible: Set<Long> = emptySet()
 
     private val atm = ConcurrentHashMap<Long, List<AtmWait>>()
@@ -169,7 +173,8 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val stop = withContext(Dispatchers.IO) { db.stop(stopId) } ?: return@launch
             searchJob?.cancel()
-            _state.update { it.copy(query = stop.name) }
+            _state.update { it.copy(query = stop.name, lines = emptyList()) }
+            searchedLines = emptyMap()
             searchResults = listOf(stop)
             rebuild()
             fetchLive(listOf(stop), maxAgeMs = 0)
@@ -181,13 +186,18 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         searchJob?.cancel()
         if (query == null) {
             searchResults = null
+            searchedLines = emptyMap()
+            _state.update { it.copy(lines = emptyList()) }
             rebuild()
             return
         }
         searchJob = viewModelScope.launch {
             delay(250)
             val loc = _state.value.location
-            searchResults = withContext(Dispatchers.IO) { db.search(query, loc?.latitude, loc?.longitude) }
+            val found = withContext(Dispatchers.IO) { db.find(query, loc?.latitude, loc?.longitude) }
+            searchedLines = found.servedBy
+            searchResults = found.stops
+            _state.update { it.copy(lines = found.lines) }
             rebuild()
             fetchLive(targets())
             if (_state.value.trenord == null) fetchTrenord()
@@ -337,12 +347,13 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         val lines = db.linesAt(s)
         val trenord = _state.value.trenord
         val rows = Departures.rows(s, lines, now, countDown(atm[s.id], liveAt[s.id]?.let { (System.currentTimeMillis() - it) / 60_000.0 } ?: 0.0), boards[s.id], schedule, _state.value.metro?.lines, _state.value.alerts, _state.value.changes, trenord)
-        val reaching = db.linesReaching(s)
+        val only = searchedLines[s.id]
+        val reaching = db.linesReaching(s).filter { only == null || it.short in only }
         return StopView(
             s, d,
             loc?.let { Geo.bearing(it.latitude, it.longitude, s.lat, s.lon) } ?: 0.0,
             if (d.isNaN()) 0.0 else Geo.walkMinutes(d, kmh),
-            rows, liveState,
+            if (only == null) rows else rows.filter { it.line.short in only }, liveState,
             if (isTrain) Departures.stationNotices(lines, rows, trenord) else emptyList(),
             reaching.map { it.short }.toSet(),
             reaching.filter { r -> lines.none { it.line.short == r.short } },

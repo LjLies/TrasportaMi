@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Event
@@ -111,7 +113,7 @@ import kotlin.math.roundToInt
 
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 @Composable
-fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInsets) {
+fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInsets, onLine: (Line, StopView?) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val settings = remember { Settings(context) }
     var noticeSeen by remember { mutableStateOf(settings.liveNoticeSeen) }
@@ -144,14 +146,11 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
         state.location?.let { Compass.declination(it) } ?: 0f
     }
     var pendingFollow by remember { mutableStateOf<Tracked?>(null) }
-    var pendingRide by remember { mutableStateOf<Ride?>(null) }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         io.github.ljlies.trasportami.news.NewsJob.schedule(context)
         // Follow anyway: without the permission the departure is still tracked, just quietly
         pendingFollow?.let { t -> TrackingService.start(context, t) }
         pendingFollow = null
-        pendingRide?.let { r -> TrackingService.start(context, r) }
-        pendingRide = null
     }
     val resources = androidx.compose.ui.platform.LocalResources.current
     fun follow(t: Tracked) {
@@ -163,19 +162,8 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
             notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else TrackingService.start(context, t)
     }
-    fun ride(r: Ride) {
-        // An approximate position can't tell one stop from the next: say so rather than stay silent later
-        val precise = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val text = if (precise) resources.getString(R.string.ride_started, r.stopName, r.line) else resources.getString(R.string.ride_needs_precise)
-        android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
-        if (!precise) return
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingRide = r
-            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else TrackingService.start(context, r)
-    }
+    val rides = rememberRideActions()
+    val riding by TrackingService.riding.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     LaunchedEffect(listState) {
         // Only cards that stay on screen for a moment get live data: a quick fling fetches nothing
@@ -207,8 +195,8 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
                 estimated = est.kind == Kind.AVERAGE, stopId = stop.stop.id,
             ))
         },
-        onAlight = { stop, line -> ride(Ride(stop.stop.id, stop.stop.name, line.short)) },
-        onQuery = vm::search, listState = listState, onHold = { vm.hold(it) },
+        onAlight = { stop, line -> rides.alight(Ride(stop.stop.id, stop.stop.name, line.short)) },
+        onQuery = vm::search, listState = listState, onHold = { vm.hold(it) }, onLine = onLine, riding = riding,
     )
 
 }
@@ -249,6 +237,10 @@ fun NearbyScaffold(
     onQuery: (String?) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     onHold: (Long) -> Unit = {},
+    /** Opens a line's stops, from the stop it was tapped at if any. */
+    onLine: (Line, StopView?) -> Unit = { _, _ -> },
+    /** The line the user is on, or at the stop to get on: getting off is what's next there. */
+    riding: String? = null,
 ) {
     val searching = state.query != null
     Scaffold(
@@ -298,7 +290,7 @@ fun NearbyScaffold(
             }
             if (!searching && metroTrouble(state.metro, state.alerts)) item(key = "metro") { MetroAlert(state.metro, state.alerts) }
             when {
-                searching -> if (state.query!!.isNotBlank() && state.stops.isEmpty()) item { Hint(stringResource(R.string.search_none)) }
+                searching -> if (state.query!!.isNotBlank() && state.stops.isEmpty() && state.lines.isEmpty()) item { Hint(stringResource(R.string.search_none)) }
                 !hasPermission -> item {
                     SoftCard(container = MaterialTheme.colorScheme.primaryContainer) {
                         Text(stringResource(R.string.location_needed))
@@ -308,7 +300,12 @@ fun NearbyScaffold(
                 state.location == null -> item { Hint(stringResource(R.string.locating)) }
                 state.stops.isEmpty() && state.updatedAt > 0 -> item { Hint(stringResource(R.string.no_stops)) }
             }
-            items(state.stops, key = { it.stop.id }) { s -> StopCard(s, heading, state.sortBySoonest, onHold, state.trenord, onAlight = { onAlight(s, it) }) { onFollow(s, it) } }
+            if (searching && state.lines.isNotEmpty()) item(key = "lines") { FoundLines(state.lines) { onLine(it, null) } }
+            // A line, and a stop's name that isn't one of its stops
+            if (searching && state.lines.isNotEmpty() && state.stops.isEmpty() && ' ' in state.query!!.trim()) item { Hint(stringResource(R.string.search_none_on_line)) }
+            items(state.stops, key = { it.stop.id }) { s ->
+                StopCard(s, heading, state.sortBySoonest, onHold, state.trenord, onAlight = { onAlight(s, it) }, onLine = { onLine(it, s) }, riding = riding) { onFollow(s, it) }
+            }
             if (!searching && !state.sortBySoonest && state.complete && state.stops.isNotEmpty()) item {
                 Text(
                     stringResource(R.string.list_end), style = MaterialTheme.typography.bodySmall,
@@ -320,8 +317,24 @@ fun NearbyScaffold(
     }
 }
 
+/** The lines a search found: tapping one shows its stops. */
 @Composable
-private fun Hint(text: String) {
+private fun FoundLines(lines: List<Line>, onLine: (Line) -> Unit) {
+    SoftCard {
+        for (l in lines) Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onLine(l) }.padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LineBadge(l)
+            Spacer(Modifier.width(10.dp))
+            Text(routeName(l.long).ifBlank { l.short }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.line_stops), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun Hint(text: String) {
     Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
         Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(8.dp))
@@ -345,6 +358,8 @@ private fun StopCard(
     trenord: io.github.ljlies.trasportami.realtime.TrenordReport? = null,
     shownAbove: Set<String> = emptySet(),
     onAlight: (Line) -> Unit = {},
+    onLine: (Line) -> Unit = {},
+    riding: String? = null,
     onFollow: (DepartureRow) -> Unit,
 ) {
     var open by remember(s.stop.id) { mutableStateOf<String?>(null) }
@@ -408,7 +423,11 @@ private fun StopCard(
             val key = r.line.short + "/" + r.headsign
             DepartureLine(r, s.walkMin) { open = if (open == key) null else key }
             androidx.compose.animation.AnimatedVisibility(open == key) {
-                DepartureDetails(r, s.walkMin, onAlight = if (r.line.short in s.reachedBy) ({ onAlight(r.line) }) else null) { onFollow(r) }
+                DepartureDetails(
+                    r, s.walkMin, onAlight = if (r.line.short in s.reachedBy) ({ onAlight(r.line) }) else null,
+                    onStops = if (r.line.mode != Mode.TRAIN) ({ onLine(r.line) }) else null,
+                    riding = r.line.short.equals(riding, ignoreCase = true),
+                ) { onFollow(r) }
             }
             // The line's own notices show without unfolding the line: the board's, then articles
             for (n in r.notices) if (noticeKey(n) !in sharedKeys) when {
@@ -422,7 +441,7 @@ private fun StopCard(
             LineBadge(l)
             Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.line_ends_here), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { onAlight(l) }) { Text(stringResource(R.string.ride_start)) }
+            NotifyButton(stringResource(R.string.ride_start)) { onAlight(l) }
         }
         if (s.rows.isEmpty() && (s.endingHere.isEmpty() || s.live == Live.LOADING)) Text(
             stringResource(if (s.live == Live.LOADING) R.string.loading else R.string.no_service_soon),
@@ -598,46 +617,41 @@ private fun Notice(n: io.github.ljlies.trasportami.realtime.Bulletin) {
 
 /** A line unfolded: its next departures, how often it runs, when to leave, and Follow. */
 @Composable
-private fun DepartureDetails(r: DepartureRow, walkMin: Double, onAlight: (() -> Unit)? = null, onFollow: () -> Unit) {
+private fun DepartureDetails(r: DepartureRow, walkMin: Double, onAlight: (() -> Unit)? = null, onStops: (() -> Unit)? = null, riding: Boolean = false, onFollow: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(start = 50.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val small = MaterialTheme.typography.bodySmall
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
-        r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
-            if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
-            else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
-        val trains = r.estimates.filter { it.kind == Kind.TRAIN }
-        for (t in trains.take(4)) {
-            val parts = listOfNotNull(
-                waitString(t),
-                t.platform?.let { stringResource(R.string.platform, it) },
-                t.train?.let { stringResource(R.string.train_number, it) },
-            )
-            Text(parts.joinToString(" · "), style = small, color = soft,
-                textDecoration = if (t.cancelled) TextDecoration.LineThrough else null)
-        }
-        r.headwayMin?.let { Text(stringResource(R.string.runs_every, it.roundToInt().coerceAtLeast(1)), style = small, color = soft) }
-        if (r.estimates.any { it.kind == Kind.AVERAGE && !it.noService } && r.estimates.none { it.kind == Kind.LIVE }) {
-            Text(stringResource(R.string.average_note), style = small, color = soft)
-        }
-        r.catchable(walkMin)?.takeIf { it.kind != Kind.AVERAGE }?.let { c ->
-            val spare = (c.inMinutes - walkMin).roundToInt()
-            Text(
-                if (spare <= 0) stringResource(R.string.leave_now)
-                else stringResource(R.string.leave_in, spare),
-                style = small, color = soft,
-            )
-        }
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = onFollow, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                Icon(Icons.Filled.NotificationsActive, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.track_start))
-            }
-            if (onAlight != null) androidx.compose.material3.OutlinedButton(onClick = onAlight, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                Text(stringResource(R.string.ride_start))
+        // The star in the corner, where it stays whatever else there is
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                r.status?.let { Notice(io.github.ljlies.trasportami.realtime.Bulletin(
+                    if (it.label.isEmpty()) stringResource(R.string.metro_line_status, r.line.short, statusText(it.text))
+                    else stringResource(R.string.metro_direction_status, r.line.short, it.label, statusText(it.text)), "")) }
+                val trains = r.estimates.filter { it.kind == Kind.TRAIN }
+                for (t in trains.take(4)) {
+                    val parts = listOfNotNull(
+                        waitString(t),
+                        t.platform?.let { stringResource(R.string.platform, it) },
+                        t.train?.let { stringResource(R.string.train_number, it) },
+                    )
+                    Text(parts.joinToString(" · "), style = small, color = soft,
+                        textDecoration = if (t.cancelled) TextDecoration.LineThrough else null)
+                }
+                r.headwayMin?.let { Text(stringResource(R.string.runs_every, it.roundToInt().coerceAtLeast(1)), style = small, color = soft) }
+                if (r.estimates.any { it.kind == Kind.AVERAGE && !it.noService } && r.estimates.none { it.kind == Kind.LIVE }) {
+                    Text(stringResource(R.string.average_note), style = small, color = soft)
+                }
+                r.catchable(walkMin)?.takeIf { it.kind != Kind.AVERAGE }?.let { c ->
+                    val spare = (c.inMinutes - walkMin).roundToInt()
+                    Text(
+                        if (spare <= 0) stringResource(R.string.leave_now)
+                        else stringResource(R.string.leave_in, spare),
+                        style = small, color = soft,
+                    )
+                }
             }
             // Starred lines get their news at the regular pace, whatever the news setting
             if (r.line.mode != Mode.TRAIN || io.github.ljlies.trasportami.realtime.TrenordNews.isLine(r.line.short)) {
@@ -645,7 +659,8 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onAlight: (() -> 
                 val settings = remember { io.github.ljlies.trasportami.Settings(context) }
                 var starred by remember(r.line.short) { mutableStateOf(r.line.short in settings.favoriteLines) }
                 // Just the star, as in most apps; its meaning is told in My lines
-                IconButton(onClick = {
+                // Its icon in line with the times above, not its touch area
+                IconButton(modifier = Modifier.offset(x = 12.dp), onClick = {
                     starred = !starred
                     settings.favoriteLines = if (starred) settings.favoriteLines + r.line.short else settings.favoriteLines - r.line.short
                     io.github.ljlies.trasportami.news.NewsJob.schedule(context)
@@ -658,6 +673,12 @@ private fun DepartureDetails(r: DepartureRow, walkMin: Double, onAlight: (() -> 
                 }
             }
         }
+        // What to be notified of
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NotifyButton(stringResource(R.string.track_start), main = !riding || onAlight == null, onFollow)
+            if (onAlight != null) NotifyButton(stringResource(R.string.ride_start), main = riding, onAlight)
+        }
+        if (onStops != null) OpenButton(stringResource(R.string.line_stops), onStops)
     }
 }
 

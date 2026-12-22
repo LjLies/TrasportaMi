@@ -199,10 +199,10 @@
     <string name="walking_fast">Brisk (5.5 km/h)</string>
     <string name="settings_arrival">Stop following on arrival</string>
     <string name="settings_arrival_desc">Close the notification of a departure you\'re following once you reach the stop</string>
-    <string name="search">Search stops and stations</string>
-    <string name="search_hint">Stop or station</string>
+    <string name="search">Search lines, stops and stations</string>
+    <string name="search_hint">Line, stop or both</string>
     <string name="search_close">Close search</string>
-    <string name="search_none">No stops or stations by that name.</string>
+    <string name="search_none">No lines, stops or stations by that name.</string>
     <string name="no_service_soon">No departures in the next few hours.</string>
     <string name="legend_soonest">Stops within a quarter of an hour on foot, by the first departure you can still reach on foot.</string>
     <string name="track_started">Following %1$s → %2$s in the notifications</string>
@@ -388,6 +388,18 @@
     <string name="line_direction_unknown">The next stop shows once you\'re moving along the line</string>
     <string name="settings_next_stop">Next stop after a scan</string>
     <string name="settings_next_stop_desc">When you read a ticket just validated on a bus or tram: the stops in a notification, until you leave the line. Needs the precise location</string>
+    <string name="line_stops">Stops</string>
+    <string name="line_no_stops">The stops of this line aren\'t in the timetable.</string>
+    <string name="line_pick_stop">Tap the stop you\'re going to, to be alerted before it.</string>
+    <string name="line_aboard">I\'m on this line</string>
+    <string name="line_aboard_started">You\'ll see the next stops of line %1$s in the notifications</string>
+    <string name="line_direction_via">%1$s via %2$s</string>
+    <string name="line_directions">Towards</string>
+    <string name="line_next_here">Next stop</string>
+    <string name="line_from_here">From here</string>
+    <string name="line_near_you">Near you</string>
+    <string name="line_open_stop">Waits at this stop</string>
+    <string name="search_none_on_line">No stop by that name on this line.</string>
     <string name="channel_next_stop">Next stop</string>
     <string name="channel_next_stop_desc">The next stop of the line you\'re on: pops up, without a sound, each time it changes</string>
 </resources>

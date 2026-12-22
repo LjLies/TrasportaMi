@@ -195,10 +195,10 @@
     <string name="walking_fast">Svelto (5,5 km/h)</string>
     <string name="settings_arrival">Smetti di seguire all\'arrivo</string>
     <string name="settings_arrival_desc">Chiudi la notifica della partenza che stai seguendo quando arrivi alla fermata</string>
-    <string name="search">Cerca fermate e stazioni</string>
-    <string name="search_hint">Fermata o stazione</string>
+    <string name="search">Cerca linee, fermate e stazioni</string>
+    <string name="search_hint">Linea, fermata o entrambe</string>
     <string name="search_close">Chiudi la ricerca</string>
-    <string name="search_none">Nessuna fermata o stazione con quel nome.</string>
+    <string name="search_none">Nessuna linea, fermata o stazione con quel nome.</string>
     <string name="no_service_soon">Nessuna partenza nelle prossime ore.</string>
     <string name="legend_soonest">Fermate entro un quarto d\'ora a piedi, in ordine di prima partenza raggiungibile a piedi.</string>
     <string name="track_started">Segui %1$s → %2$s nelle notifiche</string>
@@ -393,6 +393,18 @@
     <string name="line_direction_unknown">La prossima fermata compare quando ti muovi lungo la linea</string>
     <string name="settings_next_stop">Prossima fermata dopo la scansione</string>
     <string name="settings_next_stop_desc">Quando leggi un biglietto appena convalidato su bus o tram: le fermate in una notifica, finché non lasci la linea. Serve la posizione precisa</string>
+    <string name="line_stops">Fermate</string>
+    <string name="line_no_stops">Le fermate di questa linea non sono negli orari.</string>
+    <string name="line_pick_stop">Tocca la fermata a cui vai: ti avviso prima di arrivarci.</string>
+    <string name="line_aboard">Sono su questa linea</string>
+    <string name="line_aboard_started">Vedrai le prossime fermate della linea %1$s nelle notifiche</string>
+    <string name="line_direction_via">%1$s via %2$s</string>
+    <string name="line_directions">Verso</string>
+    <string name="line_next_here">Prossima fermata</string>
+    <string name="line_from_here">Da qui</string>
+    <string name="line_near_you">Vicino a te</string>
+    <string name="line_open_stop">Attese a questa fermata</string>
+    <string name="search_none_on_line">Nessuna fermata con quel nome su questa linea.</string>
     <string name="channel_next_stop">Prossima fermata</string>
     <string name="channel_next_stop_desc">La prossima fermata della linea su cui sei: compare in alto, senza suono, ogni volta che cambia</string>
 </resources>
