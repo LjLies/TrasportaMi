@@ -114,6 +114,14 @@ class LineStopsTest {
     }
 
     @Test
+    fun accentsAreReadable() {
+        // Some names come garbled in the timetable ("CefalÃ¹"): build.py puts them right
+        assertTrue(db.search("cefalu", null, null).any { it.name.contains("Cefalù") })
+        assertTrue(db.search("liberta cesano", null, null).isNotEmpty())
+        assertTrue(db.stopsNear(duomo.first, duomo.second, 60_000.0, 100_000).none { 'Ã' in it.name })
+    }
+
+    @Test
     fun marksTheStopNearby() {
         val stop = db.stop(db.directionsOf("14")[0].stops[10])!!
         val v = lineView(db, LineRequest("14"), stop.lat, stop.lon)!!

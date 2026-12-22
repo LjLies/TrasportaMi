@@ -63,8 +63,19 @@ LOWER_WORDS = {"di", "de", "del", "della", "dei", "degli", "delle", "da", "dal",
                "str.", "strada", "vicolo", "ponte", "parco", "stazione", "staz."}
 
 
+def fix_accents(s):
+    """Undo UTF-8 that the feed's maker read as Latin-1: "Cefal\u00c3\u00b9" is "Cefal\u00f9"."""
+    def decode(m):
+        try:
+            return m.group().encode("latin-1").decode("utf-8")
+        except UnicodeDecodeError:
+            return m.group()
+    return re.sub("[\u00c2-\u00f4][\u0080-\u00bf]+", decode, s)
+
+
 def nice_name(raw):
     """ATM's GTFS names are often all lower or all upper case: make them readable."""
+    raw = fix_accents(raw)
     s = " ".join(raw.split())
     if s != s.lower() and s != s.upper():
         return s
@@ -158,7 +169,7 @@ def build_atm(z, db):
     trips = {}
     trips_by_service = collections.Counter()
     for r in read_csv(z, "trips.txt"):
-        trips[r["trip_id"]] = (r["route_id"], r["service_id"], r.get("trip_headsign", "").strip())
+        trips[r["trip_id"]] = (r["route_id"], r["service_id"], fix_accents(r.get("trip_headsign", "")).strip())
         trips_by_service[r["service_id"]] += 1
     sdays = service_dates(z)
     typical = typical_dates(sdays, trips_by_service)
