@@ -22,8 +22,8 @@ Kotlin) are under the Apache License 2.0 and are fetched at build time, not incl
   [dati.lombardia.it](https://www.dati.lombardia.it/d/3z4k-mxz9), licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Changes: summarised by `tools/transitdb/build.py` and `stations.py` into stops, lines, departures
-per hour on typical days and Trenord departures around Milan; stop names recased and metro
+Changes: summarised by `tools/transitdb/build.py` and `stations.py` into stops, lines and their sequences
+of stops, departures per hour on typical days and Trenord departures around Milan; stop names recased and metro
 platforms merged into stations. The derived data is shared under the same CC BY 4.0 terms.
 
 ## Ticket data
@@ -39,8 +39,8 @@ authentication codes, no signatures); they come from the same research, also pub
   used as test fixtures. They belong to Trenord and aren't covered by this project's licence.
 - The files in `app/src/test/resources/atm/` are synthetic: ATM's formats, with made-up texts.
 
-- `app/src/main/res/raw/hurry_toot.wav` is an original sound synthesised for TrasportaMi
-  (same licence as the code).
+- `app/src/main/res/raw/hurry_toot.wav` and `alight_chime.wav` are original sounds synthesised for
+  TrasportaMi (same licence as the code).
 
 - `app/debug.keystore` is a throwaway debug signing key (password `android`), committed so that
   debug builds made anywhere can update each other. Release builds use a separate, private key.

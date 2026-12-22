@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -57,11 +58,27 @@ data class Tracked(
 /**
  * Keeps a tracked departure in an ongoing notification: line, stop, a countdown to the
  * departure and the distance left, refreshing the live time. Ends when the user reaches the
- * stop (if so set), when the departure is past, or from the notification.
+ * stop (if so set), when the departure is past, when it's clear the user has left on it, or from
+ * the notification.
+ *
+ * It also follows the ride to a stop to get off at ([RideFollower]). There's one notification for
+ * both: the departure until the user is aboard, then the ride. If the two don't belong together
+ * (another line, or the other way) the latest one asked for stays.
+ *
+ * With neither, it can say the next stop of the line a ticket was validated on ([LineFollower]).
  */
 class TrackingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var tracked: Tracked? = null
+    private var ride: RideFollower? = null
+    /** The ride was asked for before the departure. */
+    private var rideIsOlder = false
+    private var line: LineFollower? = null
+    private var trackedSince = 0L
+    private var following: kotlinx.coroutines.Job? = null
+    private var motion = Motion()
+    /** Has been at the stop: moving off fast from there means having got on. */
+    private var wasAtStop = false
     private var distance: Double? = null
     /** Arrival only counts after having been away from the stop (not when following from it). */
     private var wasAway = false
@@ -78,29 +95,137 @@ class TrackingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val t = intent?.let { fromIntent(it) } ?: run { stopSelf(); return START_NOT_STICKY }
+        val r = intent?.let { rideFrom(it) }
+        val t = intent?.let { fromIntent(it) }
+        val a = intent?.let { aboardFrom(it) }
+        createChannel(this)
+        LineFollower.createChannel(this)
+        when {
+            t != null -> {
+                // Same line as the ride under way or planned: this is where it starts, if it's on the way there
+                val planned = ride?.ride?.takeIf { !t.isTrain && it.line.equals(t.line, ignoreCase = true) }
+                dropRide()
+                follow(t)
+                planned?.let { plan(it, older = true) }
+            }
+            r != null -> {
+                if (tracked?.let { !it.isTrain && it.line.equals(r.line, ignoreCase = true) } != true) dropDeparture()
+                dropRide()
+                plan(r)
+            }
+            a != null -> board(a)
+            else -> stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    /** The user is on [a]'s line: anything followed on it goes on from there, or its next stops are shown. */
+    private fun board(a: Aboard) {
+        val r = ride
+        val t = tracked
+        val sameRide = r != null && r.ride.line.equals(a.line, ignoreCase = true)
+        val newer = a.since >= maxOf(if (r != null) r.since else 0, if (t != null) trackedSince else 0)
+        when {
+            sameRide -> {
+                dropDeparture()
+                r.fed = false
+                r.board()
+            }
+            // An old validation doesn't undo what was asked for since; one on the followed line is that departure
+            !newer && (r != null || t != null && (t.isTrain || !t.line.equals(a.line, ignoreCase = true))) -> Unit
+            else -> {
+                dropRide()
+                dropDeparture()
+                line = LineFollower(this, a, onChange = ::update, onEnd = ::stopSelf)
+                foreground()
+                line?.start()
+                return
+            }
+        }
+        foreground()
+    }
+
+    private fun granted(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasLocation() = granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+
+    private fun foreground() {
+        publish()
+        ServiceCompat.startForeground(
+            this, NOTIFICATION_ID, notification(),
+            if (hasLocation() && Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
+        )
+    }
+
+    private fun dropLine() {
+        line?.close()
+        line = null
+    }
+
+    private fun dropRide() {
+        ride?.close()
+        ride = null
+    }
+
+    private fun dropDeparture() {
+        tracked = null
+        following?.cancel()
+        following = null
+    }
+
+    /** Follows the ride to the stop to get off at, from the departure's stop if one is followed. */
+    private fun plan(r: Ride, older: Boolean = false) {
+        rideIsOlder = older
+        dropLine()
+        val f = RideFollower(this, r, tracked?.stopId, tracked != null && wasAtStop, onChange = ::onRide, onEnd = ::stopSelf)
+        ride = f
+        foreground()
+        f.start()
+    }
+
+    private fun onRide() {
+        val f = ride ?: return
+        // The line doesn't go from one stop to the other: the latest asked for stays
+        if (tracked != null && f.fits == false && rideIsOlder) dropRide()
+        // Aboard, the departure is no longer of interest
+        else if (tracked != null && (f.fits == false || f.aboard)) {
+            dropDeparture()
+            f.fed = false
+        }
+        if (tracked != null || ride != null) update()
+    }
+
+    private fun follow(t: Tracked) {
+        dropDeparture()
+        dropLine()
         tracked = t
+        trackedSince = System.currentTimeMillis()
+        motion = Motion()
+        wasAtStop = false
+        atStop = false
         // News about this line while on the way (and for a while after)
         io.github.ljlies.trasportami.news.NewsJob.watch(this, t.line, t.departure.toEpochMilli() + WATCH_AFTER_DEPARTURE_MS)
         wasAway = false
         distance = null
         hurryCheck = HurryCheck()
         pace = PaceLearner()
-        createChannel(this)
-        val hasLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, notification(),
-            if (hasLocation && Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
-        )
-        scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
-        if (hasLocation) scope.launch {
-            Locations.updates(this@TrackingService, 4_000, 3f).collect { onLocation(it) }
-        }
-        scope.launch {
+        foreground()
+        following = scope.launch {
+            if (hasLocation()) launch {
+                Locations.updates(this@TrackingService, 4_000, 3f).collect { onLocation(it) }
+            }
             while (true) {
                 val tr = tracked ?: break
-                if (Instant.now().isAfter(tr.departure.plusSeconds(120))) { stopSelf(); break }
+                if (Instant.now().isAfter(tr.departure.plusSeconds(120))) {
+                    val f = ride
+                    if (f == null) stopSelf() else {
+                        // It has left: with the user, as far as can be told
+                        dropDeparture()
+                        f.fed = false
+                        update()
+                    }
+                    break
+                }
                 // More often as the departure gets close, to catch "arriving"
                 val left = java.time.Duration.between(Instant.now(), tr.departure).seconds
                 delay(if (left < 240) 20_000 else 60_000)
@@ -109,7 +234,6 @@ class TrackingService : Service() {
                 update()
             }
         }
-        return START_NOT_STICKY
     }
 
     private fun onLocation(loc: Location) {
@@ -118,10 +242,23 @@ class TrackingService : Service() {
         distance = d
         // Within ~35 m (or the fix's own accuracy, up to 60 m) counts as there
         val there = maxOf(35.0, minOf(loc.accuracy.toDouble(), 60.0))
+        motion.onFix(loc.latitude, loc.longitude, loc.accuracy.toDouble(), if (loc.hasSpeed()) loc.speed.toDouble() else null, System.currentTimeMillis())
+        val left = wasAtStop && d > there + 100 && motion.inVehicle(System.currentTimeMillis())
+        if (d <= there) wasAtStop = true
+        ride?.let { f ->
+            f.onFix(loc)
+            // It may have found the user aboard
+            if (tracked == null) return
+        }
+        if (left && ride == null) {
+            stopSelf()
+            return
+        }
         if (d > there + 15) wasAway = true
         pace.onDistance(d, System.currentTimeMillis())
         if (wasAway && d <= there && !atStop) learnPace()
-        if (wasAway && d <= there && Settings(this).dismissOnArrival) {
+        // With a ride to follow, the wait at the stop is part of it
+        if (wasAway && d <= there && ride == null && Settings(this).dismissOnArrival) {
             stopSelf()
             return
         }
@@ -156,6 +293,8 @@ class TrackingService : Service() {
         val t = tracked ?: return
         val d = distance ?: return
         val settings = Settings(this)
+        // Moving off from the stop on something isn't being late for it, and at first it can't be told
+        if (wasAtStop && (d < 250 || motion.inVehicle(System.currentTimeMillis()))) return
         if (t.estimated || atStop || !settings.hurrySound) return
         val walkSec = Geo.walkMinutes(d, settings.walkingKmh.toDouble()) * 60
         val leftSec = java.time.Duration.between(Instant.now(), t.departure).seconds.toDouble()
@@ -177,7 +316,7 @@ class TrackingService : Service() {
         val n = NotificationCompat.Builder(this, CHANNEL_HURRY)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(this, R.color.notification))
-            .setContentTitle(getString(R.string.hurry_title, t.line, t.headsign))
+            .setContentTitle(getString(R.string.hurry_title, lineName(this, t.line), t.headsign))
             .setContentText(
                 if (leavesInMin <= 0) getString(R.string.hurry_text_now, walkMin, t.stopName)
                 else getString(R.string.hurry_text, leavesInMin, walkMin, t.stopName),
@@ -194,7 +333,15 @@ class TrackingService : Service() {
         }
     }
 
+    /** The line the user is on, or at the stop to get on. */
+    private fun publish() {
+        val t = tracked
+        _riding.value = line?.aboard?.line ?: ride?.takeIf { t == null || it.aboard }?.ride?.line
+            ?: t?.takeIf { wasAtStop && !it.isTrain }?.line
+    }
+
     private fun update() {
+        publish()
         val n = notification()
         try {
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, n)
@@ -203,7 +350,8 @@ class TrackingService : Service() {
     }
 
     private fun notification(): Notification {
-        val t = tracked!!
+        val stop = stopIntent(this)
+        val t = tracked ?: return ride?.notification(CHANNEL, stop) ?: line!!.notification(stop)
         val past = !t.departure.isAfter(Instant.now())
         val time = if (past) getString(R.string.track_now)
         else DateTimeFormatter.ofPattern("HH:mm").format(t.departure.atZone(ZoneId.systemDefault()))
@@ -212,14 +360,15 @@ class TrackingService : Service() {
         val text = buildString {
             append(t.stopName)
             if (d != null && walk != null) append(" · ").append(getString(R.string.track_distance, d.roundToInt(), walk))
+            ride?.let { append("\n").append(getString(R.string.track_then_alight, it.ride.stopName)) }
         }
-        val stop = PendingIntent.getService(this, 2, Intent(this, TrackingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         val open = openStop(this, t.stopId)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(this, R.color.notification))
-            .setContentTitle(getString(if (t.estimated) R.string.track_title_estimated else R.string.track_title, t.line, t.headsign, time))
-            .setContentText(text)
+            .setContentTitle(getString(if (t.estimated) R.string.track_title_estimated else R.string.track_title, lineName(this, t.line), t.headsign, time))
+            .setContentText(text.replace("\n", " · "))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setWhen(t.departure.toEpochMilli())
             .setUsesChronometer(!past)
             .setChronometerCountDown(true)
@@ -234,11 +383,19 @@ class TrackingService : Service() {
     }
 
     override fun onDestroy() {
+        _riding.value = null
+        dropRide()
+        dropLine()
         scope.cancel()
         super.onDestroy()
     }
 
     companion object {
+        private val _riding = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+        /** The number of the bus or tram line the user is on, or has reached the stop of to get on; null otherwise. */
+        val riding: kotlinx.coroutines.flow.StateFlow<String?> = _riding.asStateFlow()
+
         /**
          * How long a followed line's news is watched after its departure: the ride itself (most
          * rides on one line in Milan take well under 45 minutes), until another line is followed
@@ -246,10 +403,14 @@ class TrackingService : Service() {
          */
         const val WATCH_AFTER_DEPARTURE_MS = 45 * 60_000L
         private const val CHANNEL = "tracking"
-        private const val CHANNEL_HURRY = "hurry_horn"
+        private const val CHANNEL_HURRY = "hurry_toot_toot"
         private const val HURRY_ID = 4
         private const val NOTIFICATION_ID = 3
         private const val ACTION_STOP = "io.github.ljlies.trasportami.STOP_TRACKING"
+
+        fun stopIntent(context: Context): PendingIntent = PendingIntent.getService(
+            context, 2, Intent(context, TrackingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        )
 
         /** Opens the app on [stopId] (or just the app, without one). */
         fun openStop(context: Context, stopId: Long): PendingIntent = PendingIntent.getActivity(
@@ -258,6 +419,31 @@ class TrackingService : Service() {
                 .putExtra(MainActivity.EXTRA_STOP, stopId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+
+        /**
+         * Opens the app on [line], to choose where to get off: from the stop [next], towards the
+         * one it ends at, [last], as far as they're known.
+         */
+        fun openLine(context: Context, line: String, next: Long?, last: Long?): PendingIntent = PendingIntent.getActivity(
+            context, 4,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(MainActivity.EXTRA_LINE, line)
+                .apply {
+                    next?.let { putExtra(MainActivity.EXTRA_NEXT_STOP, it) }
+                    last?.let { putExtra(MainActivity.EXTRA_LAST_STOP, it) }
+                },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        /**
+         * The address of a sound, by its name: a channel keeps the address it was made with, while
+         * the resources' numbers change from one version to the next.
+         */
+        fun sound(context: Context, resource: Int): android.net.Uri =
+            android.net.Uri.parse("android.resource://${context.packageName}/raw/${context.resources.getResourceEntryName(resource)}")
+
+        /** "Line 1": a number alone can be taken for something else. Some trains have no line's name. */
+        private fun lineName(context: Context, line: String) = if (line.isEmpty()) "" else context.getString(R.string.line_name, line)
 
         fun createChannel(context: Context) {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -270,15 +456,15 @@ class TrackingService : Service() {
                         description = context.getString(R.string.channel_hurry_desc)
                         // A soft "toot-toot", so it's clear at once what it's about
                         setSound(
-                            android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.hurry_toot}"),
+                            sound(context, R.raw.hurry_toot),
                             android.media.AudioAttributes.Builder()
                                 .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT)
                                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
                         )
                     },
             )
-            // Channels keep their first sound: the earlier one without the toot goes
-            for (old in listOf("hurry", "hurry_toot")) context.getSystemService(NotificationManager::class.java).deleteNotificationChannel(old)
+            // Channels keep their first sound: those without the toot, or with its number, go
+            for (old in listOf("hurry", "hurry_toot", "hurry_horn")) context.getSystemService(NotificationManager::class.java).deleteNotificationChannel(old)
         }
 
         @SuppressLint("InlinedApi")
@@ -288,6 +474,26 @@ class TrackingService : Service() {
                 .putExtra("lat", t.lat).putExtra("lon", t.lon).putExtra("line", t.line).putExtra("headsign", t.headsign)
                 .putExtra("departure", t.departure.toEpochMilli()).putExtra("train", t.train).putExtra("estimated", t.estimated).putExtra("stopId", t.stopId)
             ContextCompat.startForegroundService(context, i)
+        }
+
+        fun start(context: Context, r: Ride) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, TrackingService::class.java).putExtra("rideStopId", r.stopId).putExtra("stopName", r.stopName).putExtra("line", r.line),
+            )
+        }
+
+        fun start(context: Context, a: Aboard) {
+            ContextCompat.startForegroundService(
+                context, Intent(context, TrackingService::class.java).putExtra("aboardLine", a.line).putExtra("since", a.since),
+            )
+        }
+
+        private fun aboardFrom(i: Intent): Aboard? = i.getStringExtra("aboardLine")?.let { Aboard(it, i.getLongExtra("since", 0)) }
+
+        private fun rideFrom(i: Intent): Ride? {
+            if (!i.hasExtra("rideStopId")) return null
+            return Ride(i.getLongExtra("rideStopId", -1), i.getStringExtra("stopName") ?: "", i.getStringExtra("line") ?: "")
         }
 
         private fun fromIntent(i: Intent): Tracked? {

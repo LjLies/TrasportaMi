@@ -79,6 +79,21 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("hurry_sound", true)
         set(v) = prefs.edit().putBoolean("hurry_sound", v).apply()
 
+    /** The alert to get off rings as an alarm, so also with the phone silenced. */
+    var alightAlarm: Boolean
+        get() = prefs.getBoolean("alight_alarm", false)
+        set(v) = prefs.edit().putBoolean("alight_alarm", v).apply()
+
+    /** Say the next stop after reading a ticket just validated on a bus or tram. */
+    var nextStopAfterScan: Boolean
+        get() = prefs.getBoolean("next_stop_after_scan", true)
+        set(v) = prefs.edit().putBoolean("next_stop_after_scan", v).apply()
+
+    /** The last validation that was done for: reading the ticket again doesn't start it again. */
+    var followedTap: String?
+        get() = prefs.getString("followed_tap", null)
+        set(v) = prefs.edit().putString("followed_tap", v).apply()
+
     /** Adjust the walking pace from walks to followed stops. */
     var learnPace: Boolean
         get() = prefs.getBoolean("learn_pace", true)

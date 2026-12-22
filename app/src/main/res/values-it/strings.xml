@@ -176,13 +176,13 @@
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">dalle %1$s</string>
     <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · calendario: cambiamento al servizio, toccalo per leggerlo. Tocca una linea per i dettagli e per seguirla.</string>
-    <string name="track_start">Segui</string>
+    <string name="track_start">Salgo qui</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
     <string name="track_distance">%1$d m, %2$d min a piedi</string>
     <string name="track_stop">Smetti</string>
-    <string name="channel_tracking">Partenza che stai seguendo</string>
-    <string name="channel_tracking_desc">La partenza che hai scelto di seguire, mentre vai alla fermata</string>
+    <string name="channel_tracking">Partenza o corsa che stai seguendo</string>
+    <string name="channel_tracking_desc">La partenza che hai scelto di seguire finché non sali, e la fermata a cui stai andando</string>
     <string name="live_notice_title">Tempi d\'attesa in tempo reale</string>
     <string name="live_notice_body">Le fermate vicine mostrano i tempi d\'attesa: in tempo reale per bus, tram e treni dove disponibili, altrimenti medie calcolate dagli orari ufficiali.</string>
     <string name="live_notice_ok">Ho capito</string>
@@ -360,4 +360,39 @@
     <string name="diag_trenord">Notizie Trenord</string>
     <string name="news_sources">Notizie di ATM e Trenord</string>
     <string name="catch_in">prima corsa raggiungibile tra %1$s</string>
+
+    <!-- "Scendo qui": the alert before the stop to get off at -->
+    <string name="ride_start">Scendo qui</string>
+    <string name="ride_started">Ti avviso prima di %1$s, sulla linea %2$s</string>
+    <string name="ride_needs_precise">Serve la posizione precisa: con quella approssimativa l\'app non può capire a quale fermata sei</string>
+    <string name="line_ends_here">Capolinea</string>
+    <string name="ride_title">Linea %1$s: scendi a %2$s</string>
+    <string name="ride_locating">Cerco la tua posizione…</string>
+    <string name="ride_estimating">Posizione non disponibile al momento: l\'avviso andrà secondo l\'orario</string>
+    <string name="ride_lost">Posizione non disponibile: tieni d\'occhio le fermate</string>
+    <string name="ride_battery_saver">Il risparmio energetico può fermare la posizione a schermo spento: tienilo acceso</string>
+    <string name="alight_title">Prossima fermata: %1$s</string>
+    <string name="alight_text">Scendi dalla linea %1$s alla prossima fermata</string>
+    <string name="alight_text_estimated">Stima secondo l\'orario: controlla a che fermata sei</string>
+    <string name="channel_alight">Scendi alla prossima</string>
+    <string name="channel_alight_desc">Un suono quando hai passato la fermata prima della tua</string>
+    <string name="channel_alight_alarm">Scendi alla prossima (come sveglia)</string>
+    <string name="settings_alight">Avviso di discesa anche in silenzioso</string>
+    <string name="settings_alight_desc">«Scendo qui» suona come una sveglia, anche con il telefono in silenzioso</string>
+    <plurals name="ride_stops_left">
+        <item quantity="one">Ancora %1$d fermata: %2$s</item>
+        <item quantity="many">Ancora %1$d fermate: %2$s</item>
+        <item quantity="other">Ancora %1$d fermate: %2$s</item>
+    </plurals>
+    <string name="ride_next">prossima: %1$s</string>
+    <string name="track_then_alight">Poi scendi a %1$s</string>
+    <string name="line_name">Linea %1$s</string>
+    <string name="line_next_stop">Prossima fermata: %1$s</string>
+    <string name="line_towards">verso %1$s</string>
+    <string name="line_lost">Posizione non disponibile al momento</string>
+    <string name="line_direction_unknown">La prossima fermata compare quando ti muovi lungo la linea</string>
+    <string name="settings_next_stop">Prossima fermata dopo la scansione</string>
+    <string name="settings_next_stop_desc">Quando leggi un biglietto appena convalidato su bus o tram: le fermate in una notifica, finché non lasci la linea. Serve la posizione precisa</string>
+    <string name="channel_next_stop">Prossima fermata</string>
+    <string name="channel_next_stop_desc">La prossima fermata della linea su cui sei: compare in alto, senza suono, ogni volta che cambia</string>
 </resources>

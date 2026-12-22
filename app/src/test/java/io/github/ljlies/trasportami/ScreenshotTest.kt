@@ -192,7 +192,7 @@ class ScreenshotTest {
         extraAlerts: List<io.github.ljlies.trasportami.realtime.AlertItem> = emptyList(), lat: Double = 45.4806, lon: Double = 9.1628): io.github.ljlies.trasportami.nearby.NearbyState {
         val app = RuntimeEnvironment.getApplication()
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
-        val now = java.time.ZonedDateTime.of(2026, 11, 25, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
+        val now = java.time.ZonedDateTime.of(2027, 1, 20, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
         val homepage = homepageHtml ?: javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
         val report = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(homepage)!!
         val changes = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(homepage)
@@ -216,7 +216,8 @@ class ScreenshotTest {
                 io.github.ljlies.trasportami.nearby.StopView(s, d, io.github.ljlies.trasportami.transit.Geo.bearing(lat, lon, s.lat, s.lon),
                     io.github.ljlies.trasportami.transit.Geo.walkMinutes(d, 4.5), rows,
                     io.github.ljlies.trasportami.nearby.Live.OK,
-                    if (s.mode and io.github.ljlies.trasportami.transit.Mode.TRAIN != 0) io.github.ljlies.trasportami.nearby.Departures.stationNotices(lines, rows, trenord) else emptyList())
+                    if (s.mode and io.github.ljlies.trasportami.transit.Mode.TRAIN != 0) io.github.ljlies.trasportami.nearby.Departures.stationNotices(lines, rows, trenord) else emptyList(),
+                    db.linesReaching(s).map { it.short }.toSet())
             }.filter { it.rows.isNotEmpty() }
         return io.github.ljlies.trasportami.nearby.NearbyState(loc, if (soonest) views.sortedBy { it.soonest } else views.sortedBy { it.distanceM }, soonest, 1, metro = report, alerts = alerts,
             trenord = trenord)
@@ -234,10 +235,22 @@ class ScreenshotTest {
         compose.mainClock.autoAdvance = true
         compose.onAllNodesWithText("S4")[0].performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Follow").assertExists()
+        compose.onNodeWithText("Get on here").assertExists()
         val dir = System.getProperty("screenshots")!!
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
         File(dir, "12b-nearby-expanded.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test @Config(qualifiers = "it-w360dp-h891dp-xhdpi")
+    fun nearbyRideItalian() {
+        nearby("12r-nearby-ride-it", false)
+        compose.mainClock.autoAdvance = true
+        compose.onAllNodesWithText("19")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Salgo qui").assertIsDisplayed()
+        compose.onNodeWithText("Scendo qui").assertIsDisplayed()
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(System.getProperty("screenshots")!!, "12r-nearby-ride-it.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun nearbyNotice() {
@@ -448,10 +461,10 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
-    fun storeEnglish() = storeAll("en-US", "Follow")
+    fun storeEnglish() = storeAll("en-US", "Get on here")
 
     @Test @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
-    fun storeItalian() = storeAll("it-IT", "Segui")
+    fun storeItalian() = storeAll("it-IT", "Salgo qui")
 
     private fun storeAll(locale: String, follow: String) {
         storeSet(locale, follow)

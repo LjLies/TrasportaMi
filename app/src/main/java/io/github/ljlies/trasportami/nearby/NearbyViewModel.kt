@@ -42,6 +42,10 @@ data class StopView(
     val live: Live,
     /** Train stations: Trenord's other notices for the lines here (see [Departures.stationNotices]). */
     val trainNotices: List<io.github.ljlies.trasportami.realtime.TrenordNotice> = emptyList(),
+    /** The bus and tram lines one can get off here from (all but those that start here). */
+    val reachedBy: Set<String> = emptySet(),
+    /** Those that only end here: nobody boards them, so they have no departures to show. */
+    val endingHere: List<io.github.ljlies.trasportami.transit.Line> = emptyList(),
 ) {
     /** Earliest departure reachable on foot, minutes from now. */
     val soonest: Double get() = rows.mapNotNull { it.catchable(walkMin)?.inMinutes }.minOrNull() ?: Double.MAX_VALUE
@@ -333,12 +337,15 @@ class NearbyViewModel(app: Application) : AndroidViewModel(app) {
         val lines = db.linesAt(s)
         val trenord = _state.value.trenord
         val rows = Departures.rows(s, lines, now, countDown(atm[s.id], liveAt[s.id]?.let { (System.currentTimeMillis() - it) / 60_000.0 } ?: 0.0), boards[s.id], schedule, _state.value.metro?.lines, _state.value.alerts, _state.value.changes, trenord)
+        val reaching = db.linesReaching(s)
         return StopView(
             s, d,
             loc?.let { Geo.bearing(it.latitude, it.longitude, s.lat, s.lon) } ?: 0.0,
             if (d.isNaN()) 0.0 else Geo.walkMinutes(d, kmh),
             rows, liveState,
             if (isTrain) Departures.stationNotices(lines, rows, trenord) else emptyList(),
+            reaching.map { it.short }.toSet(),
+            reaching.filter { r -> lines.none { it.line.short == r.short } },
         )
     }
 

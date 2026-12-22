@@ -106,6 +106,39 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
             }
         }
 
+    /** The bus and tram lines' sequences of stops. */
+    private val allPatterns: List<Pattern> by lazy {
+        db.rawQuery("SELECT line, headsign, trips, stops, hops FROM patterns", null).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val line = lines[c.getLong(0)]?.takeIf { it.mode == Mode.BUS || it.mode == Mode.TRAM } ?: continue
+                    val ids = c.getBlob(3)
+                    val stops = LongArray(ids.size / 2) { (ids[it * 2].toLong() and 0xff) or ((ids[it * 2 + 1].toLong() and 0xff) shl 8) }
+                    add(Pattern(line, c.getString(1), c.getInt(2), stops, c.getBlob(4).map { (it.toInt() and 0xff) * 5 }.toIntArray()))
+                }
+            }
+        }
+    }
+
+    /** The same, under each stop they reach (all but their first). */
+    private val surfacePatterns: Map<Long, List<Pattern>> by lazy {
+        buildMap<Long, MutableList<Pattern>> {
+            for (p in allPatterns) for (s in p.stops.drop(1).distinct()) getOrPut(s) { mutableListOf() } += p
+        }
+    }
+
+    /** The ways the bus or tram [short] runs, both directions, the most usual first; empty for other lines. */
+    fun patternsOf(short: String): List<Pattern> =
+        allPatterns.filter { it.line.short.equals(short, ignoreCase = true) }.sortedByDescending { it.trips }
+
+    /** How the bus or tram [short] gets to [stop], the most usual way first; empty if one can't get off there. */
+    fun patternsTo(stop: Long, short: String): List<Pattern> =
+        surfacePatterns[stop].orEmpty().filter { it.line.short.equals(short, ignoreCase = true) }.sortedByDescending { it.trips }
+
+    /** The bus and tram lines one can get off at [stop] from. */
+    fun linesReaching(stop: Stop): List<Line> =
+        surfacePatterns[stop.id].orEmpty().map { it.line }.distinctBy { it.short }.sortedBy { lineOrder(it.short) }
+
     /** ATM's line with this number ("19", "M2"), if there's one. */
     fun atmLine(short: String): Line? = lines.values.firstOrNull { it.source == Source.ATM && it.short.equals(short, ignoreCase = true) }
 

@@ -182,10 +182,23 @@ class TicketViewModel(app: Application) : AndroidViewModel(app) {
                 else -> {
                     withContext(Dispatchers.IO) { store.add(dump) }
                     show(StibmTicket(dump), fresh = true)
+                    withContext(Dispatchers.IO) { followLine(StibmTicket(dump)) }
                     loadHistory()
                 }
             }
         }
+    }
+
+    /** Just validated on a bus or tram: its next stops, in a notification. */
+    private fun followLine(ticket: StibmTicket) {
+        val tap = ticket.lastTap ?: return
+        val line = tap.line?.takeIf { it > 0 } ?: return
+        // The tap has a time but no date: the journey says whether it's a recent one
+        if (store.journeyTimes(ticket, settings.validityMinutes)?.isActive(java.time.Instant.now()) != true) return
+        val scan = java.time.Instant.ofEpochMilli(ticket.dump.scannedAt).atZone(MILAN).truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+        val minutesAgo = Math.floorMod(scan.hour * 60 + scan.minute - tap.minuteOfDay, 1440)
+        val at = scan.minusMinutes(minutesAgo.toLong()).toInstant().toEpochMilli()
+        io.github.ljlies.trasportami.nearby.LineFollower.afterScan(getApplication(), line.toString(), at)
     }
 
     private suspend fun show(ticket: StibmTicket, fresh: Boolean) {

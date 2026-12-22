@@ -16,6 +16,9 @@ What goes in (see app/src/main/java/.../data/TransitDb.kt for the reader):
 - stop_lines: which lines call at a stop, towards which headsign, and how many departures there
   are in each hour of a typical weekday, Saturday and Sunday. The app turns these into an average
   waiting time where there is no realtime data (metro) or as a fallback.
+- patterns: the sequences of stops ATM's lines run through on those days (a line has several: short
+  runs, variants), with the typical time between stops. The last stop is in them, unlike in
+  stop_lines, where nobody boards.
 - train_deps + services: scheduled Trenord departures from the stations around Milan, with the
   days each one runs, for stations whose realtime board can't be fetched.
 """
@@ -26,6 +29,8 @@ import io
 import math
 import re
 import sqlite3
+import statistics
+import struct
 import sys
 import zipfile
 
@@ -184,10 +189,13 @@ def build_atm(z, db):
     # Departures only: skip a trip's final stop (nobody boards there). stop_times is sorted by trip
     # in ATM's feed, but don't rely on it: remember the max sequence per trip first.
     max_seq = {}
+    calls = collections.defaultdict(list)  # trip on a typical day -> (sequence, stop_id, seconds)
     for r in read_csv(z, "stop_times.txt"):
         seq = int(r["stop_sequence"])
         if seq > max_seq.get(r["trip_id"], -1):
             max_seq[r["trip_id"]] = seq
+        if trips[r["trip_id"]][1] in svc_types:
+            calls[r["trip_id"]].append((seq, r["stop_id"], secs(r["arrival_time"])))
     for r in read_csv(z, "stop_times.txt"):
         tid = r["trip_id"]
         if int(r["stop_sequence"]) == max_seq[tid]:
@@ -206,6 +214,7 @@ def build_atm(z, db):
     stop_row = {}  # GTFS stop_id -> db stop id
     cur = db.cursor()
     metro_ids = {sid for (sid, rid, _) in heads if routes[rid]["mode"] == MODE_METRO}
+    metro_ids |= {sid for tid, c in calls.items() if routes[trips[tid][0]]["mode"] == MODE_METRO for (_, sid, _) in c}
     stations = []  # [name, lat, lon, [gtfs ids]]
     for sid in sorted(metro_ids):
         s = stops[sid]
@@ -222,7 +231,9 @@ def build_atm(z, db):
                     (SRC_ATM, None, name, lat, lon, MODE_METRO))
         for sid in ids:
             stop_row[sid] = cur.lastrowid
-    for sid in sorted({sid for (sid, rid, _) in heads} - metro_ids):
+    # With the stops where lines only end
+    called = {sid for c in calls.values() for (_, sid, _) in c}
+    for sid in sorted(({sid for (sid, rid, _) in heads} | called) - metro_ids):
         s = stops[sid]
         cur.execute("INSERT INTO stops(source, code, name, lat, lon, mode) VALUES (?,?,?,?,?,?)",
                     (SRC_ATM, sid if sid.isdigit() else None, nice_name(s["stop_name"]),
@@ -244,10 +255,26 @@ def build_atm(z, db):
         else:
             merged[key]
     modes = collections.defaultdict(int)
+    row_mode = {line_row[rid]: r["mode"] for rid, r in routes.items()}
+    runs = collections.defaultdict(list)  # (line, headsign, stops) -> seconds between stops, per trip
+    for tid, c in calls.items():
+        c.sort()
+        rid, _, head = trips[tid]
+        key = (line_row[rid], nice_name(head), tuple(stop_row[sid] for (_, sid, _) in c))
+        runs[key].append([b[2] - a[2] for a, b in zip(c, c[1:])])
+    for (lrow, head, seq), times in sorted(runs.items()):
+        if len(seq) < 2:
+            continue
+        # Two bytes per stop, one per hop (in units of 5 seconds)
+        hops = bytes(min(255, max(1, round(statistics.median(t) / 5))) for t in zip(*times))
+        cur.execute("INSERT INTO patterns(line, headsign, trips, stops, hops) VALUES (?,?,?,?,?)",
+                    (lrow, head, len(times), struct.pack(f"<{len(seq)}H", *seq), hops))
+        for srow in seq:
+            modes[srow] |= row_mode[lrow]
     for (srow, lrow, head), c in merged.items():
         cur.execute("INSERT INTO stop_lines(stop, line, headsign, trips) VALUES (?,?,?,?)",
                     (srow, lrow, head, bytes(min(v, 255) for v in c)))
-        modes[srow] |= next(r["mode"] for rid, r in routes.items() if line_row[rid] == lrow)
+        modes[srow] |= row_mode[lrow]
     for srow, m in modes.items():
         cur.execute("UPDATE stops SET mode = ? WHERE id = ?", (m, srow))
     feed = dict(next(read_csv(z, "feed_info.txt"))) if "feed_info.txt" in z.namelist() else {}
@@ -309,7 +336,7 @@ def build_trenord(z, db):
     line_row = {}
     for rid, r in routes.items():
         short = r["route_short_name"].strip()
-        if rid == "TN_Unspecified_Line":
+        if rid in ("TN_Unspecified_Line", "TN_Ext"):
             short = ""
         cur.execute("INSERT INTO lines(source, route_id, short, long, mode, color) VALUES (?,?,?,?,?,?)",
                     (SRC_TRENORD, rid, short, r["route_long_name"].strip(), MODE_TRAIN,
@@ -342,6 +369,8 @@ CREATE TABLE stops(id INTEGER PRIMARY KEY, source INTEGER NOT NULL, code TEXT, n
 CREATE TABLE lines(id INTEGER PRIMARY KEY, source INTEGER NOT NULL, route_id TEXT NOT NULL, short TEXT NOT NULL,
                    long TEXT NOT NULL, mode INTEGER NOT NULL, color TEXT);
 CREATE TABLE stop_lines(stop INTEGER NOT NULL, line INTEGER NOT NULL, headsign TEXT NOT NULL, trips BLOB);
+CREATE TABLE patterns(line INTEGER NOT NULL, headsign TEXT NOT NULL, trips INTEGER NOT NULL,
+                      stops BLOB NOT NULL, hops BLOB NOT NULL);
 CREATE TABLE services(id INTEGER PRIMARY KEY, days BLOB NOT NULL);
 CREATE TABLE train_deps(stop INTEGER NOT NULL, line INTEGER NOT NULL, dep INTEGER NOT NULL,
                         headsign TEXT NOT NULL, train TEXT NOT NULL, service INTEGER NOT NULL);
@@ -359,7 +388,7 @@ def main(atm_zip, trenord_zip, out):
         os.remove(out)
     db = sqlite3.connect(out)
     db.executescript(SCHEMA)
-    meta = {"schema": "1", "built": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    meta = {"schema": "2", "built": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     with zipfile.ZipFile(atm_zip) as z:
         feed, typical = build_atm(z, db)
         meta["atm_feed_version"] = feed.get("feed_version", "")

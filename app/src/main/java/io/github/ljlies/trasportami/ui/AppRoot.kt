@@ -59,6 +59,8 @@ fun AppRoot(
     nfcEnabled: Boolean?,
     openStop: Long? = null,
     onStopOpened: () -> Unit = {},
+    openLine: io.github.ljlies.trasportami.LineToOpen? = null,
+    onLineOpened: () -> Unit = {},
     startTab: Tab = Tab.NEARBY,
     openNotice: Pair<String, String>? = null,
     onNoticeClosed: () -> Unit = {},
@@ -95,6 +97,15 @@ fun AppRoot(
             screen = Screen.MAIN
             nearby.showStop(openStop)
             onStopOpened()
+        }
+    }
+    // The line being ridden: its next stop, where its lines can be unfolded
+    LaunchedEffect(openLine) {
+        if (openLine != null) {
+            tab = Tab.NEARBY
+            screen = Screen.MAIN
+            openLine.next?.let { nearby.showStop(it) }
+            onLineOpened()
         }
     }
     fun back() {
