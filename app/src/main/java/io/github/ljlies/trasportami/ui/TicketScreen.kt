@@ -5,6 +5,7 @@ package io.github.ljlies.trasportami.ui
 
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.Tram
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
@@ -616,7 +617,8 @@ private fun TapsCard(ticket: StibmTicket, journey: JourneyTimes?, names: Station
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     when {
-                        tap.isSurface -> Icons.Filled.DirectionsBus
+                        tap.isBus -> Icons.Filled.DirectionsBus
+                        tap.isSurface -> Icons.Filled.Tram
                         tap.type == TapType.OUT -> Icons.AutoMirrored.Filled.Logout
                         else -> Icons.AutoMirrored.Filled.Login
                     },
@@ -626,7 +628,8 @@ private fun TapsCard(ticket: StibmTicket, journey: JourneyTimes?, names: Station
                 Column(Modifier.weight(1f)) {
                     Text(
                         stringResource(when {
-                            tap.isSurface -> R.string.tap_surface
+                            tap.isBus -> R.string.tap_bus
+                            tap.isSurface -> R.string.tap_tram
                             tap.type == TapType.OUT -> R.string.tap_out
                             tap.type == TapType.REENTRY -> R.string.tap_reentry
                             else -> R.string.tap_in

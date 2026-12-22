@@ -324,6 +324,10 @@ class StibmTicketTest {
         assertEquals(10, load("a_before_double_topup").lastTap!!.line)
         assertEquals(19, load("a_tram_after_tapin").lastTap!!.line)
         assertNull(load("a_after_tapin").lastTap!!.vehicle)
+        // Bit 54: bus or tram
+        assertFalse(t.taps.any { it.isBus })
+        assertTrue(load("a_before_trip1").lastTap!!.isBus)
+        assertFalse(load("a_after_tapin").lastTap!!.isBus)
     }
 
     @Test
