@@ -1,4 +1,3 @@
 • Diagnostics can share every ticket scan, raw, including what the app doesn't show yet: it helps work out how tickets record bus and tram rides
 • Optionally with where each scan was made (as far as the phone already knew)
 • Scans also keep the chip's signature and version, and more of them are kept
-• Bus and tram validations show the line and the vehicle number
