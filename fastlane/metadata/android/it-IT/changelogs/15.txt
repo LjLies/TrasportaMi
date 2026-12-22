@@ -1,0 +1,2 @@
+• Biglietti: la stazione dove sono state caricate le corse ora è riconosciuta con più precisione
+• Corse su bus e tram: l'ora d'inizio del viaggio è letta correttamente, quindi la validità non finisce più troppo presto

@@ -137,8 +137,6 @@
     },
     "ulDumper": {
         "app": "UL Dumper 1.1",
-        "localTime": "2026-12-13 12:40:03 GMT+01:00",
-        "note": "Check scan; bus 85 / tram 19 on 3 Nov",
         "counters": [
             327678,
             0,

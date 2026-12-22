@@ -1,7 +1,7 @@
 {
     "tagId": "04a1a2a3a4a5a1",
     "scannedAt": {
-        "timeInMillis": 1796140552374,
+        "timeInMillis": 1796145791688,
         "tz": "Europe/Rome"
     },
     "mifareUltralight": {
@@ -26,13 +26,13 @@
                 "data": "00000000"
             },
             {
-                "data": "00000000"
+                "data": "8b0befff"
             },
             {
-                "data": "d20509ee"
+                "data": "07c467b3"
             },
             {
-                "data": "0215139b"
+                "data": "0c5cb99b"
             },
             {
                 "data": "00000000"
@@ -80,13 +80,13 @@
                 "data": "00000000"
             },
             {
-                "data": "00000000"
+                "data": "fe113c04"
             },
             {
-                "data": "00000000"
+                "data": "61582036"
             },
             {
-                "data": "00000000"
+                "data": "4189fc41"
             },
             {
                 "data": "00000000"
@@ -137,12 +137,10 @@
     },
     "ulDumper": {
         "app": "UL Dumper 1.1",
-        "localTime": "2026-12-01 16:55:52 GMT+01:00",
-        "note": "After Centrale M2 top up",
         "counters": [
-            589822,
+            589823,
             0,
-            19968
+            20480
         ],
         "tearingFlags": [
             null,

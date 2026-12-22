@@ -1,0 +1,2 @@
+• Tickets: the station where rides were loaded is now recognised more accurately
+• Bus and tram rides: the journey's start time is read correctly, so the validity no longer ends too early

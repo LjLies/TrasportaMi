@@ -75,8 +75,9 @@ class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
     val stationCode: Int get() = raw.bits(57, 11)
 
     /**
-     * Both tram 10 taps carry 18:56 at 104-114. Bits 117-127 read 18:09 even on
-     * boarding. Use the tap itself when possible, as the repeated field is tentative.
+     * Both taps of a tram journey carry the same start at 104-114. Bits 117-127 hold an
+     * earlier time even on boarding. Use the tap itself when possible, as the repeated field
+     * is tentative.
      */
     val journeyStartMinute: Int
         get() = when {
@@ -85,7 +86,7 @@ class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
             else -> raw.bits(104, 11)
         }
 
-    /** Matches lines 85 and 10. Which line survives a transfer is still unclear. */
+    /** Matches the lines of the known bus and tram validations. Which line survives a transfer is still unclear. */
     val line: Int? get() = if (isSurface) raw.bits(66, 16) else null
 
     /** Minutes from the journey's first tap-in to this tap (journeys can cross midnight). */
@@ -115,7 +116,7 @@ class StibmTicket(val dump: TicketDump) {
 
     /**
      * The latest tap: the one whose time of day came most recently before the scan (journey
-     * numbers don't keep growing: 2031 on 1 Dec came after 2035 on 27 Nov); of two copies of
+     * numbers don't keep growing: a later journey can have a lower one); of two copies of
      * it, the one a top-up rewrote (one higher). Without a scan time, the furthest into the
      * latest-starting journey.
      */
@@ -144,8 +145,8 @@ class StibmTicket(val dump: TicketDump) {
         }
 
     /**
-     * The date of [tap]'s journey (of its first tap-in), from the base day. Both
-     * journeys on 15 Dec counted from the newest product even with rides in reserve.
+     * The date of [tap]'s journey (of its first tap-in), from the base day. Two
+     * journeys made on one day counted from the newest product even with rides in reserve.
      * Null without products or if it falls after the scan.
      */
     fun journeyDate(tap: TapRecord): java.time.LocalDate? {

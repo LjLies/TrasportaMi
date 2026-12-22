@@ -1,7 +1,7 @@
 {
     "tagId": "04a1a2a3a4a5a1",
     "scannedAt": {
-        "timeInMillis": 1796140208999,
+        "timeInMillis": 1796140448134,
         "tz": "Europe/Rome"
     },
     "mifareUltralight": {
@@ -26,16 +26,16 @@
                 "data": "00000000"
             },
             {
-                "data": "c33d0057"
+                "data": "1913a64f"
             },
             {
-                "data": "1f9ec2c1"
+                "data": "d262159f"
             },
             {
                 "data": "00000000"
             },
             {
-                "data": "d9702a41"
+                "data": "ecad3d24"
             },
             {
                 "data": "00000000"
@@ -80,16 +80,16 @@
                 "data": "00000000"
             },
             {
-                "data": "fdef9c04"
+                "data": "fdefd404"
             },
             {
-                "data": "62582036"
+                "data": "62582039"
             },
             {
-                "data": "717bbc41"
+                "data": "f17bbc41"
             },
             {
-                "data": "00000000"
+                "data": "20000000"
             },
             {
                 "data": "00000000"
@@ -137,12 +137,10 @@
     },
     "ulDumper": {
         "app": "UL Dumper 1.1",
-        "localTime": "2026-12-01 16:50:08 GMT+01:00",
-        "note": "After tap in at Gioia M2",
         "counters": [
             524287,
             0,
-            19200
+            19712
         ],
         "tearingFlags": [
             null,

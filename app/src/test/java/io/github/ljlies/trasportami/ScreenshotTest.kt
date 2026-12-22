@@ -77,10 +77,12 @@ class ScreenshotTest {
     private val names by lazy { StationNames.load(RuntimeEnvironment.getApplication()) }
 
     /** The ticket screen as it looks [minutesLater] after reading [name]. */
-    private fun ticketState(name: String, history: List<String> = emptyList()): TicketState {
+    private fun ticketState(name: String, history: List<String> = emptyList()) = ticketState(dump(name), history.map(::dump))
+
+    private fun ticketState(dump: TicketDump, history: List<TicketDump>): TicketState {
         val store = TicketStore(File.createTempFile("scans", ".json").apply { delete() })
-        for (h in history) store.add(dump(h))
-        val t = StibmTicket(dump(name))
+        for (h in history) store.add(h)
+        val t = StibmTicket(dump)
         store.add(t.dump)
         return TicketState(ticket = t, journey = store.journeyTimes(t, 90), names = names)
     }
@@ -107,7 +109,7 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
     fun twoTripsItalian() = ticketScreen("06f-two-trips-it",
-        ticketState("b_centrale_after_tapout", listOf("b_tretorri_after_tapin", "b_garibaldi_m2_after_tapout", "b_gioia_after_reentry")), 1)
+        ticketState("b_trip2_after_tapout", listOf("b_trip1_after_tapin", "b_trip1_after_tapout", "b_trip2_after_reentry")), 1)
 
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
     fun busTramItalian() = ticketScreen("06g-bus-tram-it", ticketState("b_ticket_bus_tram"), 0)
@@ -143,7 +145,7 @@ class ScreenshotTest {
         ticketScreen("06e-line-news", st.copy(lineNews = news), 3)
     }
 
-    /** The journey of 27 Nov read again two days later (date unknown, first tap-in overwritten). */
+    /** A journey read again two days later (date unknown, first tap-in overwritten). */
     @Test fun finishedJourney() {
         val d = dump("a_after_topup_mid_journey")
         val later = TicketDump(d.pages, d.counters, d.scannedAt + 2 * 86_400_000L - 3_600_000L)
@@ -187,11 +189,10 @@ class ScreenshotTest {
     }
 
     private fun nearbyState(soonest: Boolean, homepageHtml: String? = null, alertsFile: String = "atm/alerts.json", trenord: io.github.ljlies.trasportami.realtime.TrenordReport? = null,
-        extraAlerts: List<io.github.ljlies.trasportami.realtime.AlertItem> = emptyList()): io.github.ljlies.trasportami.nearby.NearbyState {
+        extraAlerts: List<io.github.ljlies.trasportami.realtime.AlertItem> = emptyList(), lat: Double = 45.4806, lon: Double = 9.1628): io.github.ljlies.trasportami.nearby.NearbyState {
         val app = RuntimeEnvironment.getApplication()
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
         val now = java.time.ZonedDateTime.of(2026, 11, 25, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
-        val lat = 45.4806; val lon = 9.1628
         val homepage = homepageHtml ?: javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
         val report = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(homepage)!!
         val changes = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(homepage)
@@ -401,9 +402,41 @@ class ScreenshotTest {
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** The store screenshots are set around Cadorna. */
+    private fun storeNearby(soonest: Boolean) = nearbyState(soonest, lat = 45.4683, lon = 9.1756)
+
+    /** The dump [name] with a made-up date, stations, machine and times, for the store screenshots. */
+    private fun madeUpJourney(name: String): TicketDump {
+        val d = dump(name)
+        val pages = d.pages.map { it.copyOf() }
+        fun get(page: Int, start: Int, length: Int) = (start until start + length).fold(0) { v, b ->
+            (v shl 1) or ((pages[page + b / 32][b % 32 / 8].toInt() shr (7 - b % 8)) and 1)
+        }
+        fun set(page: Int, start: Int, length: Int, value: Int) = (0 until length).forEach { i ->
+            val b = start + i
+            val p = pages[page + b / 32]
+            val mask = 1 shl (7 - b % 8)
+            val on = (value shr (length - 1 - i)) and 1 == 1
+            p[b % 32 / 8] = (if (on) p[b % 32 / 8].toInt() or mask else p[b % 32 / 8].toInt() and mask.inv()).toByte()
+        }
+        val earlier = 8 * 60 + 23
+        val daysEarlier = 17
+        for (t in StibmTicket(d).taps) {
+            val area = if (t.area == 'A') 24 else 30
+            set(area, 11, 11, get(area, 11, 11) - earlier)
+            set(area, 72, 11, get(area, 72, 11) - earlier)
+            set(area, 57, 11, if (t.type == io.github.ljlies.trasportami.ticket.TapType.OUT) 0x365 else 0x361)
+        }
+        for (slot in listOf(10, 17)) if (get(slot, 128, 16) != 0) {
+            set(slot, 56, 12, get(slot, 56, 12) - daysEarlier)
+            set(slot, 128, 16, 0x3b56)
+        }
+        return TicketDump(pages, d.counters, d.scannedAt - earlier * 60_000L - daysEarlier * 86_400_000L)
+    }
+
     private fun storeSet(locale: String, follow: String) {
         store(locale, 1) {
-            io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(false), true, 40f,
+            io.github.ljlies.trasportami.ui.NearbyScaffold(storeNearby(false), true, 40f,
                 androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
         }
         compose.mainClock.autoAdvance = true
@@ -431,7 +464,7 @@ class ScreenshotTest {
     fun storeItalianMore() = storeMore("it-IT")
 
     private fun storeMore(locale: String) {
-        val state = ticketState("a_after_tapout", listOf("a_after_topup", "a_after_tapin"))
+        val state = ticketState(madeUpJourney("a_after_tapout"), listOf(madeUpJourney("a_after_topup"), madeUpJourney("a_after_tapin")))
         store(locale, 3) {
             TicketScaffold(state, true, Instant.ofEpochMilli(state.ticket!!.dump.scannedAt).plusSeconds(180),
                 reminderOn = true, snackbar = SnackbarHostState(), onSettings = {}, onReminder = {})
@@ -440,13 +473,13 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
     fun storeEnglishDark() = store("en-US", 4, dark = true) {
-        io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(true), true, 40f,
+        io.github.ljlies.trasportami.ui.NearbyScaffold(storeNearby(true), true, 40f,
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
     }
 
     @Test @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     fun storeItalianDark() = store("it-IT", 4, dark = true) {
-        io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(true), true, 40f,
+        io.github.ljlies.trasportami.ui.NearbyScaffold(storeNearby(true), true, 40f,
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
     }
 
@@ -457,7 +490,7 @@ class ScreenshotTest {
     fun storeItalianFinished() = storeFinished("it-IT")
 
     private fun storeFinished(locale: String) {
-        val d = dump("a_after_topup_mid_journey")
+        val d = madeUpJourney("a_after_topup_mid_journey")
         val later = TicketDump(d.pages, d.counters, d.scannedAt + 2 * 86_400_000L - 3_600_000L)
         val t = StibmTicket(later)
         val st = TicketStore(File.createTempFile("scans", ".json").apply { delete() })
