@@ -14,7 +14,8 @@ import java.time.ZoneId
 
 /**
  * Every kept ticket scan, raw, as one JSON file to share from Diagnostics: for research on tickets
- * read by people who only have this app. Each scan is in UL Dumper's layout ([TicketDump.toUlDumperJson]).
+ * read by people who only have this app. Each scan is in UL Dumper's layout ([TicketDump.toUlDumperJson]),
+ * plus "anomalies" when the decoding met something unexpected ([StibmTicket.anomalies]).
  */
 object ScanExport {
     fun json(scans: List<TicketDump>, zone: ZoneId = ZoneId.systemDefault(), withLocation: Boolean = false): JSONObject {
@@ -22,7 +23,12 @@ object ScanExport {
         return JSONObject()
             .put("app", app)
             .put("exportedAt", System.currentTimeMillis())
-            .put("scans", JSONArray(scans.sortedBy { it.scannedAt }.map { it.toUlDumperJson(app, zone, withLocation) }))
+            .put("scans", JSONArray(scans.sortedBy { it.scannedAt }.map { scan ->
+                scan.toUlDumperJson(app, zone, withLocation).also { o ->
+                    val odd = if (StibmTicket.isStibm(scan)) StibmTicket(scan).anomalies else emptyList()
+                    if (odd.isNotEmpty()) o.put("anomalies", JSONArray(odd))
+                }
+            }))
     }
 
     /** Writes the file and returns a share sheet for it, or null when there's nothing to export. */

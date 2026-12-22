@@ -39,10 +39,11 @@
     <string name="day_unknown">Non è stato possibile leggere dal biglietto la data di questo viaggio, quindi il giorno non è noto.</string>
     <string name="journey_start">Inizio del viaggio</string>
     <string name="journey_start_desc">Primo ingresso (non più sul biglietto)</string>
-    <string name="journey_start_surface">Prima convalida (ipotesi da confermare)</string>
-    <string name="tap_surface">Convalidato su bus o tram</string>
-    <string name="tap_surface_line">Linea %1$d? (ipotesi)</string>
-    <string name="surface_guess">Su bus e tram la linea dopo un cambio è incerta. Se manca la prima convalida, anche l’ora di inizio e la scadenza sono stime.</string>
+    <string name="journey_start_surface">Prima convalida (non più sul biglietto)</string>
+    <string name="tap_bus">Convalidato su un autobus</string>
+    <string name="tap_tram">Convalidato su un tram</string>
+    <string name="tap_surface_line">Linea %1$d</string>
+    <string name="tap_surface_line_vehicle">Linea %1$d, vettura %2$d</string>
     <string name="no_journey_recorded">Nessun viaggio registrato su questo biglietto.</string>
 
     <plurals name="rides_left">

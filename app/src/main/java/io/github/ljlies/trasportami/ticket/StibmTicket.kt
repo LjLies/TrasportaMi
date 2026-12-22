@@ -32,7 +32,8 @@ package io.github.ljlies.trasportami.ticket
  *                       0x3b1 Bignami), 68-71 always 0001, 72-82 time of the journey's first
  *                       tap-in (minutes)
  *                     Bus/tram validations use up to 5 pages. Bits 0-21 and 37-39 as
- *                       above, 55-67 vehicle number, 68-81 line of this validation,
+ *                       above, 54 bus (1) or tram (0), 55-67 vehicle number, 68-81 line of
+ *                       this validation,
  *                       104-114 likely first validation time.
  *   29, 35 flags for areas A and B
  *
@@ -76,9 +77,8 @@ class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
     val stationCode: Int get() = raw.bits(57, 11)
 
     /**
-     * Both taps of a tram journey carry the same start at 104-114. Bits 117-127 hold an
-     * earlier time even on boarding. Use the tap itself when possible, as the repeated field
-     * is tentative.
+     * Every validation of a bus/tram journey carries its start at 104-114 (the validators
+     * show the same start). Bits 117-127 are not a time.
      */
     val journeyStartMinute: Int
         get() = when {
@@ -96,9 +96,23 @@ class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
 
     /**
      * The tram or bus fleet number (bits 55-67, at least 13 bits: it reads the 7700-series
-     * Tramlink cars too). Confirmed on trams; bus numbers not checked yet.
+     * Tramlink cars too). Checked against the numbers on trams and on a bus.
      */
     val vehicle: Int? get() = if (isSurface) raw.bits(55, 13) else null
+
+    /**
+     * Bit 54 of a bus/tram validation: set on every bus seen and on no tram. Likely, not
+     * certain, which is harmless: it only picks the word and icon.
+     */
+    val isBus: Boolean get() = isSurface && raw.bits(54, 1) == 1
+
+    /**
+     * Whether [line] is a bus line by its number, where that's clear: Milan's tram lines are
+     * below 30 and bus lines (trolleybuses included) 40 and up. Null in between, or without a
+     * line.
+     */
+    val busByLine: Boolean?
+        get() = line?.let { when { it >= 40 -> true; it < 30 -> false; else -> null } }
 
     /** Minutes from the journey's first tap-in to this tap (journeys can cross midnight). */
     val minutesIntoJourney: Int get() = ((minuteOfDay - journeyStartMinute) % 1440 + 1440) % 1440
@@ -171,6 +185,17 @@ class StibmTicket(val dump: TicketDump) {
         }
         return DAY_ZERO.plusDays(day.toLong())
     }
+
+    /**
+     * Things in the decoding that contradict what we expect, for the Diagnostics export (not
+     * shown on the ticket): so far, a bus/tram bit (54) that disagrees with the line number.
+     */
+    val anomalies: List<String>
+        get() = taps.mapNotNull { t ->
+            val byLine = t.busByLine ?: return@mapNotNull null
+            if (byLine == t.isBus) null
+            else "area ${t.area}: bit 54 says ${if (t.isBus) "bus" else "tram"}, line ${t.line} is usually a ${if (byLine) "bus" else "tram"}"
+        }
 
     /** Taps of the latest journey, in order. */
     val lastJourneyTaps: List<TapRecord>

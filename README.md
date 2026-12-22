@@ -1,6 +1,6 @@
 # TrasportaMi
 
-A friendly, open-source companion for Milan's public transport (Android, English and Italian).
+An open-source companion for Milan's public transport (Android, English and Italian).
 
 > Independent project: not affiliated with, endorsed by or connected to ATM, Trenord, the Comune
 > di Milano, AMAT or any other operator or authority. Service and product names are used only to
@@ -8,12 +8,11 @@ A friendly, open-source companion for Milan's public transport (Android, English
 
 ## Installing
 
-TrasportaMi is in testing: releases are **pre-releases** for now.
-
 - **F-Droid:** add the [LjL-Droid](https://github.com/LjLies/LjL-Droid) repository by opening
   [this link](https://fdroid.link/#https://ljlies.github.io/LjL-Droid/repo?fingerprint=A54E24739F3816E0BDD8DCBF87FB3B72E744462E4E4E8DE1A5914713F6190DE0)
-  on the phone. Pre-releases are only offered with F-Droid's "unstable updates" setting on (or the
-  app's own "include unstable versions" option in its F-Droid page).
+  on the phone. Beta versions, with features still being tested, are only offered with F-Droid's
+  "unstable updates" setting on (or the app's own "include unstable versions" option in its
+  F-Droid page).
 - **APK:** download `TrasportaMi-<version>.apk` from the
   [releases](https://github.com/LjLies/TrasportaMi/releases).
 
@@ -27,7 +26,8 @@ later is needed. A debug build installed earlier has a different signature: unin
 Hold a Milan paper ticket to the phone (NFC) to see:
 
 - **the journey in progress**, with a countdown ring and "valid until", where it started and the
-  taps of the last journey (in/out, time, station);
+  taps of the last journey (in/out, time, station, or the line and vehicle number on buses and
+  trams);
 - **rides still to use** and how many times it was topped up (from the chip's counters, where the
   phone can read them), and where each product was loaded;
 - the ticket is shown while its journey is valid, and for 10 minutes after it expires with a red

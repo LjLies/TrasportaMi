@@ -324,6 +324,21 @@ class StibmTicketTest {
         assertEquals(10, load("a_before_double_topup").lastTap!!.line)
         assertEquals(19, load("a_tram_after_tapin").lastTap!!.line)
         assertNull(load("a_after_tapin").lastTap!!.vehicle)
+        // Bit 54: bus or tram
+        assertFalse(t.taps.any { it.isBus })
+        assertTrue(load("a_before_trip1").lastTap!!.isBus)
+        assertFalse(load("a_after_tapin").lastTap!!.isBus)
+        // The bit agrees with the line numbers on every sample: nothing to report
+        for (n in listOf("a_two_trams_after_change", "a_before_trip1", "a_tram_after_tapin", "a_after_tapin"))
+            assertEquals(n, emptyList<String>(), load(n).anomalies)
+        // A tram line read with the bus bit set is reported
+        val d = dump("a_two_trams_after_change")
+        val pages = d.pages.map { it.copyOf() }
+        pages[25][2] = (pages[25][2].toInt() or 0x02).toByte() // bit 54 of area A
+        val odd = StibmTicket(TicketDump(pages, d.counters, d.scannedAt)).anomalies
+        assertEquals(1, odd.size)
+        assertTrue(odd.single().contains("bus"))
+
     }
 
     @Test
