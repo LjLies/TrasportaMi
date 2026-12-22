@@ -106,6 +106,14 @@ class TapRecord(val area: Char, val raw: ByteArray, val flag: Int) {
      */
     val isBus: Boolean get() = isSurface && raw.bits(54, 1) == 1
 
+    /**
+     * Whether [line] is a bus line by its number, where that's clear: Milan's tram lines are
+     * below 30 and bus lines (trolleybuses included) 40 and up. Null in between, or without a
+     * line.
+     */
+    val busByLine: Boolean?
+        get() = line?.let { when { it >= 40 -> true; it < 30 -> false; else -> null } }
+
     /** Minutes from the journey's first tap-in to this tap (journeys can cross midnight). */
     val minutesIntoJourney: Int get() = ((minuteOfDay - journeyStartMinute) % 1440 + 1440) % 1440
 }
@@ -177,6 +185,17 @@ class StibmTicket(val dump: TicketDump) {
         }
         return DAY_ZERO.plusDays(day.toLong())
     }
+
+    /**
+     * Things in the decoding that contradict what we expect, for the Diagnostics export (not
+     * shown on the ticket): so far, a bus/tram bit (54) that disagrees with the line number.
+     */
+    val anomalies: List<String>
+        get() = taps.mapNotNull { t ->
+            val byLine = t.busByLine ?: return@mapNotNull null
+            if (byLine == t.isBus) null
+            else "area ${t.area}: bit 54 says ${if (t.isBus) "bus" else "tram"}, line ${t.line} is usually a ${if (byLine) "bus" else "tram"}"
+        }
 
     /** Taps of the latest journey, in order. */
     val lastJourneyTaps: List<TapRecord>
