@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationListenerCompat
 import io.github.ljlies.trasportami.R
 import io.github.ljlies.trasportami.Settings
+import io.github.ljlies.trasportami.transit.Stop
 import io.github.ljlies.trasportami.transit.TransitDb
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,8 +38,8 @@ import kotlin.math.roundToInt
 data class Ride(val stopId: Long, val stopName: String, val line: String)
 
 /**
- * "Get off here": follows the ride for [service], which shows [notification], and calls [onRing]
- * once past the stop before (see [RideWatch]). While the departure to catch is still followed
+ * "Get off here": follows the ride for [service], which shows [notification], and rings once
+ * past the stop before (see [RideWatch]). It ends by itself when the stop has been reached. While the departure to catch is still followed
  * ([board]) it's given that one's positions; after that it asks for its own.
  */
 class RideFollower(
@@ -48,21 +49,22 @@ class RideFollower(
     private val board: Long?,
     private val wasAtBoard: Boolean,
     private val onChange: () -> Unit,
-    private val onRing: () -> Unit,
     private val onEnd: () -> Unit,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val locations = service.getSystemService(LocationManager::class.java)
     private val alarms = service.getSystemService(AlarmManager::class.java)
     private var watch: RideWatch? = null
+    private lateinit var target: Stop
     private var asked: RideWatch.Source? = null
     private var tickAt = Long.MAX_VALUE
-    private val endsAt = SystemClock.elapsedRealtime() + MAX_RIDE_MS
+    private var endsAt = SystemClock.elapsedRealtime() + MAX_RIDE_MS
     private var shown = "" to ""
 
-    /** Rung, or no longer wanted. */
-    var closed = false
-        private set
+    private var closed = false
+
+    /** Set once it has rung: from then on it only waits for the user to be off. */
+    private var arrival: Arrival? = null
 
     /** Whether the stop to get on at leads to the one to get off at; null until that's looked up. */
     var fits: Boolean? = null
@@ -91,13 +93,14 @@ class RideFollower(
     private val tick = AlarmManager.OnAlarmListener {
         tickAt = Long.MAX_VALUE
         val now = SystemClock.elapsedRealtime()
-        if (now >= endsAt) onEnd() else watch?.onTick(now)?.let { ring(it) } ?: step()
+        if (now >= endsAt) onEnd() else if (arrival != null) step() else watch?.onTick(now)?.let { ring(it) } ?: step()
     }
 
     fun start() {
         scope.launch {
             val db = TransitDb.get(service)
             val all = withContext(Dispatchers.IO) { paths(db, ride, board) }
+            withContext(Dispatchers.IO) { db.stop(ride.stopId) }?.let { target = it }
             val through = all.filter { it.board != null }
             fits = through.isNotEmpty()
             if (all.isEmpty()) {
@@ -117,6 +120,8 @@ class RideFollower(
         locations.removeUpdates(listener)
         alarms.cancel(tick)
         scope.cancel()
+        // The alert is about this ride: it goes with it
+        service.getSystemService(NotificationManager::class.java).cancel(ALERT_ID)
     }
 
     fun onFix(loc: Location) {
@@ -124,7 +129,14 @@ class RideFollower(
         if (closed) return
         val speed = if (loc.hasSpeed()) loc.speed.toDouble() else null
         val was = w.waiting
-        w.onFix(loc.latitude, loc.longitude, loc.accuracy.toDouble(), SystemClock.elapsedRealtime(), speed)?.let { ring(it) } ?: step()
+        val now = SystemClock.elapsedRealtime()
+        val alert = w.onFix(loc.latitude, loc.longitude, loc.accuracy.toDouble(), now, speed)
+        val a = arrival
+        if (a != null && a.onFix(loc.latitude, loc.longitude, loc.accuracy.toDouble(), now)) {
+            onEnd()
+            return
+        }
+        if (alert != null && a == null) ring(alert) else step()
         if (was && !w.waiting && !closed) onChange()
     }
 
@@ -138,7 +150,7 @@ class RideFollower(
             request(w.source)
         }
         val now = SystemClock.elapsedRealtime()
-        val next = minOf(w.nextTick(now), endsAt)
+        val next = if (arrival != null) endsAt else minOf(w.nextTick(now), endsAt)
         // One that comes too early just looks again: positions keep moving it later
         if (tickAt == Long.MAX_VALUE || next < tickAt - 5_000) {
             tickAt = next
@@ -197,7 +209,7 @@ class RideFollower(
     }
 
     private fun ring(alert: RideWatch.Alert) {
-        if (closed) return
+        if (closed || arrival != null) return
         val alarm = Settings(service).alightAlarm
         val n = NotificationCompat.Builder(service, if (alarm) CHANNEL_ALARM else CHANNEL_ALERT)
             .setSmallIcon(R.drawable.ic_notification)
@@ -211,15 +223,18 @@ class RideFollower(
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
-            .setTimeoutAfter(5 * 60_000)
+            .setTimeoutAfter(Arrival.ENDS_AFTER_MS)
+            // Swiped away, the ride is over too
+            .setDeleteIntent(TrackingService.stopIntent(service))
             .setContentIntent(TrackingService.openStop(service, ride.stopId))
             .build()
         try {
             service.getSystemService(NotificationManager::class.java).notify(ALERT_ID, n)
         } catch (e: SecurityException) {
         }
-        close()
-        onRing()
+        arrival = Arrival(target.lat, target.lon)
+        endsAt = SystemClock.elapsedRealtime() + Arrival.ENDS_AFTER_MS
+        step()
     }
 
     /** The ongoing one, with [stop] to end it. */
@@ -244,7 +259,7 @@ class RideFollower(
     companion object {
         private const val CHANNEL_ALERT = "alight_chime"
         private const val CHANNEL_ALARM = "alight_chime_alarm"
-        const val ALERT_ID = 6
+        private const val ALERT_ID = 6
 
         /** Forgotten, it ends by itself. */
         private const val MAX_RIDE_MS = 3 * 3600_000L

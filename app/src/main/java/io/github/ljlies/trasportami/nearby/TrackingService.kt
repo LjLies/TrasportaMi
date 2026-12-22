@@ -103,7 +103,6 @@ class TrackingService : Service() {
             }
             r != null -> {
                 if (tracked?.let { !it.isTrain && it.line.equals(r.line, ignoreCase = true) } != true) dropDeparture()
-                getSystemService(NotificationManager::class.java).cancel(RideFollower.ALERT_ID)
                 dropRide()
                 plan(r)
             }
@@ -135,7 +134,7 @@ class TrackingService : Service() {
     /** Follows the ride to the stop to get off at, from the departure's stop if one is followed. */
     private fun plan(r: Ride, older: Boolean = false) {
         rideIsOlder = older
-        val f = RideFollower(this, r, tracked?.stopId, tracked != null && wasAtStop, onChange = ::onRide, onRing = ::stopSelf, onEnd = ::stopSelf)
+        val f = RideFollower(this, r, tracked?.stopId, tracked != null && wasAtStop, onChange = ::onRide, onEnd = ::stopSelf)
         ride = f
         foreground()
         f.start()
@@ -203,8 +202,8 @@ class TrackingService : Service() {
         if (d <= there) wasAtStop = true
         ride?.let { f ->
             f.onFix(loc)
-            // It may have rung, or found the user aboard
-            if (tracked == null || f.closed) return
+            // It may have found the user aboard
+            if (tracked == null) return
         }
         if (left && ride == null) {
             stopSelf()
@@ -298,7 +297,7 @@ class TrackingService : Service() {
     }
 
     private fun notification(): Notification {
-        val stop = PendingIntent.getService(this, 2, Intent(this, TrackingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
+        val stop = stopIntent(this)
         val t = tracked ?: return ride!!.notification(CHANNEL, stop)
         val past = !t.departure.isAfter(Instant.now())
         val time = if (past) getString(R.string.track_now)
@@ -348,6 +347,10 @@ class TrackingService : Service() {
         private const val HURRY_ID = 4
         private const val NOTIFICATION_ID = 3
         private const val ACTION_STOP = "io.github.ljlies.trasportami.STOP_TRACKING"
+
+        fun stopIntent(context: Context): PendingIntent = PendingIntent.getService(
+            context, 2, Intent(context, TrackingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        )
 
         /** Opens the app on [stopId] (or just the app, without one). */
         fun openStop(context: Context, stopId: Long): PendingIntent = PendingIntent.getActivity(

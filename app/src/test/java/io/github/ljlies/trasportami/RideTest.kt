@@ -9,6 +9,7 @@ import android.location.LocationManager
 import android.os.Looper
 import io.github.ljlies.trasportami.nearby.Ride
 import io.github.ljlies.trasportami.nearby.RidePath
+import io.github.ljlies.trasportami.nearby.Arrival
 import io.github.ljlies.trasportami.nearby.RideFollower
 import io.github.ljlies.trasportami.nearby.TrackingService
 import io.github.ljlies.trasportami.nearby.RideWatch
@@ -156,6 +157,23 @@ class RideTest {
     }
 
     @Test
+    fun overOnceTheStopIsReached() {
+        fun Arrival.at(metres: Int, seconds: Int) = onFix(45.0 + metres / 111_195.0, 9.0, 10.0, seconds * 1000L)
+        val waiting = Arrival(45.0, 9.0)
+        assertFalse(waiting.at(-250, 0))
+        assertFalse(waiting.at(-250, 200)) // in a queue before it
+        assertFalse(waiting.at(-20, 220))
+        assertFalse(waiting.at(-5, 240))
+        assertTrue(waiting.at(-5, 250))
+        val walkedOff = Arrival(45.0, 9.0)
+        assertFalse(walkedOff.at(-10, 0))
+        assertTrue(walkedOff.at(80, 15))
+        val skipped = Arrival(45.0, 9.0)
+        assertFalse(skipped.at(-150, 0))
+        assertTrue(skipped.at(300, 30))
+    }
+
+    @Test
     fun countsTheStopsLeft() {
         val w = trip()
         w.at(16.3, 0)
@@ -223,6 +241,7 @@ class RideTest {
             Thread.sleep(5)
         }
         fun at(provider: String, lat: Double, lon: Double) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(4))
             lm.simulateLocation(Location(provider).apply {
                 latitude = lat; longitude = lon; accuracy = 20f
                 time = System.currentTimeMillis(); elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
@@ -241,8 +260,14 @@ class RideTest {
         val alert = nm.getNotification(6)
         assertEquals("alight_chime", alert.channelId)
         assertTrue(alert.extras.getString("android.title")!!.contains(stop.name))
+        // It stays until the stop is reached and left, then goes with the notification
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+        at(LocationManager.GPS_PROVIDER, path.lat[t], path.lon[t])
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+        at(LocationManager.GPS_PROVIDER, path.lat[t] + 0.001, path.lon[t])
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
         service.destroy()
+        assertNull(nm.getNotification(6))
         assertTrue(lm.getLocationRequests(LocationManager.GPS_PROVIDER).isEmpty())
     }
 

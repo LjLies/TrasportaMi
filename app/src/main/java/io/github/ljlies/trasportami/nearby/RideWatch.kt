@@ -3,6 +3,7 @@
 
 package io.github.ljlies.trasportami.nearby
 
+import io.github.ljlies.trasportami.transit.Geo
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -240,5 +241,29 @@ class RideWatch(private val paths: List<RidePath>) {
         /** How far along the line from the stop to get on at shows one is aboard. */
         private const val BOARDED_M = 150.0
         private const val ESTIMATE_AFTER_MS = 60_000L
+    }
+}
+
+/** After the alert: tells when the stop at [lat], [lon] has been reached and left behind, and there's nothing more to say. */
+class Arrival(private val lat: Double, private val lon: Double) {
+    private var reachedAt: Long? = null
+    private var nearest = Double.MAX_VALUE
+
+    /** Whether the ride is over: a little after getting to the stop, or once moving away from it. */
+    fun onFix(lat: Double, lon: Double, accuracy: Double, now: Long): Boolean {
+        val d = Geo.distance(lat, lon, this.lat, this.lon)
+        if (accuracy <= 100) {
+            nearest = minOf(nearest, d)
+            if (reachedAt == null && d <= accuracy.coerceIn(40.0, 60.0)) reachedAt = now
+        }
+        val reached = reachedAt
+        return if (reached != null) now - reached >= 30_000 || accuracy <= 100 && d > accuracy + 60
+        // The positions skipped the stop itself, but the way is now away from it
+        else nearest < 200 && accuracy <= 100 && d > nearest + accuracy + 100
+    }
+
+    companion object {
+        /** With no position to tell, this long after the alert. */
+        const val ENDS_AFTER_MS = 5 * 60_000L
     }
 }
