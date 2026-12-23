@@ -116,6 +116,21 @@ for the line of a journey in progress or of a followed departure.
 The walking pace adjusts itself from the walks to followed stops (optional), and the list keeps
 still while you scroll or have a line unfolded. Tapping a notification opens its stop.
 
+### Routes
+
+The directions sign at the top of the nearby stops finds ways to get to a stop or station, from where you are
+or from another stop, leaving now or at a time you choose. There's no map and no addresses.
+
+- Each way is a column of cards, one for each stop where you get on, change or get off; swipe
+  sideways for the other ways. Tap the dots between two cards to see the stops on the way.
+- Buses, trams and the metro go by how often the timetables say they run at that hour, trains by
+  their times. When leaving now, the first bus or tram uses ATM's live wait. So the arrival is an
+  estimate: traffic, strikes, diversions and train delays aren't counted.
+- Time on foot goes by your walking pace over the straight-line distance, with an allowance for
+  the streets' detours. A walk that has to go around something can take longer.
+- **Get on here** and **get off here** work from the cards too, as above.
+- The places searched for stay on the phone.
+
 Everything works without Google Play Services (platform location and sensors only).
 
 ## Building

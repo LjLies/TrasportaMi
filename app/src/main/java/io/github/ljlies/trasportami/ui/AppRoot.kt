@@ -45,10 +45,10 @@ import io.github.ljlies.trasportami.nearby.NearbyViewModel
 import io.github.ljlies.trasportami.ticket.TicketViewModel
 
 enum class Screen {
-    MAIN, SETTINGS, DIAGNOSTICS, ABOUT, LINE;
+    MAIN, SETTINGS, DIAGNOSTICS, ABOUT, LINE, ROUTES;
 
     /** Where back leads from here */
-    val parent get() = when (this) { MAIN, SETTINGS, LINE -> MAIN; DIAGNOSTICS, ABOUT -> SETTINGS }
+    val parent get() = when (this) { MAIN, SETTINGS, LINE, ROUTES -> MAIN; DIAGNOSTICS, ABOUT -> SETTINGS }
 }
 private val LINE_SAVER = androidx.compose.runtime.saveable.listSaver<LineRequest, Any>(
     save = { listOf(it.line, it.from ?: -1L, it.towards ?: -1L, it.aboard) },
@@ -76,6 +76,7 @@ fun AppRoot(
     openLines: Boolean = false,
     onLinesOpened: () -> Unit = {},
     lines: LinesViewModel? = null,
+    routes: io.github.ljlies.trasportami.routes.RoutesViewModel? = null,
 ) {
     openNotice?.let { (title, url) -> NoticeDialog(title, url, onNoticeClosed) }
     if (openBoard) BoardDialog(onBoardClosed)
@@ -145,7 +146,7 @@ fun AppRoot(
                 Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
                     when (tab) {
                         Tab.NEARBY -> NearbyScreen(
-                            nearby, onSettings = { screen = Screen.SETTINGS }, insets = insets,
+                            nearby, onSettings = { screen = Screen.SETTINGS }, insets = insets, onRoutes = { screen = Screen.ROUTES },
                             onLine = { line, stop -> showLine(LineRequest(line.short, stop?.stop?.id)) },
                         )
                         Tab.LINES -> if (lines != null) LinesScreen(
@@ -163,6 +164,7 @@ fun AppRoot(
             )
             Screen.DIAGNOSTICS -> DiagnosticsScreen(onBack = ::back)
             Screen.ABOUT -> AboutScreen(onBack = ::back)
+            Screen.ROUTES -> if (routes != null) RoutesScreen(routes, onBack = ::back)
             Screen.LINE -> LineScreen(lineShown, onBack = ::back, onStop = { stop ->
                 tab = Tab.NEARBY
                 screen = Screen.MAIN

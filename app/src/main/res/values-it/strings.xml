@@ -407,4 +407,35 @@
     <string name="search_none_on_line">Nessuna fermata con quel nome su questa linea.</string>
     <string name="channel_next_stop">Prossima fermata</string>
     <string name="channel_next_stop_desc">La prossima fermata della linea su cui sei: compare in alto, senza suono, ogni volta che cambia</string>
+    <string name="routes">Percorsi</string>
+    <string name="routes_from">Da</string>
+    <string name="routes_to">A</string>
+    <string name="routes_swap">Scambia partenza e destinazione</string>
+    <string name="routes_hint">Fermata o stazione</string>
+    <string name="routes_here">Dove sono</string>
+    <string name="routes_refresh">Cerca di nuovo</string>
+    <string name="routes_no_position">Al momento il telefono non sa dove sei: scegli una fermata da cui partire.</string>
+    <string name="routes_none">Nessun percorso trovato a quell\'ora.</string>
+    <string name="routes_no_place">Nessuna fermata o stazione con questo nome.</string>
+    <string name="routes_now">Adesso</string>
+    <string name="routes_at">Partenza alle %1$s</string>
+    <string name="routes_leave">Quando parti</string>
+    <string name="routes_summary">%1$d min, arrivo ≈ %2$s</string>
+    <string name="routes_direct">senza cambi</string>
+    <string name="routes_walk_total">%1$d min a piedi</string>
+    <string name="routes_walk">%1$d min a piedi (%2$s)</string>
+    <string name="routes_train">alle %1$s, treno %2$s</string>
+    <string name="routes_wait_live">in tempo reale: parte verso le %1$s</string>
+    <string name="routes_wait">parte tra ≈ %1$d min, uno ogni ≈ %2$d min</string>
+    <string name="routes_wait_long">il prossimo verso le %1$s</string>
+    <plurals name="routes_changes">
+        <item quantity="one">%1$d cambio</item>
+        <item quantity="many">%1$d cambi</item>
+        <item quantity="other">%1$d cambi</item>
+    </plurals>
+    <plurals name="routes_stops">
+        <item quantity="one">%1$d fermata, %2$d min</item>
+        <item quantity="many">%1$d fermate, %2$d min</item>
+        <item quantity="other">%1$d fermate, %2$d min</item>
+    </plurals>
 </resources>

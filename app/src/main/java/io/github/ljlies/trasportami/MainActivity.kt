@@ -43,6 +43,8 @@ class MainActivity : AppCompatActivity() {
     private val openLines = mutableStateOf(false)
     private val lines: io.github.ljlies.trasportami.ui.LinesViewModel by viewModels()
 
+    private val routes: io.github.ljlies.trasportami.routes.RoutesViewModel by viewModels()
+
     /** null: no NFC hardware; false: NFC switched off. */
     private val nfcState = mutableStateOf<Boolean?>(null)
 
@@ -59,7 +61,7 @@ class MainActivity : AppCompatActivity() {
                     openNotice = openNotice.value, onNoticeClosed = { openNotice.value = null },
                     openBoard = openBoard.value, onBoardClosed = { openBoard.value = false },
                     openTrenord = openTrenord.value, onTrenordClosed = { openTrenord.value = false },
-                    openLines = openLines.value, onLinesOpened = { openLines.value = false }, lines = lines,
+                    openLines = openLines.value, onLinesOpened = { openLines.value = false }, lines = lines, routes = routes,
                 )
             }
         }

@@ -1,0 +1,1 @@
+• New route search, to a stop or station: ways to go as cards to swipe through, without a map. Buses, trams and metro by how often they run, trains by timetable, and ATM's live wait for the first vehicle

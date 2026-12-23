@@ -286,6 +286,72 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
         }.distinctBy { it.train to it.departureSec }
     }
 
+    /** Everything the search for routes needs, but the trains. */
+    val network: io.github.ljlies.trasportami.routes.Network by lazy {
+        val stops = db.rawQuery("SELECT id, source, code, name, lat, lon, mode FROM stops", null).use { c ->
+            buildList {
+                while (c.moveToNext()) add(
+                    Stop(c.getLong(0), Source.entries[c.getInt(1)], c.getString(2), c.getString(3), c.getDouble(4), c.getDouble(5), c.getInt(6)),
+                )
+            }
+        }
+        val index = stops.indices.associateBy { stops[it].id }
+        val runs = db.rawQuery("SELECT line, headsign, stops, hops, starts FROM patterns", null).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val ids = c.getBlob(2)
+                    val hops = c.getBlob(3)
+                    val at = IntArray(hops.size + 1)
+                    for (i in hops.indices) at[i + 1] = at[i] + (hops[i].toInt() and 0xff) * 5
+                    add(io.github.ljlies.trasportami.routes.Run(
+                        lines.getValue(c.getLong(0)), c.getString(1),
+                        IntArray(ids.size / 2) { index.getValue((ids[it * 2].toLong() and 0xff) or ((ids[it * 2 + 1].toLong() and 0xff) shl 8)) },
+                        at, c.getBlob(4),
+                    ))
+                }
+            }
+        }
+        io.github.ljlies.trasportami.routes.Network(stops, runs)
+    }
+
+    /**
+     * The trains running between [fromSec] and [toSec] of [date], with the stops around Milan each
+     * calls at in that time (seconds from its midnight; the day before's trains can run past it).
+     */
+    fun trainsRunning(date: LocalDate, fromSec: Int, toSec: Int): List<io.github.ljlies.trasportami.routes.Train> {
+        val start = meta["trenord_service_start"]?.let { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) } ?: return emptyList()
+        val services = db.rawQuery("SELECT id, days FROM services", null).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0) to c.getBlob(1)) } }
+        val index = network.index
+        val out = mutableListOf<io.github.ljlies.trasportami.routes.Train>()
+        for (back in 0L..1L) {
+            val day = (date.toEpochDay() - back - start.toEpochDay()).toInt()
+            if (day < 0) continue
+            val running = services.filter { (_, d) -> day / 8 < d.size && (d[day / 8].toInt() shr (day % 8)) and 1 == 1 }.map { it.first }
+            if (running.isEmpty()) continue
+            val shift = (back * 86_400).toInt()
+            val which = "service IN (${running.joinToString(",")}) AND "
+            val range = arrayOf((fromSec + shift).toString(), (toSec + shift).toString())
+            data class Call(val stop: Int, val time: Int, val headsign: String?)
+            val calls = LinkedHashMap<Triple<Long, String, Long>, MutableList<Call>>()
+            for (sql in listOf(
+                "SELECT line, train, service, stop, dep, headsign FROM train_deps WHERE ${which}dep BETWEEN ? AND ?",
+                "SELECT line, train, service, stop, arr, NULL FROM train_ends WHERE ${which}arr BETWEEN ? AND ?",
+            )) db.rawQuery(sql, range).use { c ->
+                while (c.moveToNext()) calls.getOrPut(Triple(c.getLong(0), c.getString(1), c.getLong(2))) { mutableListOf() } +=
+                    Call(index[c.getLong(3)] ?: continue, c.getInt(4) - shift, c.getString(5))
+            }
+            for ((k, list) in calls) {
+                if (list.size < 2) continue
+                list.sortBy { it.time }
+                out += io.github.ljlies.trasportami.routes.Train(
+                    lines[k.first] ?: continue, list.firstNotNullOfOrNull { it.headsign } ?: "", k.second,
+                    IntArray(list.size) { list[it].stop }, IntArray(list.size) { list[it].time },
+                )
+            }
+        }
+        return out
+    }
+
     companion object {
         /** Lower case, no accents, punctuation as spaces: "P.ta Romana" -> "p ta romana". */
         /** Lines in a natural order: M1…M5, then by number (2 before 10), then the rest. */

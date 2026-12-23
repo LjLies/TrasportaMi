@@ -556,4 +556,30 @@ class ScreenshotTest {
     @Test fun diagnostics() = shoot("10-diagnostics") { DiagnosticsScreen {} }
 
     @Test fun about() = shoot("11-about") { AboutScreen {} }
+
+    /** Made-up trips, for a look at the cards. */
+    private fun routes(from: String, to: String, hour: Int, page: Int = 0): io.github.ljlies.trasportami.routes.RoutesState {
+        val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
+        fun end(n: String) = io.github.ljlies.trasportami.routes.RoutesViewModel.places(db.search(n, 45.4642, 9.19, 10)).first()
+        fun place(e: io.github.ljlies.trasportami.routes.End.At) = io.github.ljlies.trasportami.routes.Place(e.lat, e.lon, db.network.stops.filter { it.name == e.name }.map { it.id }.toSet())
+        val start = hour * 3600 + 900
+        val found = io.github.ljlies.trasportami.routes.Router(db.network, db.trainsRunning(java.time.LocalDate.of(2027, 1, 20), start, start + 14_400), 0, 4.5)
+            .routes(place(end(from)), place(end(to)), start)
+        return io.github.ljlies.trasportami.routes.RoutesState(
+            end(from), end(to), choosing = null, proposals = found.drop(page).map { io.github.ljlies.trasportami.routes.Proposal(it) },
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun routesItalian() = shoot("routes-it") { io.github.ljlies.trasportami.ui.RoutesContent(routes("Udine", "Bocconi", 8, 1)) }
+
+    @Test
+    fun routesDark() = shoot("routes-dark", dark = true) { io.github.ljlies.trasportami.ui.RoutesContent(routes("Bovisa", "Porta Romana", 18)) }
+
+    @Test
+    fun routesChoosing() = shoot("routes-choosing") {
+        io.github.ljlies.trasportami.ui.RoutesContent(routes("Bovisa", "Porta Romana", 18).copy(choosing = false, query = "Duomo",
+            suggestions = io.github.ljlies.trasportami.routes.RoutesViewModel.places(io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication()).search("Duomo", 45.4642, 9.19, 40))))
+    }
 }

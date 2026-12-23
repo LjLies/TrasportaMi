@@ -18,9 +18,11 @@ What goes in (see app/src/main/java/.../data/TransitDb.kt for the reader):
   waiting time where there is no realtime data (metro) or as a fallback.
 - patterns: the sequences of stops ATM's lines run through on those days (a line has several: short
   runs, variants), with the typical time between stops. The last stop is in them, unlike in
-  stop_lines, where nobody boards.
+  stop_lines, where nobody boards. starts: how many trips leave the first stop in each hour of
+  the three typical days, to tell how often each sequence runs.
 - train_deps + services: scheduled Trenord departures from the stations around Milan, with the
   days each one runs, for stations whose realtime board can't be fetched.
+- train_ends: when each of those trains gets to its last stop, where it doesn't depart from.
 """
 import collections
 import csv
@@ -257,18 +259,22 @@ def build_atm(z, db):
     modes = collections.defaultdict(int)
     row_mode = {line_row[rid]: r["mode"] for rid, r in routes.items()}
     runs = collections.defaultdict(list)  # (line, headsign, stops) -> seconds between stops, per trip
+    starts = collections.defaultdict(lambda: [0] * 72)  # same key -> trips by day type and hour
     for tid, c in calls.items():
         c.sort()
         rid, _, head = trips[tid]
         key = (line_row[rid], nice_name(head), tuple(stop_row[sid] for (_, sid, _) in c))
         runs[key].append([b[2] - a[2] for a, b in zip(c, c[1:])])
+        for t in svc_types[trips[tid][1]]:
+            starts[key][t * 24 + c[0][2] // 3600 % 24] += 1
     for (lrow, head, seq), times in sorted(runs.items()):
         if len(seq) < 2:
             continue
         # Two bytes per stop, one per hop (in units of 5 seconds)
         hops = bytes(min(255, max(1, round(statistics.median(t) / 5))) for t in zip(*times))
-        cur.execute("INSERT INTO patterns(line, headsign, trips, stops, hops) VALUES (?,?,?,?,?)",
-                    (lrow, head, len(times), struct.pack(f"<{len(seq)}H", *seq), hops))
+        cur.execute("INSERT INTO patterns(line, headsign, trips, stops, hops, starts) VALUES (?,?,?,?,?,?)",
+                    (lrow, head, len(times), struct.pack(f"<{len(seq)}H", *seq), hops,
+                     bytes(min(v, 255) for v in starts[(lrow, head, seq)])))
         for srow in seq:
             modes[srow] |= row_mode[lrow]
     for (srow, lrow, head), c in merged.items():
@@ -356,6 +362,10 @@ def build_trenord(z, db):
                         (stop_row[sid], line_row[t["route_id"]], secs(dep), dest, number,
                          svc_row[t["service_id"]]))
             pairs[(stop_row[sid], line_row[t["route_id"]])][dest] += 1
+        if st[-1][1] in stop_row:
+            # Its departure time there is its arrival
+            cur.execute("INSERT INTO train_ends(stop, line, arr, train, service) VALUES (?,?,?,?,?)",
+                        (stop_row[st[-1][1]], line_row[t["route_id"]], secs(st[-1][2]), number, svc_row[t["service_id"]]))
     for (srow, lrow), dests in pairs.items():
         cur.execute("INSERT INTO stop_lines(stop, line, headsign, trips) VALUES (?,?,?,NULL)",
                     (srow, lrow, ""))
@@ -370,10 +380,12 @@ CREATE TABLE lines(id INTEGER PRIMARY KEY, source INTEGER NOT NULL, route_id TEX
                    long TEXT NOT NULL, mode INTEGER NOT NULL, color TEXT);
 CREATE TABLE stop_lines(stop INTEGER NOT NULL, line INTEGER NOT NULL, headsign TEXT NOT NULL, trips BLOB);
 CREATE TABLE patterns(line INTEGER NOT NULL, headsign TEXT NOT NULL, trips INTEGER NOT NULL,
-                      stops BLOB NOT NULL, hops BLOB NOT NULL);
+                      stops BLOB NOT NULL, hops BLOB NOT NULL, starts BLOB NOT NULL);
 CREATE TABLE services(id INTEGER PRIMARY KEY, days BLOB NOT NULL);
 CREATE TABLE train_deps(stop INTEGER NOT NULL, line INTEGER NOT NULL, dep INTEGER NOT NULL,
                         headsign TEXT NOT NULL, train TEXT NOT NULL, service INTEGER NOT NULL);
+CREATE TABLE train_ends(stop INTEGER NOT NULL, line INTEGER NOT NULL, arr INTEGER NOT NULL,
+                        train TEXT NOT NULL, service INTEGER NOT NULL);
 """
 INDEXES = """
 CREATE INDEX stops_lat ON stops(lat);
@@ -388,7 +400,7 @@ def main(atm_zip, trenord_zip, out):
         os.remove(out)
     db = sqlite3.connect(out)
     db.executescript(SCHEMA)
-    meta = {"schema": "2", "built": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    meta = {"schema": "3", "built": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     with zipfile.ZipFile(atm_zip) as z:
         feed, typical = build_atm(z, db)
         meta["atm_feed_version"] = feed.get("feed_version", "")
