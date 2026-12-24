@@ -179,7 +179,7 @@
     <string name="board_other">Other notices</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
-    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · calendar: change to the service, tap to read it. Tap a line for details and to follow it.</string>
+    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · calendar: change to the service, tap to read it. Tap a line for details and to follow it. Tap a stop for the way there.</string>
     <string name="track_start">Get on here</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -359,7 +359,6 @@
 
     <!-- "Scendo qui": the alert before the stop to get off at -->
     <string name="ride_start">Get off here</string>
-    <string name="ride_started">You\'ll be alerted before %1$s, on line %2$s</string>
     <string name="ride_needs_precise">This needs the precise location: with an approximate one, the app can\'t tell which stop you\'re at</string>
     <string name="line_ends_here">Last stop</string>
     <string name="ride_title">Line %1$s: get off at %2$s</string>
@@ -398,7 +397,7 @@
     <string name="line_next_here">Next stop</string>
     <string name="line_from_here">From here</string>
     <string name="line_near_you">Near you</string>
-    <string name="line_open_stop">Waits at this stop</string>
+    <string name="line_open_stop">Waits</string>
     <string name="search_none_on_line">No stop by that name on this line.</string>
     <string name="channel_next_stop">Next stop</string>
     <string name="channel_next_stop_desc">The next stop of the line you\'re on: pops up, without a sound, each time it changes</string>
@@ -431,4 +430,12 @@
         <item quantity="one">%1$d stop, %2$d min</item>
         <item quantity="other">%1$d stops, %2$d min</item>
     </plurals>
+    <string name="route_open">Route</string>
+    <string name="route_here">Route to here</string>
+    <string name="ride_dialog_title">Getting off at %1$s</string>
+    <string name="ride_dialog_body">A sound tells you when line %1$s has passed the stop before, also with the screen off. Until then, a notification shows the stops left.</string>
+    <string name="ride_dialog_route">Not on your way yet? See how to get there.</string>
+    <string name="ride_dialog_ok">Alert me</string>
+    <string name="routes_forget">Remove from recent places</string>
+    <string name="routes_recent_note">Recent places, kept only on this phone. Swipe one away to remove it.</string>
 </resources>

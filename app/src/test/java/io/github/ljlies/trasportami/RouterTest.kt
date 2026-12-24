@@ -144,5 +144,16 @@ class RouterTest {
         // Both are offered again
         vm.choose(false)
         until { vm.state.value.suggestions == listOf(from, to) }
+        vm.forget(from)
+        assertEquals(listOf(to), vm.state.value.suggestions)
+        vm.choose(false)
+        until { vm.state.value.suggestions == listOf(to) }
+        assertEquals(listOf(to), RoutesViewModel(app).also { v -> until { v.state.value.suggestions.isNotEmpty() } }.state.value.suggestions)
+        // From another screen: to that stop, from where one is, whatever was asked before
+        val stop = db.search("Loreto", null, null, 1).first()
+        vm.goTo(stop.id)
+        until { vm.state.value.problem == Problem.NO_POSITION }
+        assertEquals(stop.name, (vm.state.value.to as End.At).name)
+        assertEquals(End.Here, vm.state.value.from)
     }
 }

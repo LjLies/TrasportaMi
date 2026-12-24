@@ -74,7 +74,7 @@ towards each one:
 - **search** for a stop or station by name, for a line ("14"), or for a stop on a line
   ("14 cantore"), which shows only that line there;
 - **a line's stops** in order, in either direction: tap the line in the search or in My lines, or
-  **stops** under an unfolded line. Tap a stop for its waits or, on buses and trams, to **get off
+  **stops** under an unfolded line. Tap a stop for its waits, the route there or, on buses and trams, to **get off
   here**. **I'm on this line** follows it before you've chosen a stop;
 - **metro trouble**, as on ATM's website, at the top of the list only when a line isn't running
   normally (with ATM's message), and on the nearby stations of that line, whose average wait is
@@ -119,7 +119,8 @@ still while you scroll or have a line unfolded. Tapping a notification opens its
 ### Routes
 
 The directions sign at the top of the nearby stops finds ways to get to a stop or station, from where you are
-or from another stop, leaving now or at a time you choose. There's no map and no addresses.
+or from another stop, leaving now or at a time you choose. There's no map and no addresses. Tapping
+the top of a stop's card, or **route** in a line's list of stops, finds the way there.
 
 - Each way is a column of cards, one for each stop where you get on, change or get off; swipe
   sideways for the other ways. Tap the dots between two cards to see the stops on the way.
@@ -129,7 +130,8 @@ or from another stop, leaving now or at a time you choose. There's no map and no
 - Time on foot goes by your walking pace over the straight-line distance, with an allowance for
   the streets' detours. A walk that has to go around something can take longer.
 - **Get on here** and **get off here** work from the cards too, as above.
-- The places searched for stay on the phone.
+- The last places searched for stay on the phone, and aren't in its backups. Swipe one away to
+  remove it.
 
 Everything works without Google Play Services (platform location and sensors only).
 

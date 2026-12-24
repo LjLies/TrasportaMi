@@ -114,11 +114,6 @@ class Settings(context: Context) {
         get() = prefs.getStringSet("favorite_lines", emptySet()) ?: emptySet()
         set(v) = prefs.edit().putStringSet("favorite_lines", v).apply()
 
-    /** The places routes were searched for, latest first (see RoutesViewModel for how they're written). */
-    var recentPlaces: List<String>
-        get() = prefs.getString("recent_places", null)?.split('\n').orEmpty()
-        set(v) = prefs.edit().putString("recent_places", v.joinToString("\n")).apply()
-
     var watchUntil: Long
         get() = prefs.getLong("watch_until", 0)
         set(v) = prefs.edit().putLong("watch_until", v).apply()

@@ -61,7 +61,7 @@ class ScreenshotTest {
     private fun dump(name: String): TicketDump =
         TicketDump.fromMetrodroidJson(JSONObject(javaClass.classLoader!!.getResource("milan/$name.json")!!.readText()))
 
-    private fun shoot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+    private fun shoot(name: String, dark: Boolean = false, dialog: Boolean = false, content: @Composable () -> Unit) {
         val dir = System.getProperty("screenshots")
         assumeTrue(dir != null)
         // Fixed frames: the pulsing scan prompt and dialogs never go idle on their own
@@ -69,7 +69,8 @@ class ScreenshotTest {
         compose.setContent { TrasportaMiTheme(dark = dark) { content() } }
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        val shown = if (dialog) compose.onNode(androidx.compose.ui.test.isDialog()) else compose.onRoot()
+        val bitmap = shown.captureToImage().asAndroidBitmap()
         File(dir!!).mkdirs()
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -436,7 +437,7 @@ class ScreenshotTest {
     // Store listing screenshots (fastlane), 1233 × 2673 like the other apps': written to
     // DIR/store/<locale>/N.png, to be copied to fastlane/metadata/android/<locale>/images/phoneScreenshots/
 
-    private fun store(locale: String, n: Int, dark: Boolean = false, content: @Composable () -> Unit) {
+    private fun store(locale: String, n: Int, dark: Boolean = false, dialog: Boolean = false, content: @Composable () -> Unit) {
         val dir = System.getProperty("screenshots")
         assumeTrue(dir != null)
         compose.mainClock.autoAdvance = false
@@ -582,4 +583,22 @@ class ScreenshotTest {
         io.github.ljlies.trasportami.ui.RoutesContent(routes("Bovisa", "Porta Romana", 18).copy(choosing = false, query = "Duomo",
             suggestions = io.github.ljlies.trasportami.routes.RoutesViewModel.places(io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication()).search("Duomo", 45.4642, 9.19, 40))))
     }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h740dp-xhdpi")
+    fun routesRecentItalian() = shoot("routes-recent-it") {
+        io.github.ljlies.trasportami.ui.RoutesContent(io.github.ljlies.trasportami.routes.RoutesState(
+            suggestions = listOf("Duomo", "Loreto", "Milano Cadorna").map { io.github.ljlies.trasportami.routes.End.At(it, 45.46, 9.19, 1) },
+        ))
+    }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h740dp-xhdpi")
+    fun rideDialogItalian() = shoot("ride-dialog-it", dialog = true) {
+        io.github.ljlies.trasportami.ui.RideDialog(io.github.ljlies.trasportami.nearby.Ride(1, "Loreto", "90"), true, {}, {}, {})
+    }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h740dp-xhdpi")
+    fun lineStopsNarrow() = lineStops("21e-line-stops-narrow-it", false, line = "90")
 }

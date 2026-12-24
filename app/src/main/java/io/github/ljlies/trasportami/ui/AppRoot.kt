@@ -34,9 +34,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -85,8 +87,20 @@ fun AppRoot(
     var tab by rememberSaveable { mutableStateOf(startTab) }
     // The line whose stops are shown, as strings and numbers so that it survives a restart
     var lineShown by rememberSaveable(stateSaver = LINE_SAVER) { mutableStateOf(LineRequest("")) }
+    // Each time a line is opened it starts anew, but coming back to it finds it as it was
+    var linesOpened by rememberSaveable { mutableIntStateOf(0) }
+    val kept = rememberSaveableStateHolder()
+    // Routes are asked for from several places, and back leads to the one they were asked from
+    var routesFrom by rememberSaveable { mutableStateOf(Screen.MAIN) }
+    fun showRoutes(stop: Long?) {
+        if (stop != null) routes?.goTo(stop)
+        routesFrom = screen
+        screen = Screen.ROUTES
+    }
+    val parent = if (screen == Screen.ROUTES) routesFrom else screen.parent
     fun showLine(request: LineRequest) {
         lineShown = request
+        linesOpened++
         screen = Screen.LINE
     }
     val ticketState by tickets.state.collectAsState()
@@ -120,11 +134,11 @@ fun AppRoot(
     }
     fun back() {
         if (screen == Screen.SETTINGS) tickets.refresh()
-        screen = screen.parent
+        screen = parent
     }
-    ScreenHost(screen, ::back) { s ->
+    ScreenHost(screen, ::back, parent) { s ->
         when (s) {
-            Screen.MAIN -> Scaffold(
+            Screen.MAIN -> kept.SaveableStateProvider("main") { Scaffold(
                 bottomBar = {
                     NavigationBar {
                         NavigationBarItem(
@@ -146,7 +160,7 @@ fun AppRoot(
                 Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
                     when (tab) {
                         Tab.NEARBY -> NearbyScreen(
-                            nearby, onSettings = { screen = Screen.SETTINGS }, insets = insets, onRoutes = { screen = Screen.ROUTES },
+                            nearby, onSettings = { screen = Screen.SETTINGS }, insets = insets, onRoutes = ::showRoutes,
                             onLine = { line, stop -> showLine(LineRequest(line.short, stop?.stop?.id)) },
                         )
                         Tab.LINES -> if (lines != null) LinesScreen(
@@ -156,7 +170,7 @@ fun AppRoot(
                         Tab.TICKET -> TicketScreen(tickets, nfcEnabled, onSettings = { screen = Screen.SETTINGS }, insets = insets)
                     }
                 }
-            }
+            } }
             Screen.SETTINGS -> SettingsScreen(
                 onBack = ::back,
                 onDiagnostics = { screen = Screen.DIAGNOSTICS },
@@ -165,11 +179,13 @@ fun AppRoot(
             Screen.DIAGNOSTICS -> DiagnosticsScreen(onBack = ::back)
             Screen.ABOUT -> AboutScreen(onBack = ::back)
             Screen.ROUTES -> if (routes != null) RoutesScreen(routes, onBack = ::back)
-            Screen.LINE -> LineScreen(lineShown, onBack = ::back, onStop = { stop ->
-                tab = Tab.NEARBY
-                screen = Screen.MAIN
-                nearby.showStop(stop.id)
-            })
+            Screen.LINE -> kept.SaveableStateProvider("line $linesOpened") {
+                LineScreen(lineShown, onBack = ::back, onRoute = ::showRoutes, onStop = { stop ->
+                    tab = Tab.NEARBY
+                    screen = Screen.MAIN
+                    nearby.showStop(stop.id)
+                })
+            }
         }
     }
 }
@@ -182,12 +198,12 @@ fun AppRoot(
 private const val BACK_MS = 300
 
 @Composable
-internal fun ScreenHost(screen: Screen, onBack: () -> Unit, content: @Composable (Screen) -> Unit) {
+internal fun ScreenHost(screen: Screen, onBack: () -> Unit, parent: Screen = screen.parent, content: @Composable (Screen) -> Unit) {
     val screens = remember { SeekableTransitionState(screen) }
     LaunchedEffect(screen) { screens.animateTo(screen) }
     PredictiveBackHandler(enabled = screen != Screen.MAIN) { progress ->
         try {
-            progress.collect { screens.seekTo(it.progress, screen.parent) }
+            progress.collect { screens.seekTo(it.progress, parent) }
             onBack()
         } catch (e: kotlinx.coroutines.CancellationException) {
             // The gesture was cancelled, and so is this coroutine: the way back must not be

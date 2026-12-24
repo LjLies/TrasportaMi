@@ -175,7 +175,7 @@
     <string name="board_other">Altri avvisi</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">dalle %1$s</string>
-    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · calendario: cambiamento al servizio, toccalo per leggerlo. Tocca una linea per i dettagli e per seguirla.</string>
+    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · calendario: cambiamento al servizio, toccalo per leggerlo. Tocca una linea per i dettagli e per seguirla. Tocca una fermata per il percorso.</string>
     <string name="track_start">Salgo qui</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -363,7 +363,6 @@
 
     <!-- "Scendo qui": the alert before the stop to get off at -->
     <string name="ride_start">Scendo qui</string>
-    <string name="ride_started">Ti avviso prima di %1$s, sulla linea %2$s</string>
     <string name="ride_needs_precise">Serve la posizione precisa: con quella approssimativa l\'app non può capire a quale fermata sei</string>
     <string name="line_ends_here">Capolinea</string>
     <string name="ride_title">Linea %1$s: scendi a %2$s</string>
@@ -403,7 +402,7 @@
     <string name="line_next_here">Prossima fermata</string>
     <string name="line_from_here">Da qui</string>
     <string name="line_near_you">Vicino a te</string>
-    <string name="line_open_stop">Attese a questa fermata</string>
+    <string name="line_open_stop">Attese</string>
     <string name="search_none_on_line">Nessuna fermata con quel nome su questa linea.</string>
     <string name="channel_next_stop">Prossima fermata</string>
     <string name="channel_next_stop_desc">La prossima fermata della linea su cui sei: compare in alto, senza suono, ogni volta che cambia</string>
@@ -438,4 +437,12 @@
         <item quantity="many">%1$d fermate, %2$d min</item>
         <item quantity="other">%1$d fermate, %2$d min</item>
     </plurals>
+    <string name="route_open">Percorso</string>
+    <string name="route_here">Percorso fin qui</string>
+    <string name="ride_dialog_title">Scendere a %1$s</string>
+    <string name="ride_dialog_body">Un suono ti avvisa quando la linea %1$s ha passato la fermata prima, anche a schermo spento. Fino ad allora, una notifica dice quante fermate mancano.</string>
+    <string name="ride_dialog_route">Non sei ancora in viaggio? Guarda come arrivarci.</string>
+    <string name="ride_dialog_ok">Avvisami</string>
+    <string name="routes_forget">Togli dai luoghi recenti</string>
+    <string name="routes_recent_note">Luoghi recenti, tenuti solo su questo telefono. Scorri di lato per toglierne uno.</string>
 </resources>

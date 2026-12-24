@@ -28,7 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
@@ -43,9 +45,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +66,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,7 +94,7 @@ fun RoutesScreen(vm: RoutesViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsState()
     val rides = rememberRideActions()
     RoutesContent(
-        state, onBack, vm::choose, vm::query, vm::pick, vm::swap, vm::leaveAt, vm::search,
+        state, onBack, vm::choose, vm::query, vm::pick, vm::swap, vm::leaveAt, vm::search, vm::forget,
         onBoard = { p, ride ->
             val before = p.route.legs.takeWhile { it !== ride }.sumOf { it.seconds }
             val (line, headsign) = ride.lines[0]
@@ -112,6 +119,7 @@ fun RoutesContent(
     onSwap: () -> Unit = {},
     onLeaveAt: (LocalTime?) -> Unit = {},
     onRefresh: () -> Unit = {},
+    onForget: (End.At) -> Unit = {},
     onBoard: (Proposal, Leg.Ride) -> Unit = { _, _ -> },
     onAlight: (Leg.Ride) -> Unit = {},
 ) {
@@ -126,7 +134,7 @@ fun RoutesContent(
                 }
                 IconButton(onClick = onSwap, enabled = state.to != null) { Icon(Icons.Filled.SwapVert, stringResource(R.string.routes_swap)) }
             }
-            if (state.choosing != null) Suggestions(state, onPick)
+            if (state.choosing != null) Suggestions(state, onPick, onForget)
             else {
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     LeaveAt(state.leaveAt, onLeaveAt)
@@ -172,13 +180,38 @@ private fun EndField(label: String, end: End?, choosing: Boolean, query: String,
 }
 
 @Composable
-private fun Suggestions(state: RoutesState, onPick: (End) -> Unit) {
+private fun Suggestions(state: RoutesState, onPick: (End) -> Unit, onForget: (End.At) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
         if (state.query.isBlank() && (if (state.choosing == true) state.to else state.from) != End.Here)
             item { PlaceRow(Icons.Filled.MyLocation, stringResource(R.string.routes_here)) { onPick(End.Here) } }
-        items(state.suggestions) { PlaceRow(modeIcon(it.mode), it.name) { onPick(it) } }
+        if (state.query.isBlank()) items(state.suggestions, key = { "${it.name}/${it.lat}/${it.lon}" }) {
+            Forgettable({ onForget(it) }, Modifier.animateItem()) { PlaceRow(Icons.Filled.History, it.name) { onPick(it) } }
+        } else items(state.suggestions) { PlaceRow(modeIcon(it.mode), it.name) { onPick(it) } }
+        if (state.query.isBlank() && state.suggestions.isNotEmpty()) item {
+            Text(
+                stringResource(R.string.routes_recent_note), Modifier.padding(8.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
+            )
+        }
         if (state.query.isNotBlank() && state.suggestions.isEmpty()) item { Hint(stringResource(R.string.routes_no_place)) }
     }
+}
+
+/** A row that a swipe either way takes off the list; for a screen reader, an action does. */
+@Composable
+private fun Forgettable(onForget: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val label = stringResource(R.string.routes_forget)
+    SwipeToDismissBox(
+        rememberSwipeToDismissBoxState(),
+        backgroundContent = {
+            Row(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+            ) { repeat(2) { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.onErrorContainer) } }
+        },
+        modifier = modifier.semantics { customActions = listOf(CustomAccessibilityAction(label) { onForget(); true }) },
+        onDismiss = { onForget() },
+    ) { Box(Modifier.background(MaterialTheme.colorScheme.background)) { content() } }
 }
 
 @Composable

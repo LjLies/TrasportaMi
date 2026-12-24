@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -64,6 +66,12 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     private var suggesting: Job? = null
 
+    /** The places searched for, latest first: only on this phone, not in its backups. */
+    private val recentFile = File(app.noBackupFilesDir, "recent_places")
+    private var recent: List<End.At>
+        get() = try { recentFile.readLines().mapNotNull(::parse) } catch (_: IOException) { emptyList() }
+        set(v) = try { recentFile.writeText(v.joinToString("\n", transform = ::write)) } catch (_: IOException) {}
+
     init {
         suggest()
     }
@@ -86,7 +94,7 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
             val text = _state.value.query
             if (text.isNotBlank()) delay(200)
             val found = withContext(Dispatchers.IO) {
-                if (text.isBlank()) settings.recentPlaces.mapNotNull(::parse)
+                if (text.isBlank()) recent
                 else here().let { places(db.search(text, it?.first, it?.second, 60)) }
             }
             _state.update { if (it.query == text) it.copy(suggestions = found) else it }
@@ -94,13 +102,30 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pick(end: End) {
-        if (end is End.At) settings.recentPlaces = (listOf(write(end)) + settings.recentPlaces).distinct().take(MAX_RECENT)
+        if (end is End.At) recent = (listOf(end) + recent).distinct().take(MAX_RECENT)
         _state.update { s ->
             // The same place at both ends: the other one is asked for again
             if (s.choosing == true) s.copy(from = end, to = s.to?.takeIf { it != end }, choosing = null)
             else s.copy(to = end, from = if (s.from == end) End.Here else s.from, choosing = null)
         }
         if (_state.value.to == null) choose(false) else search()
+    }
+
+    /** Takes a place off the ones searched for lately. */
+    fun forget(place: End.At) {
+        recent -= place
+        _state.update { it.copy(suggestions = it.suggestions - place) }
+    }
+
+    /** Ways to a stop from where the user is, leaving now: asked for from another screen. */
+    fun goTo(stopId: Long) {
+        job?.cancel()
+        _state.update { RoutesState(choosing = null, searching = true, searches = it.searches) }
+        viewModelScope.launch {
+            val stop = withContext(Dispatchers.IO) { db.stop(stopId) }
+            _state.update { it.copy(choosing = false) }
+            if (stop != null) pick(End.At(stop.name, stop.lat, stop.lon, stop.mode)) else _state.update { it.copy(searching = false) }
+        }
     }
 
     fun swap() {
