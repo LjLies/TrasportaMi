@@ -3,11 +3,15 @@
 
 package io.github.ljlies.trasportami
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.nfc.tech.MifareUltralight
+import android.nfc.tech.NfcA
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -94,6 +98,12 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_BOARD = "board"
         const val EXTRA_TRENORD = "trenord"
         const val EXTRA_LINES = "lines"
+
+        /** Apart from the (immutable) notification intents that open the app. */
+        private const val TICKET_REQUEST = 5
+
+        /** What tickets are, for Android: the same as in res/xml/nfc_tech_filter.xml. */
+        val TICKET_TECHS = arrayOf(arrayOf(NfcA::class.java.name, MifareUltralight::class.java.name))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -107,19 +117,31 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         val nfc = NfcAdapter.getDefaultAdapter(this)
         nfcState.value = nfc?.isEnabled
-        // While the app is open, read any ticket held to the phone, without the system's chooser
-        nfc?.enableReaderMode(
-            this, { tag -> runOnUiThread { tickets.onTag(tag) } },
-            NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK, null,
+        // While the app is open, tickets come straight to onNewIntent, without the system's chooser.
+        // Not reader mode: that would also take the cards meant for other apps (health cards...)
+        val intent = PendingIntent.getActivity(
+            this, TICKET_REQUEST, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            // Mutable, for Android to add the tag to it
+            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
         )
+        dispatch { nfc?.enableForegroundDispatch(this, intent, null, TICKET_TECHS) }
     }
 
     override fun onPause() {
         super.onPause()
-        NfcAdapter.getDefaultAdapter(this)?.disableReaderMode(this)
+        dispatch { NfcAdapter.getDefaultAdapter(this)?.disableForegroundDispatch(this) }
     }
 
-    /** A ticket held to the phone while the app was closed opens it with the tag. */
+    /** Android's NFC service can die under a call: tickets then can't be read, but the app goes on. */
+    private fun dispatch(call: () -> Unit) {
+        try {
+            call()
+        } catch (e: RuntimeException) {
+            Log.w("TrasportaMi", "NFC dispatch", e)
+        }
+    }
+
+    /** A ticket held to the phone, whether it opened the app or the app was already open. */
     private fun handleTagIntent(intent: Intent?) {
         if (intent?.action != NfcAdapter.ACTION_TECH_DISCOVERED) return
         val tag = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java)
