@@ -434,14 +434,13 @@
     <string name="route_here">Route to here</string>
     <string name="routes_forget">Remove from recent places</string>
     <string name="routes_recent_note">Recent places, kept only on this phone. Swipe one away to remove it.</string>
-    <string name="trip_alerts">Alerts for the whole trip</string>
     <string name="trip_explained">On buses and trams, you\'ll get a notification at every change. See where you are below.</string>
-    <string name="trip_only_now">Alerts are only for routes leaving now.</string>
-    <string name="trip_other">You\'re following another route to %1$s. Which one do you want to follow?</string>
+    <string name="trip_other">You\'re already following a route. Which one do you want?</string>
     <string name="trip_this">This one</string>
     <string name="trip_that">The other one</string>
-    <string name="trip_step">On · step %1$d of %2$d</string>
+    <string name="trip_step">Step %1$d of %2$d</string>
     <string name="trip_stop">Stop</string>
+    <string name="trip_stopped">Alerts stopped</string>
     <string name="trip_previous">Previous step</string>
     <string name="trip_back">Back</string>
     <string name="trip_start">Alert me along the way</string>
@@ -452,7 +451,6 @@
     <string name="note_metro_board">Average waits only: no warning if you\'re about to miss it.</string>
     <string name="note_metro_alight">The app can\'t tell where you are on the metro: the notification will only say how many stops to count, without a sound.</string>
     <string name="note_train_alight">The app can\'t always tell where you are on a train: the notification will only say how many stops to count, without a sound.</string>
-    <string name="alight_card_title">Getting off the %1$s</string>
     <string name="alight_card_body">You\'ll hear a sound when you need to get off at %1$s, even with the screen off. If you\'re already on the %2$s, that\'s all you need.</string>
     <string name="alight_card_off">Turn the alert off</string>
     <string name="ride_started">You\'ll hear a sound when you need to get off at %1$s</string>

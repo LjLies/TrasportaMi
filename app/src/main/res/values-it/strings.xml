@@ -441,14 +441,13 @@
     <string name="route_here">Percorso fin qui</string>
     <string name="routes_forget">Togli dai luoghi recenti</string>
     <string name="routes_recent_note">Luoghi recenti, tenuti solo su questo telefono. Scorri di lato per toglierne uno.</string>
-    <string name="trip_alerts">Avvisi per tutto il viaggio</string>
     <string name="trip_explained">Sui mezzi di superficie riceverai una notifica al momento di ogni cambio. Qui sotto potrai vedere a che punto sei.</string>
-    <string name="trip_only_now">Gli avvisi ci sono solo per i percorsi che partono adesso.</string>
-    <string name="trip_other">Stai seguendo un altro percorso per %1$s. Quale vuoi seguire?</string>
+    <string name="trip_other">Stai già seguendo un percorso. Quale vuoi seguire?</string>
     <string name="trip_this">Questo</string>
     <string name="trip_that">L\'altro</string>
-    <string name="trip_step">Attivi · tappa %1$d di %2$d</string>
+    <string name="trip_step">Tappa %1$d di %2$d</string>
     <string name="trip_stop">Interrompi</string>
+    <string name="trip_stopped">Avvisi interrotti</string>
     <string name="trip_previous">Tappa precedente</string>
     <string name="trip_back">Indietro</string>
     <string name="trip_start">Avvisami lungo il percorso</string>
@@ -459,7 +458,6 @@
     <string name="note_metro_board">Solo attese medie: nessun avviso se stai per perderla.</string>
     <string name="note_metro_alight">In metro la tua posizione non è nota: la notifica indicherà solo quante fermate contare, senza avviso acustico.</string>
     <string name="note_train_alight">In treno la tua posizione non è sempre nota: la notifica indicherà solo quante fermate contare, senza avviso acustico.</string>
-    <string name="alight_card_title">Ti avviso quando scendere dal %1$s</string>
     <string name="alight_card_body">Un suono prima della fermata di %1$s, anche a schermo spento. Se sei già sul %2$s non serve altro.</string>
     <string name="alight_card_off">Togli l\'avviso</string>
     <string name="ride_started">Un suono ti avviserà quando devi scendere a %1$s</string>

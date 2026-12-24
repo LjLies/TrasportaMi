@@ -65,10 +65,10 @@ class TripTest {
         Thread.sleep(5)
     }
 
-    private fun begin(trip: Trip) {
+    private fun begin(trip: Trip, from: Int = 0) {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) lm.setProviderEnabled(p, true)
-        TrackingService.start(app, trip)
+        TrackingService.start(app, trip, from)
         service = Robolectric.buildService(TrackingService::class.java, Intent().putExtra("trip", true)).create().startCommand(0, 1)
         settle()
     }
@@ -171,6 +171,17 @@ class TripTest {
         at(metro.board.lat, metro.board.lon)
         assertEquals(1, step)
         assertFalse(over())
+    }
+
+    @Test
+    fun goesOnFromWhereItWasStopped() {
+        val route = routes(200, 5).first { it.rides.size == 2 && it.rides.all { r -> r.onSurface } }
+        for (s in 1..3) {
+            begin(Trip(route, "Somewhere", Instant.now()), s)
+            assertEquals(s, step)
+            service!!.destroy()
+        }
+        service = null
     }
 
     @Test

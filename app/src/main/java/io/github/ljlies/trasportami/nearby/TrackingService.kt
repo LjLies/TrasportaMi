@@ -137,7 +137,7 @@ class TrackingService : Service() {
         // The latest thing asked for takes the place of a trip
         if (trip != null && (t != null || r != null || whole != null)) dropTrip()
         when {
-            whole != null -> begin(whole)
+            whole != null -> begin(whole, askedStep)
             t != null -> {
                 // Same line as the ride under way or planned: this is where it starts, if it's on the way there
                 val planned = ride?.ride?.takeIf { !t.isTrain && it.line.equals(t.line, ignoreCase = true) }
@@ -227,16 +227,16 @@ class TrackingService : Service() {
 
     private var tripSince = 0L
 
-    private fun begin(t: Trip) {
+    private fun begin(t: Trip, from: Int) {
         dropLine()
         dropRide()
         dropDeparture()
         trip = t
         tripSince = System.currentTimeMillis()
         firstFix = null
-        setOff = false
+        setOff = from > 0
         heldUntil = 0
-        enter(0)
+        enter(from)
     }
 
     private fun dropTrip() {
@@ -678,6 +678,7 @@ class TrackingService : Service() {
 
         /** The trip to begin: too much for an intent, and of no use to another process. */
         private var asked: Trip? = null
+        private var askedStep = 0
 
         /** A metro or train ride this late is over, whatever the position says. */
         private const val RIDE_OVERDUE_MS = 30 * 60_000L
@@ -707,8 +708,10 @@ class TrackingService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        fun start(context: Context, t: Trip) {
+        /** Follows [t], from [step] if it had got that far. */
+        fun start(context: Context, t: Trip, step: Int = 0) {
             asked = t
+            askedStep = step
             ContextCompat.startForegroundService(context, Intent(context, TrackingService::class.java).putExtra("trip", true))
         }
 

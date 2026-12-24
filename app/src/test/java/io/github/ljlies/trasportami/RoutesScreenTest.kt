@@ -9,18 +9,18 @@ import android.location.LocationManager
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -30,6 +30,8 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import io.github.ljlies.trasportami.nearby.TrackingService
+import io.github.ljlies.trasportami.nearby.Trip
+import io.github.ljlies.trasportami.nearby.TripState
 import io.github.ljlies.trasportami.routes.End
 import io.github.ljlies.trasportami.routes.Leg
 import io.github.ljlies.trasportami.routes.Proposal
@@ -41,6 +43,7 @@ import io.github.ljlies.trasportami.transit.Mode
 import io.github.ljlies.trasportami.transit.Source
 import io.github.ljlies.trasportami.transit.Stop
 import io.github.ljlies.trasportami.transit.TransitDb
+import io.github.ljlies.trasportami.ui.RouteAlerts
 import io.github.ljlies.trasportami.ui.RoutesContent
 import io.github.ljlies.trasportami.ui.RoutesScreen
 import io.github.ljlies.trasportami.ui.TrasportaMiTheme
@@ -55,6 +58,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
@@ -130,13 +134,51 @@ class RoutesScreenTest {
         compose.waitForIdle()
         assertNull(shadowOf(app).nextStartedService)
 
-        val button = compose.onAllNodesWithText("Alert me along the way")
-        compose.onAllNodesWithContentDescription("Close")[0].performClick()
-        button.assertCountEquals(0)
+        // Swiped away, it leaves a bell that does the same
+        val offer = compose.onNodeWithText("Alert me along the way")
+        offer.assertIsDisplayed()
+        compose.onNodeWithText("On buses and trams", substring = true).performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        offer.assertDoesNotExist()
         assertFalse(Settings(app).routeAlertsCard)
-        compose.onAllNodesWithContentDescription("Alerts for the whole trip")[0].performClick()
-        assertTrue(Settings(app).routeAlertsCard)
-        button[0].performClick()
+        compose.onNodeWithContentDescription("Alert me along the way").performClick()
         assertEquals(TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
+    }
+
+    /** The step reached comes into view, with the top where it was; then scrolling is the user's. */
+    @Test
+    fun stepsComeIntoView() {
+        val stops = List(12) { Stop(it.toLong(), Source.ATM, "$it", "Stop $it", 45.4 + it * 0.01, 9.1, Mode.BUS) }
+        val line = Line(1, Source.ATM, "90", "", Mode.BUS, null)
+        val route = Route(8 * 3600, (0 until 11).map { i ->
+            Leg.Ride(stops[i], stops[i + 1], listOf(line to "Loop"), emptyList(), 60, 300, 600)
+        })
+        val trip = Trip(route, "End", Instant.now())
+        var step by mutableIntStateOf(0)
+        val stopped = mutableListOf<Boolean>()
+        compose.setContent {
+            TrasportaMiTheme {
+                RoutesContent(
+                    RoutesState(to = End.At("End", 45.5, 9.1, Mode.BUS), choosing = null, proposals = listOf(Proposal(route)), base = trip.base),
+                    alerts = RouteAlerts(
+                        following = TripState(trip, step, null, null, trip.base.plusSeconds(route.seconds.toLong())),
+                        onNext = { step++ }, onPrevious = { step-- }, onStop = { stopped += true },
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithText("Stop 0").assertIsDisplayed()
+        for (s in 1..21) {
+            compose.onNodeWithContentDescription("Next step").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Stop ${(s + 1) / 2}").assertIsDisplayed()
+            compose.onNodeWithText("Step ${s + 1} of 22").assertIsDisplayed()
+        }
+        compose.onNodeWithContentDescription("Next step").assertIsNotEnabled()
+        repeat(21) { compose.onNodeWithContentDescription("Previous step").performClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Stop 0").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Stop").performClick()
+        assertEquals(1, stopped.size)
     }
 }

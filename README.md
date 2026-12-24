@@ -132,11 +132,11 @@ the top of a stop's card, or **route** in a line's list of stops, finds the way 
 - **Alerts along the way** follow the route from one step to the next in a single notification: when
   to get on, with a sound if you're about to miss it, and a sound when to get off a bus or tram. On
   the metro and trains it can't tell where you are, so it says how many stops to count, without a
-  sound. The cards show where you are. If it gets the step wrong, **next step** and **previous
-  step** (**back** in the notification) put it right.
-- They start only with the button above each route, **alert me along the way**. If you don't set
-  off, they stop 45 minutes after the first departure. The X puts a small bell in place of the card
-  that offers them; a tap on the bell brings it back.
+  sound. The cards show where you are. If it gets the step
+  wrong, you can move it back or on, from there or from the notification.
+- They start only with **alert me along the way**, for the route on screen. The arrows go to the
+  next or previous step, and the X stops them. If you don't set off, they stop 45 minutes after the
+  first departure. Swipe the card that offers them away and a small bell takes its place.
 - The last places searched for stay on the phone, and aren't in its backups. Swipe one away to
   remove it.
 
