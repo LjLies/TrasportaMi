@@ -175,7 +175,7 @@
     <string name="board_other">Altri avvisi</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">dalle %1$s</string>
-    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · calendario: cambiamento al servizio, toccalo per leggerlo. Tocca una linea per i dettagli e per seguirla.</string>
+    <string name="nearby_legend">Grassetto: tempo reale · ≈ attesa media · treni: orario e ritardo · calendario: cambiamento al servizio, toccalo per leggerlo. Tocca una linea per i dettagli e per seguirla. Tocca una fermata per il percorso.</string>
     <string name="track_start">Salgo qui</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -363,7 +363,6 @@
 
     <!-- "Scendo qui": the alert before the stop to get off at -->
     <string name="ride_start">Scendo qui</string>
-    <string name="ride_started">Ti avviso prima di %1$s, sulla linea %2$s</string>
     <string name="ride_needs_precise">Serve la posizione precisa: con quella approssimativa l\'app non può capire a quale fermata sei</string>
     <string name="line_ends_here">Capolinea</string>
     <string name="ride_title">Linea %1$s: scendi a %2$s</string>
@@ -403,8 +402,75 @@
     <string name="line_next_here">Prossima fermata</string>
     <string name="line_from_here">Da qui</string>
     <string name="line_near_you">Vicino a te</string>
-    <string name="line_open_stop">Attese a questa fermata</string>
+    <string name="line_open_stop">Attese</string>
     <string name="search_none_on_line">Nessuna fermata con quel nome su questa linea.</string>
     <string name="channel_next_stop">Prossima fermata</string>
     <string name="channel_next_stop_desc">La prossima fermata della linea su cui sei: compare in alto, senza suono, ogni volta che cambia</string>
+    <string name="routes">Percorsi</string>
+    <string name="routes_from">Da</string>
+    <string name="routes_to">A</string>
+    <string name="routes_swap">Scambia partenza e destinazione</string>
+    <string name="routes_hint">Fermata o stazione</string>
+    <string name="routes_here">Dove sono</string>
+    <string name="routes_refresh">Cerca di nuovo</string>
+    <string name="routes_no_position">Al momento il telefono non sa dove sei: scegli una fermata da cui partire.</string>
+    <string name="routes_none">Nessun percorso trovato a quell\'ora.</string>
+    <string name="routes_no_place">Nessuna fermata o stazione con questo nome.</string>
+    <string name="routes_now">Adesso</string>
+    <string name="routes_at">Partenza alle %1$s</string>
+    <string name="routes_leave">Quando parti</string>
+    <string name="routes_summary">%1$d min, arrivo ≈ %2$s</string>
+    <string name="routes_direct">senza cambi</string>
+    <string name="routes_walk_total">%1$d min a piedi</string>
+    <string name="routes_walk">%1$d min a piedi (%2$s)</string>
+    <string name="routes_train">alle %1$s, treno %2$s</string>
+    <string name="routes_wait_live">in tempo reale: parte verso le %1$s</string>
+    <string name="routes_wait">parte tra ≈ %1$d min, uno ogni ≈ %2$d min</string>
+    <string name="routes_wait_long">il prossimo verso le %1$s</string>
+    <plurals name="routes_changes">
+        <item quantity="one">%1$d cambio</item>
+        <item quantity="many">%1$d cambi</item>
+        <item quantity="other">%1$d cambi</item>
+    </plurals>
+    <plurals name="routes_stops">
+        <item quantity="one">%1$d fermata, %2$d min</item>
+        <item quantity="many">%1$d fermate, %2$d min</item>
+        <item quantity="other">%1$d fermate, %2$d min</item>
+    </plurals>
+    <string name="route_open">Percorso</string>
+    <string name="route_here">Percorso fin qui</string>
+    <string name="routes_forget">Togli dai luoghi recenti</string>
+    <string name="routes_recent_note">Luoghi recenti, tenuti solo su questo telefono. Scorri di lato per toglierne uno.</string>
+    <string name="trip_explained">Sui mezzi di superficie riceverai una notifica al momento di ogni cambio. Qui sotto potrai vedere a che punto sei.</string>
+    <string name="trip_other">Stai già seguendo un percorso.\nQuale vuoi seguire?</string>
+    <string name="trip_this">Questo</string>
+    <string name="trip_that">L\'altro</string>
+    <string name="trip_step">Tappa %1$d di %2$d</string>
+    <string name="trip_stop">Interrompi</string>
+    <string name="trip_alerts">Avvisi lungo il percorso</string>
+    <string name="trip_stopped">Avvisi interrotti</string>
+    <string name="trip_previous">Tappa precedente</string>
+    <string name="trip_back">Indietro</string>
+    <string name="trip_start">Avvisami lungo il percorso</string>
+    <string name="trip_next">Prossima tappa</string>
+    <string name="trip_leaves">Parte verso le %1$s</string>
+    <string name="note_board">Un suono ti avviserà se rischi di perderlo.</string>
+    <string name="note_alight">Un suono ti avviserà quando devi scendere.</string>
+    <string name="note_metro_board">Solo attese medie: nessun avviso se stai per perderla.</string>
+    <string name="note_metro_alight">In metro la tua posizione non è nota: la notifica indicherà solo quante fermate contare, senza avviso acustico.</string>
+    <string name="note_train_alight">In treno la tua posizione non è sempre nota: la notifica indicherà solo quante fermate contare, senza avviso acustico.</string>
+    <string name="alight_card_body">Un suono prima della fermata di %1$s, anche a schermo spento. Se sei già sul %2$s non serve altro.</string>
+    <string name="alight_card_off">Togli l\'avviso</string>
+    <string name="ride_started">Un suono ti avviserà quando devi scendere a %1$s</string>
+    <plurals name="trip_count">
+        <item quantity="one">Scendi alla prossima fermata, %2$s</item>
+        <item quantity="many">%1$d fermate, poi scendi a %2$s</item>
+        <item quantity="other">%1$d fermate, poi scendi a %2$s</item>
+    </plurals>
+    <plurals name="trip_left">
+        <item quantity="one">Manca %1$d fermata</item>
+        <item quantity="many">Mancano %1$d fermate</item>
+        <item quantity="other">Mancano %1$d fermate</item>
+    </plurals>
+    <string name="note_rail_again">Nessun avviso acustico: conta le fermate.</string>
 </resources>

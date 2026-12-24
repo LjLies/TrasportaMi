@@ -114,6 +114,11 @@ class Settings(context: Context) {
         get() = prefs.getStringSet("favorite_lines", emptySet()) ?: emptySet()
         set(v) = prefs.edit().putStringSet("favorite_lines", v).apply()
 
+    /** Each route has the card that offers to follow it; closed, there's a bell in its place. */
+    var routeAlertsCard: Boolean
+        get() = prefs.getBoolean("route_alerts_offer", true)
+        set(v) = prefs.edit().putBoolean("route_alerts_offer", v).apply()
+
     var watchUntil: Long
         get() = prefs.getLong("watch_until", 0)
         set(v) = prefs.edit().putLong("watch_until", v).apply()

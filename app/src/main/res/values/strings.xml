@@ -179,7 +179,7 @@
     <string name="board_other">Other notices</string>
     <string name="wait_approx">≈ %1$d min</string>
     <string name="wait_from">from %1$s</string>
-    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · calendar: change to the service, tap to read it. Tap a line for details and to follow it.</string>
+    <string name="nearby_legend">Bold: live · ≈ average wait · trains: time and delay · calendar: change to the service, tap to read it. Tap a line for details and to follow it. Tap a stop for the way there.</string>
     <string name="track_start">Get on here</string>
     <string name="track_title">%1$s → %2$s · %3$s</string>
     <string name="track_title_estimated">%1$s → %2$s · ≈ %3$s</string>
@@ -359,7 +359,6 @@
 
     <!-- "Scendo qui": the alert before the stop to get off at -->
     <string name="ride_start">Get off here</string>
-    <string name="ride_started">You\'ll be alerted before %1$s, on line %2$s</string>
     <string name="ride_needs_precise">This needs the precise location: with an approximate one, the app can\'t tell which stop you\'re at</string>
     <string name="line_ends_here">Last stop</string>
     <string name="ride_title">Line %1$s: get off at %2$s</string>
@@ -398,8 +397,71 @@
     <string name="line_next_here">Next stop</string>
     <string name="line_from_here">From here</string>
     <string name="line_near_you">Near you</string>
-    <string name="line_open_stop">Waits at this stop</string>
+    <string name="line_open_stop">Waits</string>
     <string name="search_none_on_line">No stop by that name on this line.</string>
     <string name="channel_next_stop">Next stop</string>
     <string name="channel_next_stop_desc">The next stop of the line you\'re on: pops up, without a sound, each time it changes</string>
+    <string name="routes">Routes</string>
+    <string name="routes_from">From</string>
+    <string name="routes_to">To</string>
+    <string name="routes_swap">Swap start and destination</string>
+    <string name="routes_hint">Stop or station</string>
+    <string name="routes_here">Where I am</string>
+    <string name="routes_refresh">Search again</string>
+    <string name="routes_no_position">The phone doesn\'t know where you are right now: choose a stop to start from.</string>
+    <string name="routes_none">No way found at that time.</string>
+    <string name="routes_no_place">No stops or stations by that name.</string>
+    <string name="routes_now">Now</string>
+    <string name="routes_at">Leaving at %1$s</string>
+    <string name="routes_leave">When to leave</string>
+    <string name="routes_summary">%1$d min, there at ≈ %2$s</string>
+    <string name="routes_direct">no changes</string>
+    <string name="routes_walk_total">%1$d min on foot</string>
+    <string name="routes_walk">%1$d min on foot (%2$s)</string>
+    <string name="routes_train">at %1$s, train %2$s</string>
+    <string name="routes_wait_live">live: leaves at ≈ %1$s</string>
+    <string name="routes_wait">leaves in ≈ %1$d min, one every ≈ %2$d min</string>
+    <string name="routes_wait_long">the next around %1$s</string>
+    <plurals name="routes_changes">
+        <item quantity="one">%1$d change</item>
+        <item quantity="other">%1$d changes</item>
+    </plurals>
+    <plurals name="routes_stops">
+        <item quantity="one">%1$d stop, %2$d min</item>
+        <item quantity="other">%1$d stops, %2$d min</item>
+    </plurals>
+    <string name="route_open">Route</string>
+    <string name="route_here">Route to here</string>
+    <string name="routes_forget">Remove from recent places</string>
+    <string name="routes_recent_note">Recent places, kept only on this phone. Swipe one away to remove it.</string>
+    <string name="trip_explained">On buses and trams, you\'ll get a notification at every change. See where you are below.</string>
+    <string name="trip_other">You\'re already following a route.\nWhich one do you want?</string>
+    <string name="trip_this">This one</string>
+    <string name="trip_that">The other one</string>
+    <string name="trip_step">Step %1$d of %2$d</string>
+    <string name="trip_stop">Stop</string>
+    <string name="trip_alerts">Alerts along the way</string>
+    <string name="trip_stopped">Alerts stopped</string>
+    <string name="trip_previous">Previous step</string>
+    <string name="trip_back">Back</string>
+    <string name="trip_start">Alert me along the way</string>
+    <string name="trip_next">Next step</string>
+    <string name="trip_leaves">Leaves at ≈ %1$s</string>
+    <string name="note_board">A sound will tell you if you\'re about to miss it.</string>
+    <string name="note_alight">A sound will tell you when to get off.</string>
+    <string name="note_metro_board">Average waits only: no warning if you\'re about to miss it.</string>
+    <string name="note_metro_alight">The app can\'t tell where you are on the metro: the notification will only say how many stops to count, without a sound.</string>
+    <string name="note_train_alight">The app can\'t always tell where you are on a train: the notification will only say how many stops to count, without a sound.</string>
+    <string name="alight_card_body">You\'ll hear a sound when you need to get off at %1$s, even with the screen off. If you\'re already on the %2$s, that\'s all you need.</string>
+    <string name="alight_card_off">Turn the alert off</string>
+    <string name="ride_started">You\'ll hear a sound when you need to get off at %1$s</string>
+    <plurals name="trip_count">
+        <item quantity="one">Next stop: get off at %2$s</item>
+        <item quantity="other">%1$d stops, then get off at %2$s</item>
+    </plurals>
+    <plurals name="trip_left">
+        <item quantity="one">%1$d stop left</item>
+        <item quantity="other">%1$d stops left</item>
+    </plurals>
+    <string name="note_rail_again">No sound here either: count the stops.</string>
 </resources>

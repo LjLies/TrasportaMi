@@ -9,14 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,7 +48,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -116,10 +114,10 @@ fun lineView(db: TransitDb, request: LineRequest, lat: Double?, lon: Double?): L
 
 /** A line's stops in order, one direction at a time, to pick the one to get off at. */
 @Composable
-fun LineScreen(request: LineRequest, onBack: () -> Unit, onStop: (Stop) -> Unit) {
+fun LineScreen(request: LineRequest, onBack: () -> Unit, onRoute: (Long, String?) -> Unit, onStop: (Stop) -> Unit) {
     val context = LocalContext.current
     val settings = remember { Settings(context) }
-    val rides = rememberRideActions()
+    val rides = rememberRideActions(onRoute)
     val loaded by produceState<Result<LineView?>?>(null, request) {
         value = withContext(Dispatchers.IO) {
             val here = Locations.lastKnown(context, maxAgeMs = 5 * 60_000L)
@@ -136,7 +134,7 @@ fun LineScreen(request: LineRequest, onBack: () -> Unit, onStop: (Stop) -> Unit)
         },
         onAboard = { rides.aboard(Aboard(request.line)) },
         onAlight = { rides.alight(Ride(it.id, it.name, request.line)) },
-        onStop = onStop,
+        onStop = onStop, onRoute = { onRoute(it.id, null) },
     )
 }
 
@@ -152,6 +150,7 @@ fun LineContent(
     onAboard: () -> Unit = {},
     onAlight: (Stop) -> Unit = {},
     onStop: (Stop) -> Unit = {},
+    onRoute: (Stop) -> Unit = {},
     initiallyOpen: Long? = null,
 ) {
     Scaffold(
@@ -197,7 +196,11 @@ fun LineContent(
         val surface = view.line.mode != Mode.METRO
         val near = if (request.aboard) -1 else direction.stops.indexOfFirst { it.id in view.near }
         val list = rememberLazyListState()
+        // Once for each direction: not again when coming back from a stop's route
+        var placed by rememberSaveable(request) { mutableIntStateOf(-1) }
         LaunchedEffect(request, chosen) {
+            if (placed == chosen) return@LaunchedEffect
+            placed = chosen
             // The stop one is at, with the one before it still in sight
             val at = from ?: near.takeIf { it >= 0 }
             list.scrollToItem(if (at == null) 0 else maxOf(0, at - 1))
@@ -248,7 +251,7 @@ fun LineContent(
                         open = open == stop.id, onClick = { open = if (open == stop.id) null else stop.id },
                         // Aboard, the next stop is still ahead; otherwise one doesn't get off where one gets on
                         onAlight = if (surface && i > 0 && (from == null || i > from || (request.aboard && i == from))) ({ onAlight(stop) }) else null,
-                        onStop = { onStop(stop) },
+                        onStop = { onStop(stop) }, onRoute = { onRoute(stop) },
                     )
                 }
             }
@@ -259,15 +262,19 @@ fun LineContent(
 @Composable
 private fun StopRow(
     stop: Stop, first: Boolean, last: Boolean, passed: Boolean, label: String?, open: Boolean,
-    onClick: () -> Unit, onAlight: (() -> Unit)?, onStop: () -> Unit,
+    onClick: () -> Unit, onAlight: (() -> Unit)?, onStop: () -> Unit, onRoute: () -> Unit,
 ) {
     val rail = if (passed) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onClick)) {
-        Box(Modifier.width(24.dp).fillMaxHeight()) {
-            Column(Modifier.align(Alignment.TopCenter).fillMaxHeight()) {
-                Box(Modifier.width(3.dp).height(22.dp).background(if (first) Color.Transparent else rail))
-                Box(Modifier.width(3.dp).weight(1f).background(if (last) Color.Transparent else rail))
-            }
+    // The rail is drawn behind the row, as tall as it gets when the buttons take two lines
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).drawBehind {
+            val x = 12.dp.toPx()
+            val stop = 22.dp.toPx()
+            if (!first) drawLine(rail, Offset(x, 0f), Offset(x, stop), 3.dp.toPx())
+            if (!last) drawLine(rail, Offset(x, stop), Offset(x, size.height), 3.dp.toPx())
+        },
+    ) {
+        Box(Modifier.width(24.dp)) {
             Box(
                 Modifier.align(Alignment.TopCenter).padding(top = 15.dp).size(14.dp).background(rail, CircleShape).padding(3.dp)
                     .background(if (label != null) rail else MaterialTheme.colorScheme.surface, CircleShape),
@@ -281,8 +288,9 @@ private fun StopRow(
                 color = if (passed) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
             )
             if (label != null) Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-            if (open) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (open) FlowRow {
                 if (onAlight != null) NotifyButton(stringResource(R.string.ride_start), onClick = onAlight)
+                OpenButton(stringResource(R.string.route_open), onRoute)
                 OpenButton(stringResource(R.string.line_open_stop), onStop)
             }
         }

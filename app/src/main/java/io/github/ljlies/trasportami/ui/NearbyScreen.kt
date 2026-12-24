@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.LocationOn
@@ -113,7 +114,7 @@ import kotlin.math.roundToInt
 
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 @Composable
-fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInsets, onLine: (Line, StopView?) -> Unit = { _, _ -> }) {
+fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInsets, onRoutes: (Long?, String?) -> Unit = { _, _ -> }, onLine: (Line, StopView?) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val settings = remember { Settings(context) }
     var noticeSeen by remember { mutableStateOf(settings.liveNoticeSeen) }
@@ -145,24 +146,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
     val declination = remember(state.location?.latitude?.roundToInt(), state.location?.longitude?.roundToInt()) {
         state.location?.let { Compass.declination(it) } ?: 0f
     }
-    var pendingFollow by remember { mutableStateOf<Tracked?>(null) }
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        io.github.ljlies.trasportami.news.NewsJob.schedule(context)
-        // Follow anyway: without the permission the departure is still tracked, just quietly
-        pendingFollow?.let { t -> TrackingService.start(context, t) }
-        pendingFollow = null
-    }
-    val resources = androidx.compose.ui.platform.LocalResources.current
-    fun follow(t: Tracked) {
-        android.widget.Toast.makeText(context, resources.getString(R.string.track_started, t.line, t.headsign), android.widget.Toast.LENGTH_SHORT).show()
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingFollow = t
-            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else TrackingService.start(context, t)
-    }
-    val rides = rememberRideActions()
+    val rides = rememberRideActions(onRoutes)
     val riding by TrackingService.riding.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     LaunchedEffect(listState) {
@@ -188,7 +172,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
         onSort = vm::setSort,
         onFollow = { stop, row ->
             val est = row.catchable(stop.walkMin) ?: row.estimates.firstOrNull()
-            if (est != null) follow(Tracked(
+            if (est != null) rides.follow(Tracked(
                 stopName = stop.stop.name, stopCode = stop.stop.code, isTrain = stop.stop.mode and Mode.TRAIN != 0,
                 lat = stop.stop.lat, lon = stop.stop.lon, line = row.line.short, headsign = row.headsign,
                 departure = Instant.now().plusSeconds((est.inMinutes * 60).toLong()), train = est.train,
@@ -196,7 +180,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
             ))
         },
         onAlight = { stop, line -> rides.alight(Ride(stop.stop.id, stop.stop.name, line.short)) },
-        onQuery = vm::search, listState = listState, onHold = { vm.hold(it) }, onLine = onLine, riding = riding,
+        onQuery = vm::search, listState = listState, onHold = { vm.hold(it) }, onLine = onLine, riding = riding, onRoutes = { onRoutes(it, null) },
     )
 
 }
@@ -241,6 +225,8 @@ fun NearbyScaffold(
     onLine: (Line, StopView?) -> Unit = { _, _ -> },
     /** The line the user is on, or at the stop to get on: getting off is what's next there. */
     riding: String? = null,
+    /** Opens the routes, to a stop if one was tapped. */
+    onRoutes: (Long?) -> Unit = {},
 ) {
     val searching = state.query != null
     Scaffold(
@@ -260,6 +246,7 @@ fun NearbyScaffold(
                     } else Text(stringResource(R.string.nearby_title))
                 },
                 actions = {
+                    if (!searching) IconButton(onClick = { onRoutes(null) }) { Icon(Icons.Filled.Directions, stringResource(R.string.routes)) }
                     if (searching) IconButton(onClick = { onQuery(null) }) { Icon(Icons.Filled.Close, stringResource(R.string.search_close)) }
                     else IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Search, stringResource(R.string.search)) }
                     IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
@@ -304,7 +291,7 @@ fun NearbyScaffold(
             // A line, and a stop's name that isn't one of its stops
             if (searching && state.lines.isNotEmpty() && state.stops.isEmpty() && ' ' in state.query!!.trim()) item { Hint(stringResource(R.string.search_none_on_line)) }
             items(state.stops, key = { it.stop.id }) { s ->
-                StopCard(s, heading, state.sortBySoonest, onHold, state.trenord, onAlight = { onAlight(s, it) }, onLine = { onLine(it, s) }, riding = riding) { onFollow(s, it) }
+                StopCard(s, heading, state.sortBySoonest, onHold, state.trenord, onAlight = { onAlight(s, it) }, onLine = { onLine(it, s) }, riding = riding, onRoute = { onRoutes(s.stop.id) }) { onFollow(s, it) }
             }
             if (!searching && !state.sortBySoonest && state.complete && state.stops.isNotEmpty()) item {
                 Text(
@@ -360,6 +347,7 @@ private fun StopCard(
     onAlight: (Line) -> Unit = {},
     onLine: (Line) -> Unit = {},
     riding: String? = null,
+    onRoute: () -> Unit = {},
     onFollow: (DepartureRow) -> Unit,
 ) {
     var open by remember(s.stop.id) { mutableStateOf<String?>(null) }
@@ -371,7 +359,11 @@ private fun StopCard(
         }
     }
     SoftCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // The stop itself, arrow included: how to get there
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = stringResource(R.string.route_here), onClick = onRoute),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(modeIcon(s.stop.mode), null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
             }
@@ -393,7 +385,7 @@ private fun StopCard(
                     tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
                     modifier = Modifier.size(26.dp).rotate(angle),
                 )
-            }
+            } else Icon(Icons.Filled.Directions, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
         }
         val sorted = if (soonestFirst) s.rows.sortedBy { it.catchable(s.walkMin)?.inMinutes ?: Double.MAX_VALUE } else s.rows
         var keptOrder by remember(s.stop.id) { mutableStateOf<List<String>>(emptyList()) }
@@ -492,7 +484,7 @@ private fun SharedNotices(shared: List<SharedNotice>, trenord: io.github.ljlies.
     }
 }
 
-private fun distanceText(m: Double): String = if (m < 1000) "${(m / 10).roundToInt() * 10} m" else "%.1f km".format(m / 1000)
+internal fun distanceText(m: Double): String = if (m < 1000) "${(m / 10).roundToInt() * 10} m" else "%.1f km".format(m / 1000)
 
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 

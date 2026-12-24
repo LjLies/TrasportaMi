@@ -74,7 +74,7 @@ towards each one:
 - **search** for a stop or station by name, for a line ("14"), or for a stop on a line
   ("14 cantore"), which shows only that line there;
 - **a line's stops** in order, in either direction: tap the line in the search or in My lines, or
-  **stops** under an unfolded line. Tap a stop for its waits or, on buses and trams, to **get off
+  **stops** under an unfolded line. Tap a stop for its waits, the route there or, on buses and trams, to **get off
   here**. **I'm on this line** follows it before you've chosen a stop;
 - **metro trouble**, as on ATM's website, at the top of the list only when a line isn't running
   normally (with ATM's message), and on the nearby stations of that line, whose average wait is
@@ -95,7 +95,7 @@ towards each one:
   stop (it's early, or you're slower than planned), closing by itself when you reach the stop (both optional);
 - on a bus or tram, **get off here** (on the stop you're going to, in the line's list of stops or with the line unfolded there): a chime once
   you're past the stop before it, also with the screen off, and the stops left in a notification.
-  After **get on here** on the same line, there's one notification for both: the departure, then
+  If you aren't on that line yet, it also shows how to get to the stop. After **get on here** on the same line, there's one notification for both: the departure, then
   the ride once you're aboard. It closes by itself shortly after your stop. It needs the precise location, and uses GPS only when the stop could be near. Without a position it goes by the timetable, and says
   so. It's new and little tested: keep an eye on the stops. A diverted line can mislead it;
 - after you read a ticket just validated on a bus or tram, a notification says the next stop,
@@ -115,6 +115,31 @@ for the line of a journey in progress or of a followed departure.
 
 The walking pace adjusts itself from the walks to followed stops (optional), and the list keeps
 still while you scroll or have a line unfolded. Tapping a notification opens its stop.
+
+### Routes
+
+The directions sign at the top of the nearby stops finds ways to get to a stop or station, from where you are
+or from another stop, leaving now or at a time you choose. There's no map and no addresses. Tapping
+the top of a stop's card, or **route** in a line's list of stops, finds the way there.
+
+- Each way is a column of cards, one for each stop where you get on, change or get off; swipe
+  sideways for the other ways. Tap the dots between two cards to see the stops on the way.
+- Buses, trams and the metro go by how often the timetables say they run at that hour, trains by
+  their times. When leaving now, the first bus or tram uses ATM's live wait. So the arrival is an
+  estimate: traffic, strikes, diversions and train delays aren't counted.
+- Time on foot goes by your walking pace over the straight-line distance, with an allowance for
+  the streets' detours. A walk that has to go around something can take longer.
+- **Alerts along the way** follow the route from one step to the next in a single notification: when
+  to get on, with a sound if you're about to miss it, and a sound when to get off a bus or tram. On
+  the metro and trains it can't tell where you are, so it says how many stops to count, without a
+  sound. The cards show where you are. If it gets the step
+  wrong, you can move it back or on, from there or from the notification.
+- They start only with **alert me along the way**, for the route on screen. The arrows go to the
+  next or previous step, and the X stops them. If you don't set off, they stop 45 minutes after the
+  first departure. Swipe the card that offers them away and a small bell takes its place; a tap
+  on it brings the card back.
+- The last places searched for stay on the phone, and aren't in its backups. Swipe one away to
+  remove it.
 
 Everything works without Google Play Services (platform location and sensors only).
 
