@@ -116,8 +116,8 @@ class Settings(context: Context) {
 
     /** Each route has the card that offers to follow it; closed, there's a bell in its place. */
     var routeAlertsCard: Boolean
-        get() = prefs.getBoolean("route_alerts_card", true)
-        set(v) = prefs.edit().putBoolean("route_alerts_card", v).apply()
+        get() = prefs.getBoolean("route_alerts_offer", true)
+        set(v) = prefs.edit().putBoolean("route_alerts_offer", v).apply()
 
     var watchUntil: Long
         get() = prefs.getLong("watch_until", 0)
