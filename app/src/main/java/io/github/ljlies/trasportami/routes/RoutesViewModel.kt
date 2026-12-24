@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ljlies.trasportami.Settings
 import io.github.ljlies.trasportami.nearby.Locations
+import io.github.ljlies.trasportami.nearby.TrackingService
 import io.github.ljlies.trasportami.realtime.GiroMilano
 import io.github.ljlies.trasportami.transit.Geo
 import io.github.ljlies.trasportami.transit.Schedules
@@ -59,7 +60,7 @@ data class RoutesState(
     val searches: Int = 0,
     /** The moment the routes start from. */
     val base: Instant = Instant.EPOCH,
-    /** Looking at routes, even with one being followed. */
+    /** Choosing where to go: the route being followed doesn't take the place of that. */
     val browsing: Boolean = false,
     /** These routes aren't to be followed without being asked again. */
     val declined: Boolean = false,
@@ -141,13 +142,22 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
     private var preferred: String? = null
     private var asked: End? = null
 
-    /** Goes to the route being followed, from the search. */
-    fun showFollowed() = _state.update { it.copy(browsing = false, choosing = if (it.to != null) null else it.choosing) }
-
-    fun showOthers() = _state.update { it.copy(browsing = true) }
+    /** Goes to the route being followed: among those found, if it goes to the same place. */
+    fun showFollowed() {
+        val to = TrackingService.following.value?.trip?.to
+        val s = _state.value
+        if (to == null) _state.update { it.copy(choosing = if (it.to != null) null else it.choosing) }
+        // The new search number brings its page up
+        else if (s.to is End.At && s.to.name == to) _state.update { it.copy(choosing = null, searches = it.searches + 1) }
+        else {
+            job?.cancel()
+            _state.value = RoutesState(searches = s.searches + 1)
+            suggest()
+        }
+    }
 
     /** Not to be followed again just because the app is left. */
-    fun decline() = _state.update { it.copy(declined = true, browsing = false) }
+    fun decline() = _state.update { it.copy(declined = true) }
 
     fun swap() {
         val s = _state.value

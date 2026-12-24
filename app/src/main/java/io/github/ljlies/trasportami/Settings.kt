@@ -119,11 +119,6 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("route_alerts", false)
         set(v) = prefs.edit().putBoolean("route_alerts", v).apply()
 
-    /** How many searches have shown what following a route does. */
-    var routeAlertsSeen: Int
-        get() = prefs.getInt("route_alerts_seen", 0)
-        set(v) = prefs.edit().putInt("route_alerts_seen", v).apply()
-
     var watchUntil: Long
         get() = prefs.getLong("watch_until", 0)
         set(v) = prefs.edit().putLong("watch_until", v).apply()

@@ -606,16 +606,33 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
-    fun routesAlertsKnown() = alerts("routes-alerts-known-it") { it to io.github.ljlies.trasportami.ui.RouteAlerts(on = true, explain = false) }
+    fun routesAlertsKnown() = alerts("routes-alerts-known-it") { it to io.github.ljlies.trasportami.ui.RouteAlerts(on = true) }
 
     @Test
     @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
-    fun routesFollowed() = alerts("routes-followed-it") { s ->
-        // The first with a bus or tram and something after it
-        val route = routes("Lotto", "Porta Romana", 8).let { a -> (s.proposals + a.proposals).map { it.route }.sortedByDescending { r -> r.rides.size }.first() }
-        val base = java.time.Instant.parse("2027-01-20T07:15:00Z")
-        val trip = io.github.ljlies.trasportami.nearby.Trip(route, "Porta Romana", base)
-        s to io.github.ljlies.trasportami.ui.RouteAlerts(on = true, following = io.github.ljlies.trasportami.nearby.TripState(trip, 1, 2, null, base.plusSeconds(route.seconds + 120L)))
+    fun routesFollowed() = followedAt("routes-followed-it", 1)
+
+    @Test
+    @Config(qualifiers = "it-w320dp-h1100dp-xhdpi")
+    fun routesFollowedNarrow() = followedAt("routes-followed-narrow-it", 0)
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesOtherFollowed() = followedAt("routes-followed-other-it", 1, moved = true)
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesFollowedAlone() = followedAt("routes-followed-alone-it", 1, alone = true)
+
+    /** The first route found, followed as far as [step]; or [moved], one to elsewhere; or [alone], with nothing searched for. */
+    private fun followedAt(name: String, step: Int, moved: Boolean = false, alone: Boolean = false) = alerts(name) { s ->
+        val route = s.proposals[0].route
+        val base = java.time.Instant.now()
+        val trip = io.github.ljlies.trasportami.nearby.Trip(route, if (moved) "Porta Romana" else (s.to as io.github.ljlies.trasportami.routes.End.At).name, base)
+        val following = io.github.ljlies.trasportami.nearby.TripState(
+            trip, step, if (step == 1) 2 else null, if (step == 0) trip.firstDeparture else null, base.plusSeconds(route.seconds + 120L),
+        )
+        (if (alone) io.github.ljlies.trasportami.routes.RoutesState() else s) to io.github.ljlies.trasportami.ui.RouteAlerts(on = true, following = following)
     }
 
     @Test
@@ -629,7 +646,7 @@ class ScreenshotTest {
         val s = all.copy(to = io.github.ljlies.trasportami.routes.End.At(last.alight.name, last.alight.lat, last.alight.lon, last.alight.mode), proposals = listOf(io.github.ljlies.trasportami.routes.Proposal(route)))
         val line = last.lines[0].first.short
         io.github.ljlies.trasportami.ui.RoutesContent(s, alerts = io.github.ljlies.trasportami.ui.RouteAlerts(
-            explain = false, alighting = io.github.ljlies.trasportami.nearby.Ride(1, (s.to as io.github.ljlies.trasportami.routes.End.At).name, line),
+            alighting = io.github.ljlies.trasportami.nearby.Ride(1, (s.to as io.github.ljlies.trasportami.routes.End.At).name, line),
         ))
     }
 }

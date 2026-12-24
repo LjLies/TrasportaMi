@@ -146,6 +146,35 @@ class TripTest {
     }
 
     @Test
+    fun goesBackWhenTold() {
+        fun tell(what: String) {
+            service!!.get().onStartCommand(Intent().setAction("io.github.ljlies.trasportami.$what"), 0, 2)
+            settle()
+        }
+        fun actions() = nm.getNotification(3).actions.map { it.title.toString() }
+        val route = routes(400, 3).first { it.rides.size == 2 && it.rides[0].byMetro && it.rides[1].onSurface }
+        val metro = route.rides[0]
+        begin(Trip(route, "Somewhere", Instant.now(), auto = true))
+        assertEquals(listOf("Stop", "Next step"), actions())
+        tell("PREVIOUS_STEP")
+        assertEquals("nothing before the first", 0, step)
+        for (s in 1..3) tell("NEXT_STEP")
+        assertEquals(3, step)
+        assertEquals("nothing after the last", listOf("Stop", "Back"), actions())
+        for (s in 2 downTo 0) {
+            tell("PREVIOUS_STEP")
+            assertEquals(s, step)
+        }
+        // Being at the station is what had made it go on: not again right away
+        at(metro.board.lat, metro.board.lon)
+        assertEquals(0, step)
+        at(metro.board.lat, metro.board.lon, after = 130)
+        at(metro.board.lat, metro.board.lon)
+        assertEquals(1, step)
+        assertFalse(over())
+    }
+
+    @Test
     fun givesUpIfNobodyLeaves() {
         val route = routes(200, 5).first { it.rides.size == 1 && it.rides[0].onSurface && it.legs[0] is Leg.Walk }
         val home = route.rides[0].board.let { it.lat + 0.004 to it.lon }

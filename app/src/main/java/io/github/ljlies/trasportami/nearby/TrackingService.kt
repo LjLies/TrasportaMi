@@ -98,6 +98,9 @@ class TrackingService : Service() {
     private var firstFix: Location? = null
     private var lastFixAt: Long? = null
     private var setOff = false
+    /** Put back a step by hand: until then, what had made it go on doesn't do it again. */
+    private var heldUntil = 0L
+    private val held get() = SystemClock.elapsedRealtime() < heldUntil
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(io.github.ljlies.trasportami.realtime.AppLanguage.localized(base))
 
@@ -109,7 +112,20 @@ class TrackingService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_NEXT) {
-            if (trip != null) enter(step + 1) else if (tracked == null && ride == null && line == null) stopSelf()
+            if (trip != null) {
+                setOff = true
+                heldUntil = 0
+                enter(step + 1)
+            } else if (tracked == null && ride == null && line == null) stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_PREVIOUS) {
+            if (trip != null && step > 0) {
+                // It's being used: not to be given up as if nobody had left
+                setOff = true
+                heldUntil = SystemClock.elapsedRealtime() + HOLD_MS
+                enter(step - 1)
+            } else if (trip == null && tracked == null && ride == null && line == null) stopSelf()
             return START_NOT_STICKY
         }
         val whole = if (intent?.getBooleanExtra("trip", false) == true) asked.also { asked = null } else null
@@ -219,6 +235,7 @@ class TrackingService : Service() {
         tripSince = System.currentTimeMillis()
         firstFix = null
         setOff = false
+        heldUntil = 0
         enter(0)
     }
 
@@ -329,7 +346,7 @@ class TrackingService : Service() {
         val leg = trip!!.route.rides[step / 2]
         val seen = SystemClock.elapsedRealtime() - maxOf(lastFixAt ?: 0, stepSince) < 3 * 60_000L
         // With no position, it's taken as gone with the user; so is a train left from close by
-        if (!seen || leg.train != null && (distance ?: 0.0) < 400) {
+        if (!held && (!seen || leg.train != null && (distance ?: 0.0) < 400)) {
             enter(step + 1)
             return true
         }
@@ -435,7 +452,7 @@ class TrackingService : Service() {
             if (tracked == null) return
         }
         // Down to the platforms there are no more positions: from here on, it's the stops to count
-        if (leg != null && ride == null && (left || leg.byMetro && d <= METRO_ENTRANCE_M)) {
+        if (leg != null && ride == null && !held && (left || leg.byMetro && d <= METRO_ENTRANCE_M)) {
             enter(step + 1)
             return
         }
@@ -604,7 +621,7 @@ class TrackingService : Service() {
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setContentIntent(open)
             .addAction(0, getString(R.string.track_stop), stop)
-            .apply { if (trip != null) addAction(0, getString(R.string.trip_next), nextIntent(this@TrackingService)) }
+            .also { if (trip != null) addSteps(it) }
             .build()
     }
 
@@ -625,8 +642,15 @@ class TrackingService : Service() {
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setContentIntent(openTrip(this))
             .addAction(0, getString(R.string.track_stop), stop)
-            .addAction(0, getString(R.string.trip_next), nextIntent(this))
+            .also(::addSteps)
             .build()
+    }
+
+    /** Moving on a trip by hand, not past its ends: "stop" is there for that. */
+    fun addSteps(n: NotificationCompat.Builder) {
+        val tr = trip ?: return
+        if (step > 0) n.addAction(0, getString(R.string.trip_back), previousIntent(this))
+        if (step < tr.steps - 1) n.addAction(0, getString(R.string.trip_next), nextIntent(this))
     }
 
     override fun onDestroy() {
@@ -671,10 +695,17 @@ class TrackingService : Service() {
         private const val MAX_WAIT_MS = 90 * 60_000L
         private const val METRO_ENTRANCE_M = 120.0
         private const val ACTION_NEXT = "io.github.ljlies.trasportami.NEXT_STEP"
+        private const val ACTION_PREVIOUS = "io.github.ljlies.trasportami.PREVIOUS_STEP"
+        private const val HOLD_MS = 2 * 60_000L
 
         /** Goes to the trip's next step, when the app hasn't noticed. */
         fun nextIntent(context: Context): PendingIntent = PendingIntent.getService(
             context, 5, Intent(context, TrackingService::class.java).setAction(ACTION_NEXT), PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        /** Goes back to the trip's previous step, when it has gone on too soon. */
+        fun previousIntent(context: Context): PendingIntent = PendingIntent.getService(
+            context, 7, Intent(context, TrackingService::class.java).setAction(ACTION_PREVIOUS), PendingIntent.FLAG_IMMUTABLE,
         )
 
         /** Opens the app on the route being followed. */
