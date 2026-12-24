@@ -3,6 +3,7 @@
 
 package io.github.ljlies.trasportami
 
+import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Intent
 import android.nfc.NfcAdapter
@@ -119,18 +120,33 @@ class MainActivity : AppCompatActivity() {
         nfcState.value = nfc?.isEnabled
         // While the app is open, tickets come straight to onNewIntent, without the system's chooser.
         // Not reader mode: that would also take the cards meant for other apps (health cards...)
-        val intent = PendingIntent.getActivity(
-            this, TICKET_REQUEST, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            // Mutable, for Android to add the tag to it
-            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
-        )
+        val intent = ticketIntent()
+        ticketIntent = intent
         dispatch { nfc?.enableForegroundDispatch(this, intent, null, TICKET_TECHS) }
     }
 
     override fun onPause() {
         super.onPause()
         dispatch { NfcAdapter.getDefaultAdapter(this)?.disableForegroundDispatch(this) }
+        // Android ignores the call above if it no longer sees the app in front, and would go on
+        // sending tickets here: with the intent cancelled, they go through its normal dispatch
+        ticketIntent?.cancel()
+        ticketIntent = null
     }
+
+    /** What Android's NFC service is to send tickets with, while the app is in front. */
+    private var ticketIntent: PendingIntent? = null
+
+    private fun ticketIntent(): PendingIntent = PendingIntent.getActivity(
+        this, TICKET_REQUEST, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        // Mutable, for Android to add the tag to it
+        PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
+        // The NFC service is in the background: without this, Android can stop it from opening the app
+        if (Build.VERSION.SDK_INT >= 34) ActivityOptions.makeBasic().setPendingIntentCreatorBackgroundActivityStartMode(
+            if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+            else @Suppress("DEPRECATION") ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+        ).toBundle() else null,
+    )
 
     /** Android's NFC service can die under a call: tickets then can't be read, but the app goes on. */
     private fun dispatch(call: () -> Unit) {

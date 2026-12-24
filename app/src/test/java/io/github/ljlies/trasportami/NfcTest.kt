@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -45,7 +46,12 @@ class NfcTest {
         assertNotNull(adapter.intent)
         assertNull(adapter.filters)
         assertEquals(MainActivity.TICKET_TECHS.map { it.toList() }, adapter.techLists.map { it.toList() })
+        val intent = adapter.intent
         activity.pause()
         assertEquals(activity.get(), adapter.disabledActivity)
+        // Or Android could go on sending tickets to an app that's no longer in front
+        assertTrue(shadowOf(intent).isCanceled)
+        activity.resume()
+        assertFalse(shadowOf(adapter.intent).isCanceled)
     }
 }
