@@ -89,7 +89,6 @@ class TripTest {
     fun close() {
         service?.destroy()
         assertNull(TrackingService.following.value)
-        assertFalse(TrackingService.active.value)
     }
 
     @Test
@@ -154,7 +153,7 @@ class TripTest {
         fun actions() = nm.getNotification(3).actions.map { it.title.toString() }
         val route = routes(400, 3).first { it.rides.size == 2 && it.rides[0].byMetro && it.rides[1].onSurface }
         val metro = route.rides[0]
-        begin(Trip(route, "Somewhere", Instant.now(), auto = true))
+        begin(Trip(route, "Somewhere", Instant.now()))
         assertEquals(listOf("Stop", "Next step"), actions())
         tell("PREVIOUS_STEP")
         assertEquals("nothing before the first", 0, step)
@@ -178,14 +177,14 @@ class TripTest {
     fun givesUpIfNobodyLeaves() {
         val route = routes(200, 5).first { it.rides.size == 1 && it.rides[0].onSurface && it.legs[0] is Leg.Walk }
         val home = route.rides[0].board.let { it.lat + 0.004 to it.lon }
-        // Its first departure went by some minutes ago, by the time the phone looks again
-        begin(Trip(route, "Somewhere", Instant.now().minusSeconds(route.legs[0].seconds + route.rides[0].waitSeconds + 300L), auto = true))
+        // Its first departure went by long ago, by the time the phone looks again
+        begin(Trip(route, "Somewhere", Instant.now().minusSeconds(route.legs[0].seconds + route.rides[0].waitSeconds + 46 * 60L)))
         repeat(20) { at(home.first, home.second) }
         assertTrue(over())
     }
 
     @Test
-    fun goesOnForWhoAsked() {
+    fun waitsForTheNextOne() {
         val route = routes(200, 5).first { it.rides.size == 1 && it.rides[0].onSurface && it.legs[0] is Leg.Walk }
         val home = route.rides[0].board.let { it.lat + 0.004 to it.lon }
         begin(Trip(route, "Somewhere", Instant.now().minusSeconds(route.legs[0].seconds + route.rides[0].waitSeconds + 300L)))

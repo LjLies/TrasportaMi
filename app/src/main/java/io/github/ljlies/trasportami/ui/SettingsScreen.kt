@@ -60,7 +60,6 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
     var walking by remember { mutableStateOf(s.walkingKmh) }
     var live by remember { mutableStateOf(s.liveTimes) }
     var arrival by remember { mutableStateOf(s.dismissOnArrival) }
-    var routeAlerts by remember { mutableStateOf(s.routeAlerts) }
     var hurry by remember { mutableStateOf(s.hurrySound) }
     var nextStop by remember { mutableStateOf(s.nextStopAfterScan) }
     var alightAlarm by remember { mutableStateOf(s.alightAlarm) }
@@ -79,9 +78,6 @@ fun SettingsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onAbout: () ->
             var learn by remember { mutableStateOf(s.learnPace) }
             SwitchRow(stringResource(R.string.settings_learn_pace), stringResource(R.string.settings_learn_pace_desc), learn) {
                 learn = it; s.learnPace = it
-            }
-            SwitchRow(stringResource(R.string.trip_alerts), stringResource(R.string.settings_trip_desc), routeAlerts) {
-                routeAlerts = it; s.routeAlerts = it
             }
             SwitchRow(stringResource(R.string.settings_hurry), stringResource(R.string.settings_hurry_desc), hurry) {
                 hurry = it; s.hurrySound = it

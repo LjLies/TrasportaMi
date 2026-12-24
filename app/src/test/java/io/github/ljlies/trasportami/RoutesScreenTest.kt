@@ -17,8 +17,10 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -44,6 +46,7 @@ import io.github.ljlies.trasportami.ui.RoutesScreen
 import io.github.ljlies.trasportami.ui.TrasportaMiTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -105,12 +108,12 @@ class RoutesScreenTest {
         compose.onNodeWithText("Stop 0").assertIsNotDisplayed()
     }
 
-    /** With the switch on, leaving the app with a route on screen follows it; off, or once stopped, it doesn't. */
+    /** Only its button follows a route, not looking at it nor leaving the app; the offer can be closed and had back. */
     @Test
-    fun leavingTheAppFollowsTheRoute() {
+    fun followsARouteWhenAsked() {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
-        Settings(app).apply { liveTimes = false; routeAlerts = false }
+        Settings(app).apply { liveTimes = false }
         val db = TransitDb.get(app)
         // Between two places with a metro line that runs all day, and a bus all night
         val from = db.search("Duomo", 45.4642, 9.19, 1).first()
@@ -120,29 +123,20 @@ class RoutesScreenTest {
         })
         val vm = RoutesViewModel(app)
         compose.setContent { TrasportaMiTheme { RoutesScreen(vm) {} } }
-        fun search() {
-            val before = vm.state.value.searches
-            vm.goTo(to.id)
-            compose.waitUntil(30_000) { shadowOf(Looper.getMainLooper()).idle(); vm.state.value.searches > before && vm.state.value.proposals.isNotEmpty() }
-            compose.waitForIdle()
-        }
-        fun leave(): Boolean {
-            while (shadowOf(app).nextStartedService != null) Unit
-            compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
-            val started = shadowOf(app).nextStartedService?.component?.className == TrackingService::class.java.name
-            compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-            compose.waitForIdle()
-            return started
-        }
-        search()
-        assertFalse(leave())
-        compose.onAllNodes(isToggleable())[0].performClick()
-        assertEquals("asked for now, it starts now", TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
-        assertTrue(Settings(app).routeAlerts)
-        search()
-        assertTrue(leave())
-        vm.decline()
+        vm.goTo(to.id)
+        compose.waitUntil(30_000) { shadowOf(Looper.getMainLooper()).idle(); vm.state.value.proposals.isNotEmpty() }
         compose.waitForIdle()
-        assertFalse(leave())
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        assertNull(shadowOf(app).nextStartedService)
+
+        val button = compose.onAllNodesWithText("Alert me along the way")
+        compose.onAllNodesWithContentDescription("Close")[0].performClick()
+        button.assertCountEquals(0)
+        assertFalse(Settings(app).routeAlertsCard)
+        compose.onAllNodesWithContentDescription("Alerts for the whole trip")[0].performClick()
+        assertTrue(Settings(app).routeAlertsCard)
+        button[0].performClick()
+        assertEquals(TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
     }
 }

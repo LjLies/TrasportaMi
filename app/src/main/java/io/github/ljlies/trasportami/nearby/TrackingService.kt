@@ -332,13 +332,11 @@ class TrackingService : Service() {
         if (trip == null) stopSelf() else enter((step / 2 + 1) * 2)
     }
 
-    /** Nobody has set off: it was only a look, or a change of mind. */
+    /** Nobody has set off, long after the time to: a change of mind. */
     private fun givenUp(): Boolean {
         val tr = trip ?: return false
         if (step > 0 || setOff) return false
-        val late = java.time.Duration.between(tr.firstDeparture, Instant.now()).seconds
-        // At the stop, it's the vehicle that's late
-        return late > if (tr.auto && !atStop) 120 else 45 * 60
+        return java.time.Duration.between(tr.firstDeparture, Instant.now()).toMinutes() >= GIVE_UP_MIN
     }
 
     /** The vehicle to take should have left by now. True if there's nothing more to wait for. */
@@ -564,7 +562,6 @@ class TrackingService : Service() {
         _riding.value = line?.aboard?.line ?: ride?.takeIf { t == null || it.aboard }?.ride?.line
             ?: t?.takeIf { wasAtStop && !it.isTrain }?.line
         _alighting.value = ride?.ride?.takeIf { trip == null }
-        _active.value = true
         _trip.value = trip?.let { TripState(it, step, ride?.stopsLeft?.takeIf { step % 2 == 1 }, t?.departure, arrival(it)) }
     }
 
@@ -620,7 +617,7 @@ class TrackingService : Service() {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setContentIntent(open)
-            .addAction(0, getString(R.string.track_stop), stop)
+            .addAction(0, getString(if (trip != null) R.string.trip_stop else R.string.track_stop), stop)
             .also { if (trip != null) addSteps(it) }
             .build()
     }
@@ -641,7 +638,7 @@ class TrackingService : Service() {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setContentIntent(openTrip(this))
-            .addAction(0, getString(R.string.track_stop), stop)
+            .addAction(0, getString(R.string.trip_stop), stop)
             .also(::addSteps)
             .build()
     }
@@ -657,7 +654,6 @@ class TrackingService : Service() {
         _riding.value = null
         _alighting.value = null
         _trip.value = null
-        _active.value = false
         dropRide()
         dropLine()
         scope.cancel()
@@ -680,11 +676,6 @@ class TrackingService : Service() {
         /** The route being followed. */
         val following: kotlinx.coroutines.flow.StateFlow<TripState?> = _trip.asStateFlow()
 
-        private val _active = kotlinx.coroutines.flow.MutableStateFlow(false)
-
-        /** Whether anything at all is followed. */
-        val active: kotlinx.coroutines.flow.StateFlow<Boolean> = _active.asStateFlow()
-
         /** The trip to begin: too much for an intent, and of no use to another process. */
         private var asked: Trip? = null
 
@@ -696,6 +687,7 @@ class TrackingService : Service() {
         private const val METRO_ENTRANCE_M = 120.0
         private const val ACTION_NEXT = "io.github.ljlies.trasportami.NEXT_STEP"
         private const val ACTION_PREVIOUS = "io.github.ljlies.trasportami.PREVIOUS_STEP"
+        private const val GIVE_UP_MIN = 45
         private const val HOLD_MS = 2 * 60_000L
 
         /** Goes to the trip's next step, when the app hasn't noticed. */

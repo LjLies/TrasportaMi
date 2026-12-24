@@ -134,10 +134,9 @@ the top of a stop's card, or **route** in a line's list of stops, finds the way 
   the metro and trains it can't tell where you are, so it says how many stops to count, without a
   sound. The cards show where you are. If it gets the step wrong, **next step** and **previous
   step** (**back** in the notification) put it right.
-- Their switch, above each route, starts them on the route on screen and turns them off. It remembers
-  its position (it's in Settings too): if it's on, they also start by themselves when you leave the
-  app or turn the screen off with a route on screen that leaves now from where you are, and stop if
-  you don't set off.
+- They start only with the button above each route, **alert me along the way**. If you don't set
+  off, they stop 45 minutes after the first departure. The X puts a small bell in place of the card
+  that offers them; a tap on the bell brings it back.
 - The last places searched for stay on the phone, and aren't in its backups. Swipe one away to
   remove it.
 

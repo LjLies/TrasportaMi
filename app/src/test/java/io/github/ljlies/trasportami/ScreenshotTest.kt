@@ -606,7 +606,7 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
-    fun routesAlertsKnown() = alerts("routes-alerts-known-it") { it to io.github.ljlies.trasportami.ui.RouteAlerts(on = true) }
+    fun routesAlertsClosed() = alerts("routes-alerts-closed-it") { it to io.github.ljlies.trasportami.ui.RouteAlerts(card = false) }
 
     @Test
     @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
@@ -632,7 +632,7 @@ class ScreenshotTest {
         val following = io.github.ljlies.trasportami.nearby.TripState(
             trip, step, if (step == 1) 2 else null, if (step == 0) trip.firstDeparture else null, base.plusSeconds(route.seconds + 120L),
         )
-        (if (alone) io.github.ljlies.trasportami.routes.RoutesState() else s) to io.github.ljlies.trasportami.ui.RouteAlerts(on = true, following = following)
+        (if (alone) io.github.ljlies.trasportami.routes.RoutesState() else s) to io.github.ljlies.trasportami.ui.RouteAlerts(following = following)
     }
 
     @Test

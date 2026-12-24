@@ -277,7 +277,7 @@ class RideFollower(
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setContentIntent(open())
-            .addAction(0, service.getString(R.string.track_stop), stop)
+            .addAction(0, service.getString(if (inTrip) R.string.trip_stop else R.string.track_stop), stop)
             .also { if (inTrip) (service as? TrackingService)?.addSteps(it) }
             .build()
     }

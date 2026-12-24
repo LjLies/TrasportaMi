@@ -22,8 +22,6 @@ class Trip(
     val to: String,
     /** The moment the route's start stands for. */
     val base: Instant,
-    /** Started by itself, on leaving the app: it may not be the way taken, or nobody may be leaving. */
-    val auto: Boolean = false,
 ) {
     val steps: Int = route.rides.size * 2
     val firstDeparture: Instant = route.rides.firstOrNull()?.let { departure(it, base, start = true) } ?: base

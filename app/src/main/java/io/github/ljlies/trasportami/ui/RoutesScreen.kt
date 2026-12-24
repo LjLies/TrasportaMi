@@ -3,10 +3,7 @@
 
 package io.github.ljlies.trasportami.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +18,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,23 +29,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,7 +56,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -64,14 +64,12 @@ import androidx.compose.material3.TopAppBarState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,15 +85,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ljlies.trasportami.R
 import io.github.ljlies.trasportami.Settings
@@ -124,8 +118,8 @@ import kotlin.math.roundToInt
 
 /** Following a route: what's on, and what can be done about it. */
 class RouteAlerts(
-    /** Routes are followed without asking for each. */
-    val on: Boolean = false,
+    /** Each route offers to be followed with a card, rather than just a bell. */
+    val card: Boolean = true,
     /** Rings when a departure could be missed. */
     val hurry: Boolean = true,
     val following: TripState? = null,
@@ -133,15 +127,13 @@ class RouteAlerts(
     val starting: Route? = null,
     /** The stop asked to be told to get off at, without a route. */
     val alighting: Ride? = null,
-    val onSwitch: (Boolean, Proposal) -> Unit = { _, _ -> },
+    val onCard: (Boolean) -> Unit = {},
     val onFollow: (Proposal) -> Unit = {},
-    /** Takes away the alert for [alighting]. */
+    /** Stops [following], or takes away the alert for [alighting]. */
     val onStop: () -> Unit = {},
     val onPrevious: () -> Unit = {},
     val onNext: () -> Unit = {},
     val onSeeFollowed: () -> Unit = {},
-    /** The route on screen has changed. */
-    val onShown: (Proposal?) -> Unit = {},
 )
 
 /** Ways to get to a stop or station: one card for each stop where something is to be done. */
@@ -149,57 +141,33 @@ class RouteAlerts(
 fun RoutesScreen(vm: RoutesViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsState()
     val context = LocalContext.current
-    val activity = LocalActivity.current
     val settings = remember { Settings(context) }
     val here = stringResource(R.string.routes_here)
     val rides = rememberRideActions()
     val following by TrackingService.following.collectAsStateWithLifecycle()
     val alighting by TrackingService.alighting.collectAsStateWithLifecycle()
-    var on by remember { mutableStateOf(settings.routeAlerts) }
+    var card by remember { mutableStateOf(settings.routeAlertsCard) }
     var starting by remember { mutableStateOf<Route?>(null) }
     LaunchedEffect(starting, following) {
         if (following?.trip?.route !== starting) delay(3000)
         starting = null
     }
-    // Stopped, from wherever: not to start again by itself
-    var followed by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(following != null) {
-        if (followed && following == null) vm.decline()
-        followed = following != null
-    }
-    fun trip(p: Proposal, auto: Boolean = false) = Trip(p.route, (state.to as? End.At)?.name ?: here, state.base, auto)
     fun follow(p: Proposal) {
-        if (rides.trip(trip(p))) starting = p.route
-    }
-    var shown by remember { mutableStateOf<Proposal?>(null) }
-    // Leaving the app with a route on screen is taken as setting off on it
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
-        val p = shown ?: return@LifecycleEventEffect
-        val setting = on && !state.declined && state.choosing == null && state.from == End.Here && state.leaveAt == null &&
-            p.route.rides.isNotEmpty() && Duration.between(state.base, Instant.now()).toMinutes() < 15
-        if (!setting || TrackingService.active.value || activity?.isChangingConfigurations == true) return@LifecycleEventEffect
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return@LifecycleEventEffect
-        try {
-            TrackingService.start(context, trip(p, auto = true))
-        } catch (e: IllegalStateException) {
-            // Too late for the system to let it start: as if it hadn't been on
-        }
+        if (rides.trip(Trip(p.route, (state.to as? End.At)?.name ?: here, state.base))) starting = p.route
     }
     RoutesContent(
         state, onBack, vm::choose, vm::query, vm::pick, vm::swap, vm::leaveAt, vm::search, vm::forget,
         RouteAlerts(
-            on, settings.hurrySound, following, starting, alighting,
-            onSwitch = { now, p ->
-                on = now
-                settings.routeAlerts = now
-                if (now) follow(p) else if (following != null) TrackingService.stop(context)
+            card, settings.hurrySound, following, starting, alighting,
+            onCard = {
+                card = it
+                settings.routeAlertsCard = it
             },
             onFollow = ::follow,
             onStop = { TrackingService.stop(context) },
             onPrevious = { TrackingService.previousIntent(context).send() },
             onNext = { TrackingService.nextIntent(context).send() },
             onSeeFollowed = vm::showFollowed,
-            onShown = { shown = it },
         ),
     )
 }
@@ -387,9 +355,6 @@ private fun Proposals(state: RoutesState, alerts: RouteAlerts, followed: TripSta
     val pager = rememberPagerState(followedPage.coerceAtLeast(0)) { pages.size }
     val scope = rememberCoroutineScope()
     LaunchedEffect(state.searches) { pager.scrollToPage(followedPage.coerceAtLeast(0)) }
-    val current = pages.getOrNull(pager.currentPage)
-    LaunchedEffect(current) { alerts.onShown(current) }
-    DisposableEffect(Unit) { onDispose { alerts.onShown(null) } }
     val to = followed?.trip?.to ?: placeName(state.to)
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
         if (pages.size > 1) repeat(pages.size) {
@@ -407,13 +372,21 @@ private fun Proposals(state: RoutesState, alerts: RouteAlerts, followed: TripSta
             val route = now?.trip?.route ?: p.route
             val late = now?.let { Duration.between(it.trip.base.plusSeconds(route.seconds.toLong()), it.arrival).seconds.toInt() } ?: 0
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                Summary(route, now, late)
                 val alighting = alerts.alighting?.takeIf { it.stopName == to }
-                if (route.rides.isNotEmpty()) AlertCard(p, state, alerts, now, alighting) {
+                val possible = route.rides.isNotEmpty()
+                // What's going on is always shown; the offer, unless closed
+                val card = possible && (alerts.card || alerts.following != null || alerts.starting != null || alighting != null)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Summary(route, now, late, Modifier.weight(1f))
+                    if (possible && !card) IconButton({ alerts.onCard(true) }) {
+                        Icon(Icons.Filled.NotificationsNone, stringResource(R.string.trip_alerts), tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                if (card) AlertCard(p, state, alerts, now, alighting) {
                     if (followedPage >= 0) scope.launch { pager.animateScrollToPage(followedPage) } else alerts.onSeeFollowed()
                 }
                 val notes = when {
-                    now != null || alerts.on && state.leaveAt == null -> Notes.ALL
+                    now != null || card && alighting == null && state.leaveAt == null -> Notes.ALL
                     alighting != null -> Notes.LAST
                     else -> Notes.NONE
                 }
@@ -424,8 +397,8 @@ private fun Proposals(state: RoutesState, alerts: RouteAlerts, followed: TripSta
 }
 
 @Composable
-private fun Summary(r: Route, now: TripState?, late: Int) {
-    Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+private fun Summary(r: Route, now: TripState?, late: Int, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
         // On the way, the time that's left
         val seconds = if (now == null) r.seconds else Duration.between(Instant.now(), now.arrival).seconds.toInt().coerceIn(0, r.seconds + maxOf(late, 0))
         Text(
@@ -448,67 +421,63 @@ private fun Summary(r: Route, now: TripState?, late: Int) {
 }
 
 /**
- * The alerts along the way, laid out alike whatever goes on: the switch, how things stand, and what
+ * The alerts along the way, laid out alike whatever goes on: the title, how things stand, and what
  * can be done about it. [now] is this route's progress, if it's the one followed.
  */
 @Composable
 private fun AlertCard(p: Proposal, state: RoutesState, alerts: RouteAlerts, now: TripState?, alighting: Ride?, onSee: () -> Unit) {
-    val other = alerts.following?.takeIf { now == null }
-    val starting = now == null && alerts.starting === p.route
-    // Only for routes that leave now; what's already followed can be stopped from any
-    val possible = state.leaveAt == null || alerts.following != null
-    val on = alerts.on || alerts.following != null
+    val active = now != null || alerts.starting === p.route
+    val other = alerts.following?.takeIf { !active }
+    val alight = alighting?.takeIf { !active && other == null }
     @Composable
-    fun status(text: String) = Text(text, style = MaterialTheme.typography.bodySmall)
-    @Composable
-    fun followThis() {
-        if (state.leaveAt == null) NotifyButton(stringResource(R.string.trip_switch), main = false) { alerts.onFollow(p) }
-    }
+    fun status(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodySmall)
     Column(
         Modifier.fillMaxWidth().padding(bottom = 8.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(20.dp))
-            .padding(horizontal = 16.dp, vertical = 8.dp).animateContentSize(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(start = 16.dp, end = 8.dp, bottom = 8.dp).animateContentSize(),
     ) {
-        Row(
-            Modifier.fillMaxWidth().toggleable(on, enabled = possible, role = Role.Switch) { alerts.onSwitch(it, p) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.trip_alerts), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Switch(on, null, Modifier.padding(vertical = 4.dp), enabled = possible)
+        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (alight != null) stringResource(R.string.alight_card_title, alight.line) else stringResource(R.string.trip_alerts),
+                Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+            )
+            // It's only the offer that can be closed
+            if (!active && other == null && alight == null) IconButton({ alerts.onCard(false) }) { Icon(Icons.Filled.Close, stringResource(R.string.close), Modifier.size(20.dp)) }
         }
         when {
-            now != null || starting -> {
+            active -> {
                 val step = now?.step ?: 0
                 val steps = p.route.rides.size * 2
-                status(stringResource(R.string.trip_step, step + 1, steps))
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    val padding = PaddingValues(horizontal = 8.dp)
+                val padding = PaddingValues(horizontal = 8.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    status(stringResource(R.string.trip_step, step + 1, steps), Modifier.weight(1f))
+                    TextButton(alerts.onStop, enabled = now != null, contentPadding = padding) { Text(stringResource(R.string.trip_stop)) }
+                }
+                FlowRow(Modifier.fillMaxWidth().offset(x = (-8).dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(alerts.onPrevious, enabled = now != null && step > 0, contentPadding = padding) { Text(stringResource(R.string.trip_previous)) }
                     TextButton(alerts.onNext, enabled = now != null && step < steps - 1, contentPadding = padding) { Text(stringResource(R.string.trip_next)) }
                 }
             }
+            state.leaveAt != null && alight == null -> status(stringResource(R.string.trip_only_now), Modifier.padding(end = 8.dp, bottom = 8.dp))
             other != null -> {
-                status(stringResource(R.string.trip_other, other.trip.to))
-                FlowRow {
-                    followThis()
-                    OpenButton(stringResource(R.string.trip_see), onSee)
+                status(stringResource(R.string.trip_other, other.trip.to), Modifier.padding(end = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NotifyButton(stringResource(R.string.trip_this), main = false) { alerts.onFollow(p) }
+                    TextButton(onSee) { Text(stringResource(R.string.trip_that)) }
                 }
             }
-            alighting != null -> {
-                Text(stringResource(R.string.alight_card_title, alighting.line), style = MaterialTheme.typography.titleSmall)
-                status(stringResource(R.string.alight_card_body, alighting.stopName, alighting.line))
-                FlowRow {
-                    if (on) followThis()
-                    TextButton(alerts.onStop) { Text(stringResource(R.string.alight_card_off)) }
-                }
-            }
-            state.leaveAt != null -> status(stringResource(R.string.trip_only_now))
-            !on -> status(stringResource(R.string.trip_explained))
             else -> {
-                // Not by itself from elsewhere, or after having been stopped
-                val waits = state.from == End.Here && !state.declined
-                status(stringResource(if (waits) R.string.trip_when else R.string.trip_not_here))
-                NotifyButton(stringResource(R.string.trip_start), main = false) { alerts.onFollow(p) }
+                status(
+                    if (alight != null) stringResource(R.string.alight_card_body, alight.stopName, alight.line) else stringResource(R.string.trip_explained),
+                    Modifier.padding(end = 8.dp),
+                )
+                FlowRow {
+                    if (alight == null) Button({ alerts.onFollow(p) }, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                        Icon(Icons.Filled.NotificationsActive, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.trip_start))
+                    } else if (state.leaveAt == null) NotifyButton(stringResource(R.string.trip_start), main = false) { alerts.onFollow(p) }
+                    if (alight != null) TextButton(alerts.onStop) { Text(stringResource(R.string.alight_card_off)) }
+                }
             }
         }
     }

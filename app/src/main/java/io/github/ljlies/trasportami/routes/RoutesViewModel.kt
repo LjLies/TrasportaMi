@@ -62,8 +62,6 @@ data class RoutesState(
     val base: Instant = Instant.EPOCH,
     /** Choosing where to go: the route being followed doesn't take the place of that. */
     val browsing: Boolean = false,
-    /** These routes aren't to be followed without being asked again. */
-    val declined: Boolean = false,
 )
 
 class RoutesViewModel(app: Application) : AndroidViewModel(app) {
@@ -156,9 +154,6 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Not to be followed again just because the app is left. */
-    fun decline() = _state.update { it.copy(declined = true) }
-
     fun swap() {
         val s = _state.value
         val to = s.to ?: return
@@ -176,7 +171,7 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
         val to = s.to ?: return
         job?.cancel()
         job = viewModelScope.launch {
-            _state.update { it.copy(searching = true, problem = null, proposals = emptyList(), browsing = true, declined = false) }
+            _state.update { it.copy(searching = true, problem = null, proposals = emptyList(), browsing = true) }
             val now = ZonedDateTime.now(ZoneId.of("Europe/Rome"))
             // A time already past today is tomorrow's
             val leave = s.leaveAt?.let { t -> now.with(t).let { if (it.isBefore(now.minusMinutes(5))) it.plusDays(1) else it } } ?: now
