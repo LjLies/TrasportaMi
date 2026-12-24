@@ -136,7 +136,8 @@ the top of a stop's card, or **route** in a line's list of stops, finds the way 
   wrong, you can move it back or on, from there or from the notification.
 - They start only with **alert me along the way**, for the route on screen. The arrows go to the
   next or previous step, and the X stops them. If you don't set off, they stop 45 minutes after the
-  first departure. Swipe the card that offers them away and a small bell takes its place.
+  first departure. Swipe the card that offers them away and a small bell takes its place; a tap
+  on it brings the card back.
 - The last places searched for stay on the phone, and aren't in its backups. Swipe one away to
   remove it.
 

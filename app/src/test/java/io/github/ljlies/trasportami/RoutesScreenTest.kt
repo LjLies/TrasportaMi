@@ -134,14 +134,21 @@ class RoutesScreenTest {
         compose.waitForIdle()
         assertNull(shadowOf(app).nextStartedService)
 
-        // Swiped away, it leaves a bell that does the same
+        // Swiped away, it leaves a bell that brings it back
         val offer = compose.onNodeWithText("Alert me along the way")
         offer.assertIsDisplayed()
-        compose.onNodeWithText("On buses and trams", substring = true).performTouchInput { swipeRight() }
-        compose.waitForIdle()
-        offer.assertDoesNotExist()
-        assertFalse(Settings(app).routeAlertsCard)
-        compose.onNodeWithContentDescription("Alert me along the way").performClick()
+        repeat(2) {
+            compose.onNodeWithText("On buses and trams", substring = true).performTouchInput { swipeRight() }
+            compose.waitForIdle()
+            offer.assertDoesNotExist()
+            assertFalse(Settings(app).routeAlertsCard)
+            compose.onNodeWithContentDescription("Alerts along the way").performClick()
+            compose.waitForIdle()
+            offer.assertIsDisplayed()
+            assertTrue(Settings(app).routeAlertsCard)
+        }
+        assertNull(shadowOf(app).nextStartedService)
+        offer.performClick()
         assertEquals(TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
     }
 

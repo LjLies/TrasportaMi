@@ -621,6 +621,10 @@ class ScreenshotTest {
     fun routesOtherFollowed() = followedAt("routes-followed-other-it", 1, moved = true)
 
     @Test
+    @Config(qualifiers = "it-w320dp-h1100dp-xhdpi")
+    fun routesOtherFollowedNarrow() = followedAt("routes-followed-other-narrow-it", 1, moved = true)
+
+    @Test
     @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
     fun routesFollowedAlone() = followedAt("routes-followed-alone-it", 1, alone = true)
 

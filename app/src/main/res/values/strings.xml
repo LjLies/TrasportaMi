@@ -435,11 +435,12 @@
     <string name="routes_forget">Remove from recent places</string>
     <string name="routes_recent_note">Recent places, kept only on this phone. Swipe one away to remove it.</string>
     <string name="trip_explained">On buses and trams, you\'ll get a notification at every change. See where you are below.</string>
-    <string name="trip_other">You\'re already following a route. Which one do you want?</string>
+    <string name="trip_other">You\'re already following a route.\nWhich one do you want?</string>
     <string name="trip_this">This one</string>
     <string name="trip_that">The other one</string>
     <string name="trip_step">Step %1$d of %2$d</string>
     <string name="trip_stop">Stop</string>
+    <string name="trip_alerts">Alerts along the way</string>
     <string name="trip_stopped">Alerts stopped</string>
     <string name="trip_previous">Previous step</string>
     <string name="trip_back">Back</string>

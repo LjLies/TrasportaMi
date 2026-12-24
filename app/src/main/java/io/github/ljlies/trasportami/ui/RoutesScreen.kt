@@ -5,6 +5,9 @@ package io.github.ljlies.trasportami.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,11 +90,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -139,8 +147,8 @@ class RouteAlerts(
     val starting: Route? = null,
     /** The stop asked to be told to get off at, without a route. */
     val alighting: Ride? = null,
-    /** The card has been swiped away, for good. */
-    val onForgetCard: () -> Unit = {},
+    /** The card is swiped away, or brought back with the bell. */
+    val onCard: (Boolean) -> Unit = {},
     val onFollow: (Proposal) -> Unit = {},
     /** Stops [following], or takes away the alert for [alighting]. */
     val onStop: () -> Unit = {},
@@ -188,9 +196,9 @@ fun RoutesScreen(vm: RoutesViewModel, onBack: () -> Unit) {
         state, onBack, vm::choose, vm::query, vm::pick, vm::swap, vm::leaveAt, vm::search, vm::forget,
         RouteAlerts(
             card, settings.hurrySound, following, starting, alighting,
-            onForgetCard = {
-                card = false
-                settings.routeAlertsCard = false
+            onCard = {
+                card = it
+                settings.routeAlertsCard = it
             },
             onFollow = ::follow,
             onStop = ::stop,
@@ -224,6 +232,8 @@ fun RoutesContent(
     // The top scrolls away with the cards and comes back at the first scroll up, wherever they are
     val top = TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = { state.choosing == null })
     LaunchedEffect(state.choosing, state.searches, state.searching) { top.state.heightOffset = 0f }
+    // Where the bell was seen behind the card, to come from there
+    var bellFrom by remember { mutableStateOf<Offset?>(null) }
     val strip = if (state.choosing == null || followed != null) stripFor(state, alerts, pages) else null
     Scaffold(Modifier.nestedScroll(top.nestedScrollConnection), snackbarHost = { SnackbarHost(alerts.messages) }, topBar = {
         ScrollingAway(top.state) {
@@ -238,12 +248,10 @@ fun RoutesContent(
             if (state.choosing == null && followed == null) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 LeaveAt(state.leaveAt, onLeaveAt)
                 Spacer(Modifier.weight(1f))
-                if (strip == AlertStrip.BELL) pages.current?.let { p ->
-                    IconButton({ alerts.onFollow(p) }) { Icon(Icons.Filled.NotificationsNone, stringResource(R.string.trip_start), tint = MaterialTheme.colorScheme.primary) }
-                }
+                if (strip == AlertStrip.BELL) Bell(bellFrom, onSeen = { bellFrom = null }) { alerts.onCard(true) }
                 IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, stringResource(R.string.routes_refresh)) }
             }
-            Box(Modifier.fillMaxWidth().animateContentSize()) { if (strip != null) AlertCard(strip, alerts, pages) }
+            Box(Modifier.fillMaxWidth().animateContentSize()) { if (strip != null) AlertCard(strip, alerts, pages) { bellFrom = it } }
         }
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -482,9 +490,47 @@ private fun stripFor(state: RoutesState, alerts: RouteAlerts, pages: Pages): Ale
     }
 }
 
+/** Brings the card back. It gets here [from] behind the card just swiped away, then swings to be noticed. */
+@Composable
+private fun Bell(from: Offset?, onSeen: () -> Unit, onClick: () -> Unit) {
+    val start = remember { from }
+    var at by remember { mutableStateOf<Offset?>(null) }
+    val way = remember { Animatable(if (start == null) 0f else 1f) }
+    val swing = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (start == null) return@LaunchedEffect
+        // Only the once, not each time it's on screen again
+        onSeen()
+        way.animateTo(0f, tween(450))
+        swing.animateTo(0f, keyframes {
+            durationMillis = 700
+            -22f at 100
+            20f at 220
+            -14f at 340
+            10f at 460
+            -5f at 580
+        })
+    }
+    // The whole button moves, as it clips what it holds
+    IconButton(onClick, Modifier.onGloballyPositioned { if (at == null) at = it.positionInRoot() }.graphicsLayer {
+        val a = at ?: return@graphicsLayer
+        if (start == null) return@graphicsLayer
+        translationX = (start.x - a.x) * way.value
+        translationY = (start.y - a.y) * way.value
+    }) {
+        Icon(
+            Icons.Filled.NotificationsNone, stringResource(R.string.trip_alerts), tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.graphicsLayer {
+                rotationZ = swing.value
+                transformOrigin = TransformOrigin(0.5f, 0.1f)
+            },
+        )
+    }
+}
+
 /** The alerts along the way, for the route on screen: explained and offered, or how far they've got, in one row. */
 @Composable
-private fun AlertCard(strip: AlertStrip, alerts: RouteAlerts, pages: Pages) {
+private fun AlertCard(strip: AlertStrip, alerts: RouteAlerts, pages: Pages, onBellAt: (Offset) -> Unit) {
     val scope = rememberCoroutineScope()
     val color = MaterialTheme.colorScheme.secondaryContainer
     val outside = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
@@ -501,9 +547,17 @@ private fun AlertCard(strip: AlertStrip, alerts: RouteAlerts, pages: Pages) {
         AlertStrip.OFFER -> {
             val label = stringResource(R.string.close)
             SwipeToDismissBox(
-                rememberSwipeToDismissBoxState(), backgroundContent = {},
-                modifier = outside.semantics { customActions = listOf(CustomAccessibilityAction(label) { alerts.onForgetCard(); true }) },
-                onDismiss = { alerts.onForgetCard() },
+                rememberSwipeToDismissBoxState(),
+                // What will be left of it, right below where it goes
+                backgroundContent = {
+                    Box(Modifier.fillMaxSize().padding(end = 48.dp), contentAlignment = Alignment.CenterEnd) {
+                        Box(Modifier.size(48.dp).onGloballyPositioned { onBellAt(it.positionInRoot()) }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.NotificationsNone, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                },
+                modifier = outside.semantics { customActions = listOf(CustomAccessibilityAction(label) { alerts.onCard(false); true }) },
+                onDismiss = { alerts.onCard(false) },
             ) {
                 Column(Modifier.fillMaxWidth().background(color, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Text(stringResource(R.string.trip_explained), style = small)
@@ -531,7 +585,7 @@ private fun AlertCard(strip: AlertStrip, alerts: RouteAlerts, pages: Pages) {
         }
         AlertStrip.OTHER -> row {
             val padding = PaddingValues(horizontal = 8.dp)
-            Text(stringResource(R.string.trip_other), Modifier.weight(1f), style = small)
+            Text(stringResource(R.string.trip_other), Modifier.weight(1f).padding(vertical = 6.dp), style = small)
             TextButton(::follow, contentPadding = padding) { Text(stringResource(R.string.trip_this)) }
             TextButton({
                 if (pages.followedPage >= 0) scope.launch { pages.pager.animateScrollToPage(pages.followedPage) } else alerts.onSeeFollowed()

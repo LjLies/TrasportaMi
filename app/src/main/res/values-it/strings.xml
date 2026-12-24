@@ -442,11 +442,12 @@
     <string name="routes_forget">Togli dai luoghi recenti</string>
     <string name="routes_recent_note">Luoghi recenti, tenuti solo su questo telefono. Scorri di lato per toglierne uno.</string>
     <string name="trip_explained">Sui mezzi di superficie riceverai una notifica al momento di ogni cambio. Qui sotto potrai vedere a che punto sei.</string>
-    <string name="trip_other">Stai già seguendo un percorso. Quale vuoi seguire?</string>
+    <string name="trip_other">Stai già seguendo un percorso.\nQuale vuoi seguire?</string>
     <string name="trip_this">Questo</string>
     <string name="trip_that">L\'altro</string>
     <string name="trip_step">Tappa %1$d di %2$d</string>
     <string name="trip_stop">Interrompi</string>
+    <string name="trip_alerts">Avvisi lungo il percorso</string>
     <string name="trip_stopped">Avvisi interrotti</string>
     <string name="trip_previous">Tappa precedente</string>
     <string name="trip_back">Indietro</string>
