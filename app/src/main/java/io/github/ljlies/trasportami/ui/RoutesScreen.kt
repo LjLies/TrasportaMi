@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
@@ -49,6 +50,8 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -61,9 +64,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -109,6 +115,7 @@ fun RoutesScreen(vm: RoutesViewModel, onBack: () -> Unit) {
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutesContent(
     state: RoutesState,
@@ -125,8 +132,12 @@ fun RoutesContent(
 ) {
     // Back from choosing a place: to the routes found before
     BackHandler(state.choosing != null && state.to != null) { onChoose(null) }
-    Scaffold(topBar = { BackTopBar(stringResource(R.string.routes), onBack) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+    // The top scrolls away with the cards and comes back at the first scroll up, wherever they are
+    val top = TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = { state.choosing == null })
+    LaunchedEffect(state.choosing, state.searches, state.searching) { top.state.heightOffset = 0f }
+    Scaffold(Modifier.nestedScroll(top.nestedScrollConnection), topBar = {
+        ScrollingAway(top.state) {
+            BackTopBar(stringResource(R.string.routes), onBack)
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     EndField(stringResource(R.string.routes_from), state.from, state.choosing == true, state.query, onQuery) { onChoose(true) }
@@ -134,13 +145,16 @@ fun RoutesContent(
                 }
                 IconButton(onClick = onSwap, enabled = state.to != null) { Icon(Icons.Filled.SwapVert, stringResource(R.string.routes_swap)) }
             }
+            if (state.choosing == null) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                LeaveAt(state.leaveAt, onLeaveAt)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, stringResource(R.string.routes_refresh)) }
+            }
+        }
+    }) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
             if (state.choosing != null) Suggestions(state, onPick, onForget)
             else {
-                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LeaveAt(state.leaveAt, onLeaveAt)
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, stringResource(R.string.routes_refresh)) }
-                }
                 if (state.searching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                 when (state.problem) {
                     Problem.NO_POSITION -> Hint(stringResource(R.string.routes_no_position))
@@ -149,6 +163,23 @@ fun RoutesContent(
                 }
             }
         }
+    }
+}
+
+/** The top of a screen, taller than an app bar, that [state] moves up and away like one. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScrollingAway(state: TopAppBarState, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.background(MaterialTheme.colorScheme.surface).statusBarsPadding().clipToBounds()) {
+        Column(
+            Modifier.layout { measurable, constraints ->
+                val all = measurable.measure(constraints)
+                state.heightOffsetLimit = -all.height.toFloat()
+                val shown = (all.height + state.heightOffset.roundToInt()).coerceIn(0, all.height)
+                layout(all.width, shown) { all.place(0, shown - all.height) }
+            },
+            content = content,
+        )
     }
 }
 
@@ -185,7 +216,7 @@ private fun Suggestions(state: RoutesState, onPick: (End) -> Unit, onForget: (En
         if (state.query.isBlank() && (if (state.choosing == true) state.to else state.from) != End.Here)
             item { PlaceRow(Icons.Filled.MyLocation, stringResource(R.string.routes_here)) { onPick(End.Here) } }
         if (state.query.isBlank()) items(state.suggestions, key = { "${it.name}/${it.lat}/${it.lon}" }) {
-            Forgettable({ onForget(it) }, Modifier.animateItem()) { PlaceRow(Icons.Filled.History, it.name) { onPick(it) } }
+            Forgettable({ onForget(it) }, Modifier.animateItem()) { PlaceRow(modeIcon(it.mode), it.name) { onPick(it) } }
         } else items(state.suggestions) { PlaceRow(modeIcon(it.mode), it.name) { onPick(it) } }
         if (state.query.isBlank() && state.suggestions.isNotEmpty()) item {
             Text(
