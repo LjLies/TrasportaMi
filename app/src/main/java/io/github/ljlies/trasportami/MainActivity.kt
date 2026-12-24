@@ -41,6 +41,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Whether to show My lines, from a news notification's action. */
     private val openLines = mutableStateOf(false)
+    /** Whether to show the route being followed, from its notification. */
+    private val openTrip = mutableStateOf(false)
     private val lines: io.github.ljlies.trasportami.ui.LinesViewModel by viewModels()
 
     private val routes: io.github.ljlies.trasportami.routes.RoutesViewModel by viewModels()
@@ -61,6 +63,7 @@ class MainActivity : AppCompatActivity() {
                     openNotice = openNotice.value, onNoticeClosed = { openNotice.value = null },
                     openBoard = openBoard.value, onBoardClosed = { openBoard.value = false },
                     openTrenord = openTrenord.value, onTrenordClosed = { openTrenord.value = false },
+                    openTrip = openTrip.value, onTripOpened = { openTrip.value = false },
                     openLines = openLines.value, onLinesOpened = { openLines.value = false }, lines = lines, routes = routes,
                 )
             }
@@ -94,6 +97,10 @@ class MainActivity : AppCompatActivity() {
             openLine.value = LineToOpen(line, stop(EXTRA_NEXT_STOP), stop(EXTRA_LAST_STOP))
             intent.removeExtra(EXTRA_LINE)
         }
+        if (intent?.getBooleanExtra(EXTRA_TRIP, false) == true) {
+            openTrip.value = true
+            intent.removeExtra(EXTRA_TRIP)
+        }
         val id = intent?.getLongExtra(EXTRA_STOP, -1) ?: -1
         if (id >= 0) {
             openStop.value = id
@@ -108,6 +115,7 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_BOARD = "board"
         const val EXTRA_TRENORD = "trenord"
         const val EXTRA_LINES = "lines"
+        const val EXTRA_TRIP = "trip"
 
         /** A bus or tram line to choose a stop of; the next stop and the direction's last, if known. */
         const val EXTRA_LINE = "line"

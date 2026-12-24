@@ -75,6 +75,8 @@ fun AppRoot(
     onBoardClosed: () -> Unit = {},
     openTrenord: Boolean = false,
     onTrenordClosed: () -> Unit = {},
+    openTrip: Boolean = false,
+    onTripOpened: () -> Unit = {},
     openLines: Boolean = false,
     onLinesOpened: () -> Unit = {},
     lines: LinesViewModel? = null,
@@ -92,9 +94,9 @@ fun AppRoot(
     val kept = rememberSaveableStateHolder()
     // Routes are asked for from several places, and back leads to the one they were asked from
     var routesFrom by rememberSaveable { mutableStateOf(Screen.MAIN) }
-    fun showRoutes(stop: Long?) {
-        if (stop != null) routes?.goTo(stop)
-        routesFrom = screen
+    fun showRoutes(stop: Long?, line: String? = null) {
+        if (stop != null) routes?.goTo(stop, line) else routes?.showFollowed()
+        if (screen != Screen.ROUTES) routesFrom = screen
         screen = Screen.ROUTES
     }
     val parent = if (screen == Screen.ROUTES) routesFrom else screen.parent
@@ -130,6 +132,13 @@ fun AppRoot(
         if (openLine != null) {
             showLine(LineRequest(openLine.line, openLine.next, openLine.last, aboard = true))
             onLineOpened()
+        }
+    }
+    // The route being followed
+    LaunchedEffect(openTrip) {
+        if (openTrip) {
+            showRoutes(null)
+            onTripOpened()
         }
     }
     fun back() {

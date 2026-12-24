@@ -432,10 +432,39 @@
     </plurals>
     <string name="route_open">Route</string>
     <string name="route_here">Route to here</string>
-    <string name="ride_dialog_title">Getting off at %1$s</string>
-    <string name="ride_dialog_body">A sound tells you when line %1$s has passed the stop before, also with the screen off. Until then, a notification shows the stops left.</string>
-    <string name="ride_dialog_route">Not on your way yet? See how to get there.</string>
-    <string name="ride_dialog_ok">Alert me</string>
     <string name="routes_forget">Remove from recent places</string>
     <string name="routes_recent_note">Recent places, kept only on this phone. Swipe one away to remove it.</string>
+    <string name="trip_alerts">Alerts along the way</string>
+    <string name="trip_explained">On buses and trams, you\'ll get a notification at every change. See where you are below.</string>
+    <string name="trip_when">They start when you leave the app with this route open.</string>
+    <string name="settings_trip_desc">They start when you leave the app with a route open</string>
+    <string name="trip_only_now">Alerts are only for routes leaving now.</string>
+    <string name="trip_other">You\'re already following a route to %1$s.</string>
+    <string name="trip_switch">Follow this one</string>
+    <string name="trip_this">Follow this route</string>
+    <string name="trip_see">See it</string>
+    <string name="trip_arrival">There at ≈ %1$s</string>
+    <string name="trip_step">Alerts on · step %1$d of %2$d</string>
+    <string name="trip_stop">Stop</string>
+    <string name="trip_next">Next step</string>
+    <string name="trip_leaves">Leaves at ≈ %1$s</string>
+    <string name="trip_board_too">Alert me for getting on too</string>
+    <string name="note_board">A sound will tell you if you\'re about to miss it.</string>
+    <string name="note_alight">A sound will tell you when to get off.</string>
+    <string name="note_metro_board">Average waits only: no warning if you\'re about to miss it.</string>
+    <string name="note_metro_alight">The app can\'t tell where you are on the metro: the notification will only say how many stops to count, without a sound.</string>
+    <string name="note_train_alight">The app can\'t always tell where you are on a train: the notification will only say how many stops to count, without a sound.</string>
+    <string name="alight_card_title">Getting off the %1$s</string>
+    <string name="alight_card_body">You\'ll hear a sound when you need to get off at %1$s, even with the screen off. If you\'re already on the %2$s, that\'s all you need.</string>
+    <string name="alight_card_off">Turn the alert off</string>
+    <string name="ride_started">You\'ll hear a sound when you need to get off at %1$s</string>
+    <plurals name="trip_count">
+        <item quantity="one">Next stop: get off at %2$s</item>
+        <item quantity="other">%1$d stops, then get off at %2$s</item>
+    </plurals>
+    <plurals name="trip_left">
+        <item quantity="one">%1$d stop left</item>
+        <item quantity="other">%1$d stops left</item>
+    </plurals>
+    <string name="note_rail_again">No sound here either: count the stops.</string>
 </resources>

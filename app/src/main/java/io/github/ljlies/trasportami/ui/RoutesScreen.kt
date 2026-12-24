@@ -3,8 +3,12 @@
 
 package io.github.ljlies.trasportami.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +39,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapVert
@@ -47,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -55,6 +63,7 @@ import androidx.compose.material3.TopAppBarState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -70,48 +80,115 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ljlies.trasportami.R
+import io.github.ljlies.trasportami.Settings
 import io.github.ljlies.trasportami.nearby.Ride
-import io.github.ljlies.trasportami.nearby.Tracked
+import io.github.ljlies.trasportami.nearby.TrackingService
+import io.github.ljlies.trasportami.nearby.Trip
+import io.github.ljlies.trasportami.nearby.TripState
+import io.github.ljlies.trasportami.nearby.byMetro
+import io.github.ljlies.trasportami.nearby.onSurface
 import io.github.ljlies.trasportami.routes.End
 import io.github.ljlies.trasportami.routes.Leg
 import io.github.ljlies.trasportami.routes.Problem
 import io.github.ljlies.trasportami.routes.Proposal
 import io.github.ljlies.trasportami.routes.RoutesState
 import io.github.ljlies.trasportami.routes.RoutesViewModel
-import io.github.ljlies.trasportami.transit.Mode
 import io.github.ljlies.trasportami.transit.Stop
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
+
+/** Following a route: what's on, and what can be done about it. */
+class RouteAlerts(
+    /** Routes are followed without asking for each. */
+    val on: Boolean = false,
+    /** What it does is still to be explained. */
+    val explain: Boolean = true,
+    /** Rings when a departure could be missed. */
+    val hurry: Boolean = true,
+    val following: TripState? = null,
+    /** The stop asked to be told to get off at, without a route. */
+    val alighting: Ride? = null,
+    val onSwitch: (Boolean, Proposal) -> Unit = { _, _ -> },
+    val onFollow: (Proposal) -> Unit = {},
+    val onStop: () -> Unit = {},
+    val onNext: () -> Unit = {},
+    val onSeeFollowed: () -> Unit = {},
+    /** The route on screen has changed. */
+    val onShown: (Proposal?) -> Unit = {},
+)
 
 /** Ways to get to a stop or station: one card for each stop where something is to be done. */
 @Composable
 fun RoutesScreen(vm: RoutesViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsState()
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val settings = remember { Settings(context) }
+    val here = stringResource(R.string.routes_here)
     val rides = rememberRideActions()
+    val following by TrackingService.following.collectAsStateWithLifecycle()
+    val alighting by TrackingService.alighting.collectAsStateWithLifecycle()
+    var on by remember { mutableStateOf(settings.routeAlerts) }
+    val explain = remember(state.searches) { settings.routeAlertsSeen < EXPLAINED_TIMES }
+    LaunchedEffect(state.searches, state.proposals.isNotEmpty()) {
+        if (state.proposals.isNotEmpty() && explain) settings.routeAlertsSeen++
+    }
+    fun trip(p: Proposal, auto: Boolean = false) = Trip(p.route, (state.to as? End.At)?.name ?: here, state.base, auto)
+    fun follow(p: Proposal) {
+        if (rides.trip(trip(p))) vm.showFollowed()
+    }
+    var shown by remember { mutableStateOf<Proposal?>(null) }
+    // Leaving the app with a route on screen is taken as setting off on it
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        val p = shown ?: return@LifecycleEventEffect
+        val setting = on && !state.declined && state.choosing == null && state.from == End.Here && state.leaveAt == null &&
+            p.route.rides.isNotEmpty() && Duration.between(state.base, Instant.now()).toMinutes() < 15
+        if (!setting || TrackingService.active.value || activity?.isChangingConfigurations == true) return@LifecycleEventEffect
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return@LifecycleEventEffect
+        try {
+            TrackingService.start(context, trip(p, auto = true))
+            vm.showFollowed()
+        } catch (e: IllegalStateException) {
+            // Too late for the system to let it start: as if it hadn't been on
+        }
+    }
     RoutesContent(
         state, onBack, vm::choose, vm::query, vm::pick, vm::swap, vm::leaveAt, vm::search, vm::forget,
-        onBoard = { p, ride ->
-            val before = p.route.legs.takeWhile { it !== ride }.sumOf { it.seconds }
-            val (line, headsign) = ride.lines[0]
-            rides.follow(Tracked(
-                stopName = ride.board.name, stopCode = ride.board.code, isTrain = line.mode == Mode.TRAIN,
-                lat = ride.board.lat, lon = ride.board.lon, line = line.short, headsign = headsign,
-                departure = Instant.now().plusSeconds((before + ride.waitSeconds).toLong()), train = ride.train?.number,
-                estimated = !p.live && ride.train == null, stopId = ride.board.id,
-            ))
-        },
-        onAlight = { rides.alight(Ride(it.alight.id, it.alight.name, it.lines[0].first.short)) },
+        RouteAlerts(
+            on, explain, settings.hurrySound, following, alighting,
+            onSwitch = { now, p ->
+                on = now
+                settings.routeAlerts = now
+                if (now) follow(p)
+            },
+            onFollow = ::follow,
+            onStop = {
+                vm.decline()
+                TrackingService.stop(context)
+            },
+            onNext = { TrackingService.nextIntent(context).send() },
+            onSeeFollowed = vm::showFollowed,
+            onShown = { shown = it },
+        ),
     )
 }
 
@@ -127,9 +204,10 @@ fun RoutesContent(
     onLeaveAt: (LocalTime?) -> Unit = {},
     onRefresh: () -> Unit = {},
     onForget: (End.At) -> Unit = {},
-    onBoard: (Proposal, Leg.Ride) -> Unit = { _, _ -> },
-    onAlight: (Leg.Ride) -> Unit = {},
+    alerts: RouteAlerts = RouteAlerts(),
 ) {
+    // The route being followed, unless others are being looked at
+    val followed = alerts.following?.takeIf { !state.browsing && !state.searching }
     // Back from choosing a place: to the routes found before
     BackHandler(state.choosing != null && state.to != null) { onChoose(null) }
     // The top scrolls away with the cards and comes back at the first scroll up, wherever they are
@@ -141,11 +219,11 @@ fun RoutesContent(
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     EndField(stringResource(R.string.routes_from), state.from, state.choosing == true, state.query, onQuery) { onChoose(true) }
-                    EndField(stringResource(R.string.routes_to), state.to, state.choosing == false, state.query, onQuery) { onChoose(false) }
+                    EndField(stringResource(R.string.routes_to), followed?.takeIf { state.to == null }?.let { End.At(it.trip.to, 0.0, 0.0, 0) } ?: state.to, state.choosing == false, state.query, onQuery) { onChoose(false) }
                 }
                 IconButton(onClick = onSwap, enabled = state.to != null) { Icon(Icons.Filled.SwapVert, stringResource(R.string.routes_swap)) }
             }
-            if (state.choosing == null) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state.choosing == null && followed == null) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 LeaveAt(state.leaveAt, onLeaveAt)
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, stringResource(R.string.routes_refresh)) }
@@ -153,13 +231,14 @@ fun RoutesContent(
         }
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            if (state.choosing != null) Suggestions(state, onPick, onForget)
+            if (followed != null) Followed(followed, alerts)
+            else if (state.choosing != null) Suggestions(state, onPick, onForget)
             else {
                 if (state.searching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                 when (state.problem) {
                     Problem.NO_POSITION -> Hint(stringResource(R.string.routes_no_position))
                     Problem.NONE_FOUND -> Hint(stringResource(R.string.routes_none))
-                    null -> if (state.proposals.isNotEmpty()) Proposals(state, onBoard, onAlight)
+                    null -> if (state.proposals.isNotEmpty()) Proposals(state, alerts)
                 }
             }
         }
@@ -283,9 +362,13 @@ private fun clock(second: Int): String = Math.floorMod(second, 86_400).let { "%0
 private fun minutes(seconds: Int): Int = (seconds / 60.0).roundToInt().coerceAtLeast(1)
 
 @Composable
-private fun Proposals(state: RoutesState, onBoard: (Proposal, Leg.Ride) -> Unit, onAlight: (Leg.Ride) -> Unit) {
+private fun Proposals(state: RoutesState, alerts: RouteAlerts) {
     val pager = rememberPagerState { state.proposals.size }
     LaunchedEffect(state.searches) { pager.scrollToPage(0) }
+    val current = state.proposals.getOrNull(pager.currentPage)
+    LaunchedEffect(current) { alerts.onShown(current) }
+    DisposableEffect(Unit) { onDispose { alerts.onShown(null) } }
+    val to = (state.to as? End.At)?.name ?: stringResource(R.string.routes_here)
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
         if (state.proposals.size > 1) repeat(state.proposals.size) {
             Box(Modifier.size(8.dp).background(if (it == pager.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape))
@@ -299,7 +382,14 @@ private fun Proposals(state: RoutesState, onBoard: (Proposal, Leg.Ride) -> Unit,
         state.proposals.getOrNull(page)?.let { p ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 Summary(p)
-                Steps(p, state, onBoard, onAlight)
+                val alighting = alerts.alighting?.takeIf { it.stopName == to }
+                if (p.route.rides.isNotEmpty()) AlertCard(p, state, alerts, alighting)
+                // What each stop will do: while it's news, or wanted
+                val notes = state.leaveAt == null && (alerts.on || alerts.explain)
+                Steps(
+                    p, to, if (notes) Notes.ALL else if (alighting != null) Notes.LAST else Notes.NONE, alerts.hurry,
+                    onBoard = if (alighting != null && p.route.endsWith(alighting.line, alighting.stopName)) ({ alerts.onFollow(p) }) else null,
+                )
             }
         }
     }
@@ -328,38 +418,123 @@ private fun Summary(p: Proposal) {
     }
 }
 
-/** The stops where something is to be done, with what's between them. */
+/** Whether the routes on screen are followed, or could be. */
 @Composable
-private fun Steps(p: Proposal, state: RoutesState, onBoard: (Proposal, Leg.Ride) -> Unit, onAlight: (Leg.Ride) -> Unit) {
+private fun AlertCard(p: Proposal, state: RoutesState, alerts: RouteAlerts, alighting: Ride?) {
+    val small = MaterialTheme.typography.bodySmall
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val following = alerts.following
+        when {
+            following != null -> {
+                Text(stringResource(R.string.trip_other, following.trip.to), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
+                FlowRow {
+                    if (state.leaveAt == null) NotifyButton(stringResource(R.string.trip_switch), main = false) { alerts.onFollow(p) }
+                    OpenButton(stringResource(R.string.trip_see), alerts.onSeeFollowed)
+                }
+            }
+            alighting != null -> {
+                Text(stringResource(R.string.alight_card_title, alighting.line), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.alight_card_body, alighting.stopName, alighting.line), style = small)
+                FlowRow {
+                    if (!p.route.endsWith(alighting.line, alighting.stopName)) NotifyButton(stringResource(R.string.trip_this), main = false) { alerts.onFollow(p) }
+                    TextButton(alerts.onStop) { Text(stringResource(R.string.alight_card_off)) }
+                }
+            }
+            state.leaveAt != null -> Text(stringResource(R.string.trip_only_now), Modifier.padding(vertical = 4.dp), style = small)
+            else -> {
+                Row(
+                    Modifier.fillMaxWidth().toggleable(alerts.on, role = Role.Switch) { alerts.onSwitch(it, p) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.trip_alerts), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Switch(alerts.on, null, Modifier.padding(vertical = 4.dp))
+                }
+                if (alerts.explain) Text(stringResource(R.string.trip_explained), style = small)
+                if (alerts.on) {
+                    val waits = state.from == End.Here && !state.declined
+                    if (waits) Text(stringResource(R.string.trip_when), Modifier.padding(bottom = 4.dp), style = small)
+                    // Not by itself: from elsewhere, or after having been stopped
+                    else NotifyButton(stringResource(R.string.trip_this), main = false) { alerts.onFollow(p) }
+                }
+            }
+        }
+    }
+}
+
+/** The route being followed: where one is, and what comes next. */
+@Composable
+private fun Followed(f: TripState, alerts: RouteAlerts) {
+    val planned = f.trip.base.plusSeconds(f.trip.route.seconds.toLong())
+    val late = Duration.between(planned, f.arrival).seconds.toInt()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+            Text(
+                stringResource(R.string.trip_arrival, clock(f.trip.route.arrival + late)),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                stringResource(R.string.trip_step, f.step + 1, f.trip.steps),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        FlowRow {
+            TextButton(alerts.onStop) { Text(stringResource(R.string.trip_stop)) }
+            TextButton(alerts.onNext) { Text(stringResource(R.string.trip_next)) }
+        }
+        Steps(Proposal(f.trip.route), f.trip.to, Notes.ALL, alerts.hurry, now = f, late = late)
+    }
+}
+
+private enum class Notes { NONE, LAST, ALL }
+
+/** The stops where something is to be done, with what's between them; [now] is how far one has got, [late] by how many seconds. */
+@Composable
+private fun Steps(p: Proposal, to: String, notes: Notes, hurry: Boolean, onBoard: (() -> Unit)? = null, now: TripState? = null, late: Int = 0) {
     val legs = p.route.legs
-    var t = p.route.start
+    val rides = p.route.rides
+    var t = p.route.start + late
     var arrived: Leg.Ride? = null
+    @Composable
+    fun stop(stop: Stop, off: Leg.Ride?, on: Leg.Ride?, live: Boolean = false, end: Boolean = false) {
+        val steps = listOfNotNull(off?.let { rides.indexOf(it) * 2 + 1 }, on?.let { rides.indexOf(it) * 2 })
+        val last = off != null && off === rides.last()
+        StopStep(
+            stop, t, off, on, live, end,
+            notes = (notes == Notes.ALL || notes == Notes.LAST && last) && (now == null || steps.max() >= now.step), hurry = hurry,
+            again = rides.take(off?.let { rides.indexOf(it) } ?: 0).any { !it.onSurface },
+            onBoard = onBoard?.takeIf { on != null && on === rides.first() },
+            now = now?.takeIf { it.step in steps }, past = now != null && steps.max() < now.step,
+        )
+    }
     for ((i, leg) in legs.withIndex()) {
         when (leg) {
             is Leg.Walk -> {
                 // Got off, and going on to another stop on foot
-                arrived?.let { StopStep(it.alight, t, off = it, onAlight = onAlight) }
+                arrived?.let { stop(it.alight, it, null) }
                 arrived = null
-                Between(Icons.AutoMirrored.Filled.DirectionsWalk, 
+                Between(
+                    Icons.AutoMirrored.Filled.DirectionsWalk,
                     // Like the time, longer than the straight line
                     stringResource(R.string.routes_walk, minutes(leg.seconds), distanceText(leg.metres * 1.3)),
                 )
             }
             is Leg.Ride -> {
-                val first = legs.take(i).none { it is Leg.Ride }
-                StopStep(leg.board, t, off = arrived, on = leg, live = first && p.live, onAlight = onAlight, onBoard = if (first && state.leaveAt == null) ({ onBoard(p, leg) }) else null)
+                stop(leg.board, arrived, leg, live = p.live && legs.take(i).none { it is Leg.Ride })
                 Through(leg)
                 arrived = leg
             }
         }
         t += leg.seconds
     }
-    val name = (state.to as? End.At)?.name ?: stringResource(R.string.routes_here)
     val last = arrived
-    if (last != null && last.alight.name == name) StopStep(last.alight, t, off = last, end = true, onAlight = onAlight)
+    if (last != null && last.alight.name == to) stop(last.alight, last, null, end = true)
     else {
-        last?.let { StopStep(it.alight, t, off = it, onAlight = onAlight) }
-        SoftCard(container = MaterialTheme.colorScheme.primaryContainer) { StopTitle(Icons.Filled.Flag, name, t) }
+        last?.let { stop(it.alight, it, null) }
+        SoftCard(container = MaterialTheme.colorScheme.primaryContainer) { StopTitle(Icons.Filled.Flag, to, t) }
     }
 }
 
@@ -378,10 +553,24 @@ private fun StopTitle(icon: ImageVector, name: String, time: Int) {
 @Composable
 private fun StopStep(
     stop: Stop, time: Int, off: Leg.Ride? = null, on: Leg.Ride? = null, live: Boolean = false, end: Boolean = false,
-    onAlight: (Leg.Ride) -> Unit, onBoard: (() -> Unit)? = null,
+    notes: Boolean = false, hurry: Boolean = true, again: Boolean = false, onBoard: (() -> Unit)? = null, now: TripState? = null, past: Boolean = false,
 ) {
-    SoftCard(container = if (end) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
+    SoftCard(
+        Modifier.alpha(if (past) 0.5f else 1f)
+            .then(if (now != null) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large) else Modifier),
+        container = if (end) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         StopTitle(if (end) Icons.Filled.Flag else modeIcon(stop.mode), stop.name, time)
+        val strong = MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.primary)
+        // Getting off comes first, where it's also where one gets on again
+        if (now != null && now.step % 2 == 1) now.stopsLeft?.let { Text(pluralStringResource(R.plurals.trip_left, it, it), style = strong) }
+        if (notes && off != null) when {
+            off.onSurface -> Note(true, stringResource(R.string.note_alight))
+            // Explained at the first one
+            again -> Note(false, stringResource(R.string.note_rail_again))
+            off.byMetro -> Note(false, stringResource(R.string.note_metro_alight))
+            else -> Note(false, stringResource(R.string.note_train_alight))
+        }
         if (on != null) {
             for ((line, headsign) in on.lines.take(MAX_LINES)) Row(verticalAlignment = Alignment.CenterVertically) {
                 LineBadge(line)
@@ -401,14 +590,32 @@ private fun StopStep(
                 color = if (live) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // Metro and train rides can't be followed: only their departures
-        val alight = off?.takeIf { it.lines[0].first.mode == Mode.BUS || it.lines[0].first.mode == Mode.TRAM }
-        if (alight != null || onBoard != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onBoard != null) NotifyButton(stringResource(R.string.track_start), onClick = onBoard)
-            if (alight != null) NotifyButton(stringResource(R.string.ride_start), main = false) { onAlight(alight) }
+        if (now != null && now.step % 2 == 0) now.departure?.let {
+            Text(stringResource(R.string.trip_leaves, HOUR.format(it.atZone(ZoneId.of("Europe/Rome")))), style = strong)
         }
+        if (notes && on != null) {
+            if (on.byMetro) Note(false, stringResource(R.string.note_metro_board))
+            else if (hurry) Note(true, stringResource(R.string.note_board))
+        }
+        if (onBoard != null) NotifyButton(stringResource(R.string.trip_board_too), onClick = onBoard)
     }
 }
+
+/** What to expect at a stop: a bell where there will be a sound, a crossed one where there won't. */
+@Composable
+private fun Note(sound: Boolean, text: String) {
+    val color = if (sound) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (sound) Icons.Filled.NotificationsActive else Icons.Filled.NotificationsOff, null, Modifier.size(18.dp), tint = color)
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
+    }
+}
+
+private val HOUR = DateTimeFormatter.ofPattern("HH:mm")
+
+/** The first few searches explain what following a route does. */
+private const val EXPLAINED_TIMES = 3
 
 @Composable
 private fun Between(icon: ImageVector, text: String) {

@@ -50,15 +50,15 @@ object Locations {
     }
 
     @SuppressLint("MissingPermission")
-    fun updates(context: Context, intervalMs: Long = 3_000, minMetres: Float = 5f): Flow<Location> = callbackFlow {
+    fun updates(context: Context, intervalMs: Long = 3_000, minMetres: Float = 5f, gps: Boolean = true): Flow<Location> = callbackFlow {
         val lm = context.getSystemService(LocationManager::class.java)
         var best: Location? = null
         // Not the platform's LocationListener: before Android 11 its other methods have no default
         // body, so a lambda would crash when the system reports a provider switched off or on
         val listener = LocationListenerCompat { loc -> if (better(loc, best)) { best = loc; trySend(loc) } }
         val providers = buildList {
-            if (Build.VERSION.SDK_INT >= 31 && lm.allProviders.contains(LocationManager.FUSED_PROVIDER)) add(LocationManager.FUSED_PROVIDER)
-            add(LocationManager.GPS_PROVIDER)
+            if (gps && Build.VERSION.SDK_INT >= 31 && lm.allProviders.contains(LocationManager.FUSED_PROVIDER)) add(LocationManager.FUSED_PROVIDER)
+            if (gps) add(LocationManager.GPS_PROVIDER)
             add(LocationManager.NETWORK_PROVIDER)
         }.filter { lm.allProviders.contains(it) }
         for (p in providers) {

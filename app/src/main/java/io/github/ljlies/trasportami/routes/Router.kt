@@ -103,6 +103,10 @@ class Route(val start: Int, val legs: List<Leg>) {
     val metres: Double = legs.sumOf { (it as? Leg.Walk)?.metres ?: 0.0 }
     val arrival: Int get() = start + seconds
 
+    /** Whether it ends by getting off [line] at the stop named [stop]. */
+    fun endsWith(line: String, stop: String): Boolean =
+        rides.lastOrNull()?.let { r -> r.alight.name == stop && r.lines.any { it.first.short.equals(line, ignoreCase = true) } } == true
+
     /** What makes it another way: the lines taken, and for trains, of which several often do, the stations. */
     internal val key: List<String> = rides.map { r -> if (r.train != null) "${r.board.name}>${r.alight.name}" else r.lines[0].first.short }
 

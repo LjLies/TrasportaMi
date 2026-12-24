@@ -3,6 +3,10 @@
 
 package io.github.ljlies.trasportami
 
+import android.Manifest
+import android.location.Location
+import android.location.LocationManager
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,22 +26,31 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.Lifecycle
+import io.github.ljlies.trasportami.nearby.TrackingService
 import io.github.ljlies.trasportami.routes.End
 import io.github.ljlies.trasportami.routes.Leg
 import io.github.ljlies.trasportami.routes.Proposal
 import io.github.ljlies.trasportami.routes.Route
 import io.github.ljlies.trasportami.routes.RoutesState
+import io.github.ljlies.trasportami.routes.RoutesViewModel
 import io.github.ljlies.trasportami.transit.Line
 import io.github.ljlies.trasportami.transit.Mode
 import io.github.ljlies.trasportami.transit.Source
 import io.github.ljlies.trasportami.transit.Stop
+import io.github.ljlies.trasportami.transit.TransitDb
 import io.github.ljlies.trasportami.ui.RoutesContent
+import io.github.ljlies.trasportami.ui.RoutesScreen
 import io.github.ljlies.trasportami.ui.TrasportaMiTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -89,5 +103,46 @@ class RoutesScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("Routes").assertIsDisplayed()
         compose.onNodeWithText("Stop 0").assertIsNotDisplayed()
+    }
+
+    /** With the switch on, leaving the app with a route on screen follows it; off, or once stopped, it doesn't. */
+    @Test
+    fun leavingTheAppFollowsTheRoute() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+        Settings(app).apply { liveTimes = false; routeAlerts = false }
+        val db = TransitDb.get(app)
+        // Between two places with a metro line that runs all day, and a bus all night
+        val from = db.search("Duomo", 45.4642, 9.19, 1).first()
+        val to = db.search("Loreto", 45.4642, 9.19, 1).first()
+        shadowOf(app.getSystemService(LocationManager::class.java)).setLastKnownLocation(LocationManager.GPS_PROVIDER, Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = from.lat; longitude = from.lon; accuracy = 10f; time = System.currentTimeMillis()
+        })
+        val vm = RoutesViewModel(app)
+        compose.setContent { TrasportaMiTheme { RoutesScreen(vm) {} } }
+        fun search() {
+            val before = vm.state.value.searches
+            vm.goTo(to.id)
+            compose.waitUntil(30_000) { shadowOf(Looper.getMainLooper()).idle(); vm.state.value.searches > before && vm.state.value.proposals.isNotEmpty() }
+            compose.waitForIdle()
+        }
+        fun leave(): Boolean {
+            while (shadowOf(app).nextStartedService != null) Unit
+            compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+            val started = shadowOf(app).nextStartedService?.component?.className == TrackingService::class.java.name
+            compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.waitForIdle()
+            return started
+        }
+        search()
+        assertFalse(leave())
+        compose.onAllNodes(isToggleable())[0].performClick()
+        assertEquals("asked for now, it starts now", TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
+        assertTrue(Settings(app).routeAlerts)
+        search()
+        assertTrue(leave())
+        vm.decline()
+        compose.waitForIdle()
+        assertFalse(leave())
     }
 }

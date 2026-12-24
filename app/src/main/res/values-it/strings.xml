@@ -439,10 +439,41 @@
     </plurals>
     <string name="route_open">Percorso</string>
     <string name="route_here">Percorso fin qui</string>
-    <string name="ride_dialog_title">Scendere a %1$s</string>
-    <string name="ride_dialog_body">Un suono ti avvisa quando la linea %1$s ha passato la fermata prima, anche a schermo spento. Fino ad allora, una notifica dice quante fermate mancano.</string>
-    <string name="ride_dialog_route">Non sei ancora in viaggio? Guarda come arrivarci.</string>
-    <string name="ride_dialog_ok">Avvisami</string>
     <string name="routes_forget">Togli dai luoghi recenti</string>
     <string name="routes_recent_note">Luoghi recenti, tenuti solo su questo telefono. Scorri di lato per toglierne uno.</string>
+    <string name="trip_alerts">Avvisi lungo il percorso</string>
+    <string name="trip_explained">Sui mezzi di superficie riceverai una notifica al momento di ogni cambio. Qui sotto potrai vedere a che punto sei.</string>
+    <string name="trip_when">Partono quando esci dall\'app con questo percorso aperto.</string>
+    <string name="settings_trip_desc">Partono quando esci dall\'app con un percorso aperto</string>
+    <string name="trip_only_now">Gli avvisi ci sono solo per i percorsi che partono adesso.</string>
+    <string name="trip_other">Stai già seguendo un percorso per %1$s.</string>
+    <string name="trip_switch">Segui questo</string>
+    <string name="trip_this">Segui questo percorso</string>
+    <string name="trip_see">Vedi</string>
+    <string name="trip_arrival">Arrivo ≈ %1$s</string>
+    <string name="trip_step">Avvisi attivi · tappa %1$d di %2$d</string>
+    <string name="trip_stop">Interrompi</string>
+    <string name="trip_next">Prossima tappa</string>
+    <string name="trip_leaves">Parte verso le %1$s</string>
+    <string name="trip_board_too">Avvisami anche per salire</string>
+    <string name="note_board">Un suono ti avviserà se rischi di perderlo.</string>
+    <string name="note_alight">Un suono ti avviserà quando devi scendere.</string>
+    <string name="note_metro_board">Solo attese medie: nessun avviso se stai per perderla.</string>
+    <string name="note_metro_alight">In metro la tua posizione non è nota: la notifica indicherà solo quante fermate contare, senza avviso acustico.</string>
+    <string name="note_train_alight">In treno la tua posizione non è sempre nota: la notifica indicherà solo quante fermate contare, senza avviso acustico.</string>
+    <string name="alight_card_title">Ti avviso quando scendere dal %1$s</string>
+    <string name="alight_card_body">Un suono prima della fermata di %1$s, anche a schermo spento. Se sei già sul %2$s non serve altro.</string>
+    <string name="alight_card_off">Togli l\'avviso</string>
+    <string name="ride_started">Un suono ti avviserà quando devi scendere a %1$s</string>
+    <plurals name="trip_count">
+        <item quantity="one">Scendi alla prossima fermata, %2$s</item>
+        <item quantity="many">%1$d fermate, poi scendi a %2$s</item>
+        <item quantity="other">%1$d fermate, poi scendi a %2$s</item>
+    </plurals>
+    <plurals name="trip_left">
+        <item quantity="one">Manca %1$d fermata</item>
+        <item quantity="many">Mancano %1$d fermate</item>
+        <item quantity="other">Mancano %1$d fermate</item>
+    </plurals>
+    <string name="note_rail_again">Nessun avviso acustico: conta le fermate.</string>
 </resources>

@@ -61,7 +61,7 @@ class ScreenshotTest {
     private fun dump(name: String): TicketDump =
         TicketDump.fromMetrodroidJson(JSONObject(javaClass.classLoader!!.getResource("milan/$name.json")!!.readText()))
 
-    private fun shoot(name: String, dark: Boolean = false, dialog: Boolean = false, content: @Composable () -> Unit) {
+    private fun shoot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
         val dir = System.getProperty("screenshots")
         assumeTrue(dir != null)
         // Fixed frames: the pulsing scan prompt and dialogs never go idle on their own
@@ -69,8 +69,7 @@ class ScreenshotTest {
         compose.setContent { TrasportaMiTheme(dark = dark) { content() } }
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
-        val shown = if (dialog) compose.onNode(androidx.compose.ui.test.isDialog()) else compose.onRoot()
-        val bitmap = shown.captureToImage().asAndroidBitmap()
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
         File(dir!!).mkdirs()
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -437,7 +436,7 @@ class ScreenshotTest {
     // Store listing screenshots (fastlane), 1233 × 2673 like the other apps': written to
     // DIR/store/<locale>/N.png, to be copied to fastlane/metadata/android/<locale>/images/phoneScreenshots/
 
-    private fun store(locale: String, n: Int, dark: Boolean = false, dialog: Boolean = false, content: @Composable () -> Unit) {
+    private fun store(locale: String, n: Int, dark: Boolean = false, content: @Composable () -> Unit) {
         val dir = System.getProperty("screenshots")
         assumeTrue(dir != null)
         compose.mainClock.autoAdvance = false
@@ -594,11 +593,43 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "it-w360dp-h740dp-xhdpi")
-    fun rideDialogItalian() = shoot("ride-dialog-it", dialog = true) {
-        io.github.ljlies.trasportami.ui.RideDialog(io.github.ljlies.trasportami.nearby.Ride(1, "Loreto", "90"), true, {}, {}, {})
+    fun lineStopsNarrow() = lineStops("21e-line-stops-narrow-it", false, line = "90")
+
+    private fun alerts(name: String, dark: Boolean = false, make: (io.github.ljlies.trasportami.routes.RoutesState) -> Pair<io.github.ljlies.trasportami.routes.RoutesState, io.github.ljlies.trasportami.ui.RouteAlerts>) {
+        val (state, alerts) = make(routes("Udine", "Bocconi", 8))
+        shoot(name, dark) { io.github.ljlies.trasportami.ui.RoutesContent(state, alerts = alerts) }
     }
 
     @Test
-    @Config(qualifiers = "it-w360dp-h740dp-xhdpi")
-    fun lineStopsNarrow() = lineStops("21e-line-stops-narrow-it", false, line = "90")
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesAlertsOffered() = alerts("routes-alerts-offered-it") { it to io.github.ljlies.trasportami.ui.RouteAlerts() }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesAlertsKnown() = alerts("routes-alerts-known-it") { it to io.github.ljlies.trasportami.ui.RouteAlerts(on = true, explain = false) }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesFollowed() = alerts("routes-followed-it") { s ->
+        // The first with a bus or tram and something after it
+        val route = routes("Lotto", "Porta Romana", 8).let { a -> (s.proposals + a.proposals).map { it.route }.sortedByDescending { r -> r.rides.size }.first() }
+        val base = java.time.Instant.parse("2027-01-20T07:15:00Z")
+        val trip = io.github.ljlies.trasportami.nearby.Trip(route, "Porta Romana", base)
+        s to io.github.ljlies.trasportami.ui.RouteAlerts(on = true, following = io.github.ljlies.trasportami.nearby.TripState(trip, 1, 2, null, base.plusSeconds(route.seconds + 120L)))
+    }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesAlighting() = shoot("routes-alighting-it") {
+        val all = routes("Cantore", "Zara", 8)
+        // To the stop where the last bus or tram is left
+        val route = all.proposals.map { it.route }.first { r -> r.rides.last().lines[0].first.mode != io.github.ljlies.trasportami.transit.Mode.METRO }
+            .let { r -> io.github.ljlies.trasportami.routes.Route(r.start, r.legs.dropLastWhile { it is io.github.ljlies.trasportami.routes.Leg.Walk }) }
+        val last = route.rides.last()
+        val s = all.copy(to = io.github.ljlies.trasportami.routes.End.At(last.alight.name, last.alight.lat, last.alight.lon, last.alight.mode), proposals = listOf(io.github.ljlies.trasportami.routes.Proposal(route)))
+        val line = last.lines[0].first.short
+        io.github.ljlies.trasportami.ui.RoutesContent(s, alerts = io.github.ljlies.trasportami.ui.RouteAlerts(
+            explain = false, alighting = io.github.ljlies.trasportami.nearby.Ride(1, (s.to as io.github.ljlies.trasportami.routes.End.At).name, line),
+        ))
+    }
 }

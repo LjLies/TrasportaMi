@@ -34,7 +34,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The stop to get off at, and the bus or tram line taken there. */
-data class Ride(val stopId: Long, val stopName: String, val line: String)
+data class Ride(
+    val stopId: Long, val stopName: String, val line: String,
+    /** Other lines that do as well, when it's not known which one will be taken. */
+    val others: List<String> = emptyList(),
+) {
+    val lines: List<String> get() = listOf(line) + others
+}
 
 /**
  * "Get off here": follows the ride for [service], which shows [notification], and rings once
@@ -49,6 +55,8 @@ class RideFollower(
     private val wasAtBoard: Boolean,
     private val onChange: () -> Unit,
     private val onEnd: () -> Unit,
+    /** One of a trip's rides: another step may follow. */
+    private val inTrip: Boolean = false,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val locations = service.getSystemService(LocationManager::class.java)
@@ -66,6 +74,9 @@ class RideFollower(
 
     /** Set once it has rung: from then on it only waits for the user to be off. */
     private var arrival: Arrival? = null
+
+    /** The stops to go, the one to get off at included, if that can be told now. */
+    val stopsLeft: Int? get() = watch?.takeUnless { it.lost(SystemClock.elapsedRealtime()) }?.stopsLeft
 
     /** Whether the stop to get on at leads to the one to get off at; null until that's looked up. */
     var fits: Boolean? = null
@@ -194,11 +205,11 @@ class RideFollower(
         val w = watch
         val left = w?.stopsLeft?.takeUnless { w.lost(SystemClock.elapsedRealtime()) }
         return if (left != null) service.resources.getQuantityString(R.plurals.ride_stops_left, left, left, ride.stopName)
-        else service.getString(R.string.ride_title, ride.line, ride.stopName)
+        else service.getString(R.string.ride_title, ride.lines.joinToString("/"), ride.stopName)
     }
 
     private fun text(): String {
-        val line = service.getString(R.string.line_name, ride.line)
+        val line = service.getString(R.string.line_name, ride.lines.joinToString("/"))
         val w = watch ?: return service.getString(R.string.ride_locating)
         val d = w.distance
         return when {
@@ -229,25 +240,27 @@ class RideFollower(
             .setContentTitle(service.getString(R.string.alight_title, ride.stopName))
             .setContentText(
                 if (alert == RideWatch.Alert.ESTIMATED) service.getString(R.string.alight_text_estimated)
-                else service.getString(R.string.alight_text, ride.line),
+                else service.getString(R.string.alight_text, ride.lines.joinToString("/")),
             )
             .setCategory(if (alarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setTimeoutAfter(Arrival.ENDS_AFTER_MS)
-            // Swiped away, the ride is over too
-            .setDeleteIntent(TrackingService.stopIntent(service))
-            .setContentIntent(TrackingService.openStop(service, ride.stopId))
+            // Swiped away, the ride is over too; not a whole trip
+            .setDeleteIntent(if (inTrip) null else TrackingService.stopIntent(service))
+            .setContentIntent(open())
             .build()
         try {
             service.getSystemService(NotificationManager::class.java).notify(ALERT_ID, n)
         } catch (e: SecurityException) {
         }
-        arrival = Arrival(target.lat, target.lon)
+        arrival = if (inTrip) Arrival(target.lat, target.lon, Arrival.AT_CHANGE_MS) else Arrival(target.lat, target.lon)
         endsAt = SystemClock.elapsedRealtime() + Arrival.ENDS_AFTER_MS
         step()
     }
+
+    private fun open() = if (inTrip) TrackingService.openTrip(service) else TrackingService.openStop(service, ride.stopId)
 
     /** The ongoing one, with [stop] to end it. */
     fun notification(channel: String, stop: PendingIntent): Notification {
@@ -263,8 +276,9 @@ class RideFollower(
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
-            .setContentIntent(TrackingService.openStop(service, ride.stopId))
+            .setContentIntent(open())
             .addAction(0, service.getString(R.string.track_stop), stop)
+            .apply { if (inTrip) addAction(0, service.getString(R.string.trip_next), TrackingService.nextIntent(service)) }
             .build()
     }
 
@@ -277,7 +291,7 @@ class RideFollower(
         private const val MAX_RIDE_MS = 3 * 3600_000L
 
         /** The ways [r]'s line gets to its stop, and where [board] comes in each. */
-        fun paths(db: TransitDb, r: Ride, board: Long? = null): List<RidePath> = db.patternsTo(r.stopId, r.line).mapNotNull { p ->
+        fun paths(db: TransitDb, r: Ride, board: Long? = null): List<RidePath> = r.lines.flatMap { db.patternsTo(r.stopId, it) }.mapNotNull { p ->
             val stops = p.stops.map { db.stop(it) ?: return@mapNotNull null }
             RidePath(
                 DoubleArray(stops.size) { stops[it].lat }, DoubleArray(stops.size) { stops[it].lon },

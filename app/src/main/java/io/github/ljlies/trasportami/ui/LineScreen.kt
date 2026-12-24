@@ -114,7 +114,7 @@ fun lineView(db: TransitDb, request: LineRequest, lat: Double?, lon: Double?): L
 
 /** A line's stops in order, one direction at a time, to pick the one to get off at. */
 @Composable
-fun LineScreen(request: LineRequest, onBack: () -> Unit, onRoute: (Long) -> Unit, onStop: (Stop) -> Unit) {
+fun LineScreen(request: LineRequest, onBack: () -> Unit, onRoute: (Long, String?) -> Unit, onStop: (Stop) -> Unit) {
     val context = LocalContext.current
     val settings = remember { Settings(context) }
     val rides = rememberRideActions(onRoute)
@@ -134,7 +134,7 @@ fun LineScreen(request: LineRequest, onBack: () -> Unit, onRoute: (Long) -> Unit
         },
         onAboard = { rides.aboard(Aboard(request.line)) },
         onAlight = { rides.alight(Ride(it.id, it.name, request.line)) },
-        onStop = onStop, onRoute = { onRoute(it.id) },
+        onStop = onStop, onRoute = { onRoute(it.id, null) },
     )
 }
 

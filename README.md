@@ -95,7 +95,7 @@ towards each one:
   stop (it's early, or you're slower than planned), closing by itself when you reach the stop (both optional);
 - on a bus or tram, **get off here** (on the stop you're going to, in the line's list of stops or with the line unfolded there): a chime once
   you're past the stop before it, also with the screen off, and the stops left in a notification.
-  After **get on here** on the same line, there's one notification for both: the departure, then
+  If you aren't on that line yet, it also shows how to get to the stop. After **get on here** on the same line, there's one notification for both: the departure, then
   the ride once you're aboard. It closes by itself shortly after your stop. It needs the precise location, and uses GPS only when the stop could be near. Without a position it goes by the timetable, and says
   so. It's new and little tested: keep an eye on the stops. A diverted line can mislead it;
 - after you read a ticket just validated on a bus or tram, a notification says the next stop,
@@ -129,7 +129,13 @@ the top of a stop's card, or **route** in a line's list of stops, finds the way 
   estimate: traffic, strikes, diversions and train delays aren't counted.
 - Time on foot goes by your walking pace over the straight-line distance, with an allowance for
   the streets' detours. A walk that has to go around something can take longer.
-- **Get on here** and **get off here** work from the cards too, as above.
+- **Alerts along the way** follow the route from one step to the next in a single notification: when
+  to get on, with a sound if you're about to miss it, and a sound when to get off a bus or tram. On
+  the metro and trains it can't tell where you are, so it says how many stops to count, without a
+  sound. The cards show where you are. If it hasn't noticed a change, **next step** moves it on.
+- The switch for them remembers its position (it's in Settings too). Once on, they start by
+  themselves when you leave the app or turn the screen off with a route on screen that leaves now
+  from where you are, and stop if you don't set off.
 - The last places searched for stay on the phone, and aren't in its backups. Swipe one away to
   remove it.
 

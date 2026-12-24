@@ -114,7 +114,7 @@ import kotlin.math.roundToInt
 
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 @Composable
-fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInsets, onRoutes: (Long?) -> Unit = {}, onLine: (Line, StopView?) -> Unit = { _, _ -> }) {
+fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInsets, onRoutes: (Long?, String?) -> Unit = { _, _ -> }, onLine: (Line, StopView?) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val settings = remember { Settings(context) }
     var noticeSeen by remember { mutableStateOf(settings.liveNoticeSeen) }
@@ -180,7 +180,7 @@ fun NearbyScreen(vm: NearbyViewModel, onSettings: () -> Unit, insets: WindowInse
             ))
         },
         onAlight = { stop, line -> rides.alight(Ride(stop.stop.id, stop.stop.name, line.short)) },
-        onQuery = vm::search, listState = listState, onHold = { vm.hold(it) }, onLine = onLine, riding = riding, onRoutes = onRoutes,
+        onQuery = vm::search, listState = listState, onHold = { vm.hold(it) }, onLine = onLine, riding = riding, onRoutes = { onRoutes(it, null) },
     )
 
 }

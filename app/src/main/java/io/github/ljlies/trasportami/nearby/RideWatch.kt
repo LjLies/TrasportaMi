@@ -250,7 +250,7 @@ class RideWatch(private val paths: List<RidePath>) {
 }
 
 /** After the alert: tells when the stop at [lat], [lon] has been reached and left behind, and there's nothing more to say. */
-class Arrival(private val lat: Double, private val lon: Double) {
+class Arrival(private val lat: Double, private val lon: Double, private val atStopMs: Long = AT_STOP_MS) {
     private var reachedAt: Long? = null
     private var nearest = Double.MAX_VALUE
 
@@ -265,13 +265,16 @@ class Arrival(private val lat: Double, private val lon: Double) {
             if (reachedAt == null && d <= accuracy.coerceIn(40.0, 60.0)) reachedAt = now
         }
         val reached = reachedAt
-        return if (reached != null) now - reached >= AT_STOP_MS || accuracy <= 100 && d > accuracy + LEFT_M
+        return if (reached != null) now - reached >= atStopMs || accuracy <= 100 && d > accuracy + LEFT_M
         // The positions skipped the stop itself, but the way is now away from it
         else nearest < 200 && accuracy <= 100 && d > nearest + accuracy + 100
     }
 
     companion object {
         private const val AT_STOP_MS = 2 * 60_000L
+
+        /** With more to come after this ride: what comes next can be shown sooner. */
+        const val AT_CHANGE_MS = 40_000L
         private const val LEFT_M = 140
 
         /** With no position to tell, this long after the alert. */

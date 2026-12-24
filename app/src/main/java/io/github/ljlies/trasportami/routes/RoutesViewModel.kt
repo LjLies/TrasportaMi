@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -56,6 +57,12 @@ data class RoutesState(
     val problem: Problem? = null,
     /** Bumped with each search, so the cards start again from the first. */
     val searches: Int = 0,
+    /** The moment the routes start from. */
+    val base: Instant = Instant.EPOCH,
+    /** Looking at routes, even with one being followed. */
+    val browsing: Boolean = false,
+    /** These routes aren't to be followed without being asked again. */
+    val declined: Boolean = false,
 )
 
 class RoutesViewModel(app: Application) : AndroidViewModel(app) {
@@ -78,7 +85,7 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Opens the choice of the start or of the destination, or closes it with null. */
     fun choose(start: Boolean?) {
-        _state.update { it.copy(choosing = start, query = "") }
+        _state.update { it.copy(choosing = start, query = "", browsing = it.browsing || start != null) }
         if (start != null) suggest()
     }
 
@@ -102,6 +109,7 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pick(end: End) {
+        if (end != asked) preferred = null
         if (end is End.At) recent = (listOf(end) + recent).distinct().take(MAX_RECENT)
         _state.update { s ->
             // The same place at both ends: the other one is asked for again
@@ -117,16 +125,29 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(suggestions = it.suggestions - place) }
     }
 
-    /** Ways to a stop from where the user is, leaving now: asked for from another screen. */
-    fun goTo(stopId: Long) {
+    /** Ways to a stop from where the user is, leaving now, those that end with [line] first: asked for from another screen. */
+    fun goTo(stopId: Long, line: String? = null) {
         job?.cancel()
-        _state.update { RoutesState(choosing = null, searching = true, searches = it.searches) }
+        preferred = line
+        _state.update { RoutesState(choosing = null, searching = true, searches = it.searches, browsing = true) }
         viewModelScope.launch {
             val stop = withContext(Dispatchers.IO) { db.stop(stopId) }
             _state.update { it.copy(choosing = false) }
-            if (stop != null) pick(End.At(stop.name, stop.lat, stop.lon, stop.mode)) else _state.update { it.copy(searching = false) }
+            if (stop != null) pick(End.At(stop.name, stop.lat, stop.lon, stop.mode).also { asked = it }) else _state.update { it.copy(searching = false) }
         }
     }
+
+    /** The line to get off of, if that's how the routes were asked for. */
+    private var preferred: String? = null
+    private var asked: End? = null
+
+    /** Goes to the route being followed, from the search. */
+    fun showFollowed() = _state.update { it.copy(browsing = false, choosing = if (it.to != null) null else it.choosing) }
+
+    fun showOthers() = _state.update { it.copy(browsing = true) }
+
+    /** Not to be followed again just because the app is left. */
+    fun decline() = _state.update { it.copy(declined = true, browsing = false) }
 
     fun swap() {
         val s = _state.value
@@ -145,7 +166,7 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
         val to = s.to ?: return
         job?.cancel()
         job = viewModelScope.launch {
-            _state.update { it.copy(searching = true, problem = null, proposals = emptyList()) }
+            _state.update { it.copy(searching = true, problem = null, proposals = emptyList(), browsing = true, declined = false) }
             val now = ZonedDateTime.now(ZoneId.of("Europe/Rome"))
             // A time already past today is tomorrow's
             val leave = s.leaveAt?.let { t -> now.with(t).let { if (it.isBefore(now.minusMinutes(5))) it.plusDays(1) else it } } ?: now
@@ -154,11 +175,12 @@ class RoutesViewModel(app: Application) : AndroidViewModel(app) {
                 val b = place(to) ?: return@withContext null
                 val start = leave.toLocalTime().toSecondOfDay()
                 val trains = db.trainsRunning(leave.toLocalDate(), start, start + TRAINS_AHEAD_S)
-                Router(db.network, trains, Schedules.dayType(leave.toLocalDate()), settings.walkingKmh.toDouble()).routes(a, b, start)
+                val found = Router(db.network, trains, Schedules.dayType(leave.toLocalDate()), settings.walkingKmh.toDouble()).routes(a, b, start)
+                preferred?.let { l -> found.sortedByDescending { it.endsWith(l, to.let { e -> (e as? End.At)?.name.orEmpty() }) } } ?: found
             }
             _state.update {
                 it.copy(
-                    searching = false, proposals = routes.orEmpty().map { r -> Proposal(r) }, searches = it.searches + 1,
+                    base = leave.toInstant(), searching = false, proposals = routes.orEmpty().map { r -> Proposal(r) }, searches = it.searches + 1,
                     problem = if (routes == null) Problem.NO_POSITION else if (routes.isEmpty()) Problem.NONE_FOUND else null,
                 )
             }

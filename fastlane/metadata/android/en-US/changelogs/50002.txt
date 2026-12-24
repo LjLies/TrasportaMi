@@ -1,1 +1,2 @@
 • New route search, to a stop or station: ways to go as cards to swipe through, without a map. Buses, trams and metro by how often they run, trains by timetable, and ATM's live wait for the first vehicle
+• With a route, alerts along the way: when to get on, and a sound when to get off buses and trams. On the metro and trains, the stops to count

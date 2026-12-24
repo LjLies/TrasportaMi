@@ -114,6 +114,16 @@ class Settings(context: Context) {
         get() = prefs.getStringSet("favorite_lines", emptySet()) ?: emptySet()
         set(v) = prefs.edit().putStringSet("favorite_lines", v).apply()
 
+    /** Routes are followed step by step, without asking for each. */
+    var routeAlerts: Boolean
+        get() = prefs.getBoolean("route_alerts", false)
+        set(v) = prefs.edit().putBoolean("route_alerts", v).apply()
+
+    /** How many searches have shown what following a route does. */
+    var routeAlertsSeen: Int
+        get() = prefs.getInt("route_alerts_seen", 0)
+        set(v) = prefs.edit().putInt("route_alerts_seen", v).apply()
+
     var watchUntil: Long
         get() = prefs.getLong("watch_until", 0)
         set(v) = prefs.edit().putLong("watch_until", v).apply()
