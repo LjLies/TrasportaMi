@@ -1,2 +1,3 @@
 • Nuova ricerca dei percorsi verso una fermata o stazione: schede da scorrere, senza mappa. Bus, tram e metro secondo la frequenza, treni secondo l'orario, e per il primo mezzo l'attesa in tempo reale di ATM
 • Con un percorso, avvisi lungo il tragitto: quando salire, e un suono quando scendere da bus e tram. In metro e in treno, le fermate da contare
+• Con l'app aperta si leggono solo i biglietti: le altre tessere, come quella sanitaria, restano alle app che le usano
