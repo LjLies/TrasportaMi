@@ -284,6 +284,15 @@ class ScreenshotTest {
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
     }
 
+    /** Marks not in the recorded boards: 🎄 in colour, 🟢 as a tick like ✅, an unknown one as "i". */
+    @Test fun boardMarks() = shoot("16b-board-marks") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
+            for (t in listOf("🎄Metro, bus e tram sono in servizio dalle 7 alle 19:30 circa.", "🟢 M3. La circolazione è regolare.",
+                "✅ Tram 1. La circolazione è regolare.", "🚧 Tram 4. È sostituito dal bus B4.", "🦄 Tram 5. Devia."))
+                io.github.ljlies.trasportami.ui.BoardNote(t, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+        }
+    }
+
     /** The board's notices, as in its dialog: every mark an icon in the same style. */
     @Test fun boardNotes() = shoot("16-board-notes") {
         val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText())!!
