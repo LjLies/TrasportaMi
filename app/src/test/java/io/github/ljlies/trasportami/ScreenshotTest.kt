@@ -192,7 +192,8 @@ class ScreenshotTest {
         extraAlerts: List<io.github.ljlies.trasportami.realtime.AlertItem> = emptyList(), lat: Double = 45.4806, lon: Double = 9.1628): io.github.ljlies.trasportami.nearby.NearbyState {
         val app = RuntimeEnvironment.getApplication()
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
-        val now = java.time.ZonedDateTime.of(2026, 11, 25, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
+        // A Wednesday within the timetables in transit.db: before they start, no train is found
+        val now = java.time.ZonedDateTime.of(2027, 1, 20, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
         val homepage = homepageHtml ?: javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
         val report = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(homepage)!!
         val changes = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(homepage)
@@ -282,6 +283,15 @@ class ScreenshotTest {
             .replace(Regex("Messaggio\"> <td colspan=\"2\">.*?</td>", RegexOption.DOT_MATCHES_ALL), "Messaggio\"> <td colspan=\"2\"> </td>")
         io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(false, html, "atm/alerts_strike.json"), true, 40f,
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+    }
+
+    /** Marks not in the recorded boards: 🎄 in colour, 🟢 as a tick like ✅, an unknown one as "i". */
+    @Test fun boardMarks() = shoot("16b-board-marks") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
+            for (t in listOf("🎄Metro, bus e tram sono in servizio dalle 7 alle 19:30 circa.", "🟢 M3. La circolazione è regolare.",
+                "✅ Tram 1. La circolazione è regolare.", "🚧 Tram 4. È sostituito dal bus B4.", "🦄 Tram 5. Devia."))
+                io.github.ljlies.trasportami.ui.BoardNote(t, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+        }
     }
 
     /** The board's notices, as in its dialog: every mark an icon in the same style. */

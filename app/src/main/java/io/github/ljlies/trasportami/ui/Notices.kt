@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,8 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.ljlies.trasportami.R
@@ -67,7 +70,8 @@ import kotlinx.coroutines.withContext
  * A notice from ATM's board: short, always shown. Like the articles' calendar, it has a mark
  * in a slot of its own: ATM's emoji (on the notice or on its heading) drawn as the matching
  * icon, so that every mark is in the same quiet style; a plain "i" when there's no emoji, or
- * one we have no icon for. Notifications keep ATM's emoji.
+ * one we have no icon for. The Christmas tree stays as it is, in colour. Notifications keep
+ * ATM's emoji.
  */
 @Composable
 fun BoardNote(
@@ -80,17 +84,28 @@ fun BoardNote(
     val emoji = if (text.startsWith(AtmAlerts.DEFAULT_EMOJI)) AtmAlerts.DEFAULT_EMOJI else AtmAlerts.leadingEmoji(text)
     val body = if (emoji == null) text else text.removePrefix(emoji).trimStart()
     Row(modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
-        Icon(
-            boardIcon(emoji), contentDescription = null, tint = color.copy(alpha = 0.7f),
-            modifier = Modifier.size(16.dp).padding(top = 1.dp),
-        )
+        if (emoji != null && shownAsIs(emoji)) {
+            // Sized in dp, like the icons, to fit the slot whatever the text size
+            val size = with(LocalDensity.current) { 13.dp.toSp() }
+            Box(Modifier.size(16.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+                Text(emoji, fontSize = size, lineHeight = size, maxLines = 1, softWrap = false)
+            }
+        } else {
+            Icon(
+                boardIcon(emoji), contentDescription = null, tint = color.copy(alpha = 0.7f),
+                modifier = Modifier.size(16.dp).padding(top = 1.dp),
+            )
+        }
         Spacer(Modifier.width(6.dp))
         Text(body, style = style, color = color, modifier = Modifier.weight(1f))
     }
 }
 
-/** Whether the app draws [emoji] as an icon of its own (not the fallback "i"). */
-fun hasBoardIcon(emoji: String): Boolean = boardIcon(emoji) != Icons.Outlined.Info
+/** Whether the app has a mark for [emoji]: an icon, or the emoji itself (not the fallback "i"). */
+fun hasBoardIcon(emoji: String): Boolean = shownAsIs(emoji) || boardIcon(emoji) != Icons.Outlined.Info
+
+/** Emoji shown in colour instead of as an icon: 🎄, on the notice for Christmas day. */
+private fun shownAsIs(emoji: String): Boolean = emoji.codePointAt(0) == 0x1F384
 
 /** The icon for the emoji ATM starts a notice with. */
 private fun boardIcon(emoji: String?): androidx.compose.ui.graphics.vector.ImageVector =
@@ -106,7 +121,7 @@ private fun boardIcon(emoji: String?): androidx.compose.ui.graphics.vector.Image
         0x1F6D7 -> Icons.Outlined.Elevator                       // 🛗
         0x26D4, 0x1F6AB -> Icons.Outlined.Block                  // ⛔ 🚫
         0x1F4E2, 0x1F4E3 -> Icons.Outlined.Campaign              // 📢
-        0x2705, 0x2714 -> Icons.Outlined.TaskAlt                 // ✅ ✔️
+        0x2705, 0x2714, 0x1F7E2 -> Icons.Outlined.TaskAlt        // ✅ ✔️ 🟢
         0x1FAA7 -> Icons.Outlined.Signpost                       // 🪧
         else -> Icons.Outlined.Info
     }
