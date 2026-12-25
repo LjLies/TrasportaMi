@@ -34,10 +34,12 @@
         android:theme="@style/Theme.TrasportaMi"
         tools:targetApi="33">
 
+        <!-- singleTask: opened from Android's NFC chooser, it would otherwise be a second copy, in the
+             chooser's task -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
