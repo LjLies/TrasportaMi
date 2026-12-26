@@ -94,6 +94,21 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("hurry_sound", true)
         set(v) = prefs.edit().putBoolean("hurry_sound", v).apply()
 
+    /** The alert to get off rings as an alarm, so also with the phone silenced. */
+    var alightAlarm: Boolean
+        get() = prefs.getBoolean("alight_alarm", false)
+        set(v) = prefs.edit().putBoolean("alight_alarm", v).apply()
+
+    /** Say the next stop after reading a ticket just validated on a bus or tram. */
+    var nextStopAfterScan: Boolean
+        get() = prefs.getBoolean("next_stop_after_scan", true)
+        set(v) = prefs.edit().putBoolean("next_stop_after_scan", v).apply()
+
+    /** The last validation that was done for: reading the ticket again doesn't start it again. */
+    var followedTap: String?
+        get() = prefs.getString("followed_tap", null)
+        set(v) = prefs.edit().putString("followed_tap", v).apply()
+
     /** Adjust the walking pace from walks to followed stops. */
     var learnPace: Boolean
         get() = prefs.getBoolean("learn_pace", true)
@@ -113,6 +128,11 @@ class Settings(context: Context) {
     var favoriteLines: Set<String>
         get() = prefs.getStringSet("favorite_lines", emptySet()) ?: emptySet()
         set(v) = prefs.edit().putStringSet("favorite_lines", v).apply()
+
+    /** Each route has the card that offers to follow it; closed, there's a bell in its place. */
+    var routeAlertsCard: Boolean
+        get() = prefs.getBoolean("route_alerts_offer", true)
+        set(v) = prefs.edit().putBoolean("route_alerts_offer", v).apply()
 
     var watchUntil: Long
         get() = prefs.getLong("watch_until", 0)

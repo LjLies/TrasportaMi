@@ -219,14 +219,46 @@ class ScreenshotTest {
                 io.github.ljlies.trasportami.nearby.StopView(s, d, io.github.ljlies.trasportami.transit.Geo.bearing(lat, lon, s.lat, s.lon),
                     io.github.ljlies.trasportami.transit.Geo.walkMinutes(d, 4.5), rows,
                     io.github.ljlies.trasportami.nearby.Live.OK,
-                    if (s.mode and io.github.ljlies.trasportami.transit.Mode.TRAIN != 0) io.github.ljlies.trasportami.nearby.Departures.stationNotices(lines, rows, trenord) else emptyList())
+                    if (s.mode and io.github.ljlies.trasportami.transit.Mode.TRAIN != 0) io.github.ljlies.trasportami.nearby.Departures.stationNotices(lines, rows, trenord) else emptyList(),
+                    db.linesReaching(s).map { it.short }.toSet())
             }.filter { it.rows.isNotEmpty() }
         return io.github.ljlies.trasportami.nearby.NearbyState(loc, if (soonest) views.sortedBy { it.soonest } else views.sortedBy { it.distanceM }, soonest, 1, metro = report, alerts = alerts,
             trenord = trenord)
     }
 
-    private fun nearby(file: String, soonest: Boolean, dark: Boolean = false) = shoot(file, dark) {
+    private fun nearby(file: String, soonest: Boolean, dark: Boolean = false, riding: String? = null) = shoot(file, dark) {
         io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(soonest), true, 40f,
+            androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> }, riding = riding)
+    }
+
+    /** The stops of a tram, with one unfolded: just looked up, or while riding it. */
+    private fun lineStops(file: String, aboard: Boolean, dark: Boolean = false, line: String = "14") {
+        val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
+        val stops = db.directionsOf(line).first().stops
+        val here = db.stop(stops[5])!!
+        val request = io.github.ljlies.trasportami.ui.LineRequest(line, if (aboard) here.id else null, if (aboard) stops.last() else null, aboard)
+        val view = io.github.ljlies.trasportami.ui.lineView(db, request, here.lat, here.lon)
+        shoot(file, dark) {
+            io.github.ljlies.trasportami.ui.LineContent(request, view, true, initiallyOpen = stops[9])
+        }
+    }
+
+    @Test fun lineStops() = lineStops("21-line-stops", false)
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi") fun lineStopsBranches() = lineStops("21c-line-stops-branches-it", false, line = "80")
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi") fun lineStopsTwo() = lineStops("21d-line-stops-two-it", false, line = "90")
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi") fun lineStopsAboard() = lineStops("21b-line-stops-aboard-it", true, dark = true)
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi") fun lineSearch() = shoot("22-line-search-it") {
+        val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
+        val now = java.time.ZonedDateTime.of(2027, 1, 20, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
+        val found = db.find("14 cantore", 45.4642, 9.19)
+        val views = found.stops.map { s ->
+            val only = found.servedBy[s.id]
+            val rows = io.github.ljlies.trasportami.nearby.Departures.rows(s, db.linesAt(s), now).filter { only == null || it.line.short in only }
+            io.github.ljlies.trasportami.nearby.StopView(s, 900.0, 0.0, 14.0, rows, io.github.ljlies.trasportami.nearby.Live.NONE)
+        }
+        io.github.ljlies.trasportami.ui.NearbyScaffold(
+            io.github.ljlies.trasportami.nearby.NearbyState(stops = views, query = "14 cantore", lines = found.lines, updatedAt = 1), true, null,
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
     }
 
@@ -237,10 +269,27 @@ class ScreenshotTest {
         compose.mainClock.autoAdvance = true
         compose.onAllNodesWithText("S4")[0].performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Follow").assertExists()
+        compose.onNodeWithText("Get on here").assertExists()
         val dir = System.getProperty("screenshots")!!
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
         File(dir, "12b-nearby-expanded.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test @Config(qualifiers = "it-w360dp-h891dp-xhdpi")
+    fun nearbyRideItalian() = nearbyRide("12r-nearby-ride-it", null)
+
+    @Test @Config(qualifiers = "it-w360dp-h891dp-xhdpi")
+    fun nearbyRidingItalian() = nearbyRide("12s-nearby-riding-it", "19")
+
+    private fun nearbyRide(file: String, riding: String?) {
+        nearby(file, false, riding = riding)
+        compose.mainClock.autoAdvance = true
+        compose.onAllNodesWithText("19")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Salgo qui").assertIsDisplayed()
+        compose.onNodeWithText("Scendo qui").assertIsDisplayed()
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(System.getProperty("screenshots")!!, "$file.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun nearbyNotice() {
@@ -460,10 +509,10 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
-    fun storeEnglish() = storeAll("en-US", "Follow")
+    fun storeEnglish() = storeAll("en-US", "Get on here")
 
     @Test @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
-    fun storeItalian() = storeAll("it-IT", "Segui")
+    fun storeItalian() = storeAll("it-IT", "Salgo qui")
 
     private fun storeAll(locale: String, follow: String) {
         storeSet(locale, follow)
@@ -562,4 +611,101 @@ class ScreenshotTest {
     }
 
     @Test fun about() = shoot("11-about") { AboutScreen {} }
+
+    /** Made-up trips, for a look at the cards. */
+    private fun routes(from: String, to: String, hour: Int, page: Int = 0): io.github.ljlies.trasportami.routes.RoutesState {
+        val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
+        fun end(n: String) = io.github.ljlies.trasportami.routes.RoutesViewModel.places(db.search(n, 45.4642, 9.19, 10)).first()
+        fun place(e: io.github.ljlies.trasportami.routes.End.At) = io.github.ljlies.trasportami.routes.Place(e.lat, e.lon, db.network.stops.filter { it.name == e.name }.map { it.id }.toSet())
+        val start = hour * 3600 + 900
+        val found = io.github.ljlies.trasportami.routes.Router(db.network, db.trainsRunning(java.time.LocalDate.of(2027, 1, 20), start, start + 14_400), 0, 4.5)
+            .routes(place(end(from)), place(end(to)), start)
+        return io.github.ljlies.trasportami.routes.RoutesState(
+            end(from), end(to), choosing = null, proposals = found.drop(page).map { io.github.ljlies.trasportami.routes.Proposal(it) },
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun routesItalian() = shoot("routes-it") { io.github.ljlies.trasportami.ui.RoutesContent(routes("Udine", "Bocconi", 8, 1)) }
+
+    @Test
+    fun routesDark() = shoot("routes-dark", dark = true) { io.github.ljlies.trasportami.ui.RoutesContent(routes("Bovisa", "Porta Romana", 18)) }
+
+    @Test
+    fun routesChoosing() = shoot("routes-choosing") {
+        io.github.ljlies.trasportami.ui.RoutesContent(routes("Bovisa", "Porta Romana", 18).copy(choosing = false, query = "Duomo",
+            suggestions = io.github.ljlies.trasportami.routes.RoutesViewModel.places(io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication()).search("Duomo", 45.4642, 9.19, 40))))
+    }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h740dp-xhdpi")
+    fun routesRecentItalian() = shoot("routes-recent-it") {
+        io.github.ljlies.trasportami.ui.RoutesContent(io.github.ljlies.trasportami.routes.RoutesState(
+            suggestions = listOf("Duomo", "Loreto", "Milano Cadorna").map { io.github.ljlies.trasportami.routes.End.At(it, 45.46, 9.19, 1) },
+        ))
+    }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h740dp-xhdpi")
+    fun lineStopsNarrow() = lineStops("21e-line-stops-narrow-it", false, line = "90")
+
+    private fun alerts(name: String, dark: Boolean = false, make: (io.github.ljlies.trasportami.routes.RoutesState) -> Pair<io.github.ljlies.trasportami.routes.RoutesState, io.github.ljlies.trasportami.ui.RouteAlerts>) {
+        val (state, alerts) = make(routes("Udine", "Bocconi", 8))
+        shoot(name, dark) { io.github.ljlies.trasportami.ui.RoutesContent(state, alerts = alerts) }
+    }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesAlertsOffered() = alerts("routes-alerts-offered-it") { it to io.github.ljlies.trasportami.ui.RouteAlerts() }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesAlertsClosed() = alerts("routes-alerts-closed-it") { it to io.github.ljlies.trasportami.ui.RouteAlerts(card = false) }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesFollowed() = followedAt("routes-followed-it", 1)
+
+    @Test
+    @Config(qualifiers = "it-w320dp-h1100dp-xhdpi")
+    fun routesFollowedNarrow() = followedAt("routes-followed-narrow-it", 0)
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesOtherFollowed() = followedAt("routes-followed-other-it", 1, moved = true)
+
+    @Test
+    @Config(qualifiers = "it-w320dp-h1100dp-xhdpi")
+    fun routesOtherFollowedNarrow() = followedAt("routes-followed-other-narrow-it", 1, moved = true)
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesFollowedAlone() = followedAt("routes-followed-alone-it", 1, alone = true)
+
+    /** The first route found, followed as far as [step]; or [moved], one to elsewhere; or [alone], with nothing searched for. */
+    private fun followedAt(name: String, step: Int, moved: Boolean = false, alone: Boolean = false) = alerts(name) { s ->
+        val route = s.proposals[0].route
+        val base = java.time.Instant.now()
+        val trip = io.github.ljlies.trasportami.nearby.Trip(route, if (moved) "Porta Romana" else (s.to as io.github.ljlies.trasportami.routes.End.At).name, base)
+        val following = io.github.ljlies.trasportami.nearby.TripState(
+            trip, step, if (step == 1) 2 else null, if (step == 0) trip.firstDeparture else null, base.plusSeconds(route.seconds + 120L),
+        )
+        (if (alone) io.github.ljlies.trasportami.routes.RoutesState() else s) to io.github.ljlies.trasportami.ui.RouteAlerts(following = following)
+    }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h1100dp-xhdpi")
+    fun routesAlighting() = shoot("routes-alighting-it") {
+        val all = routes("Cantore", "Zara", 8)
+        // To the stop where the last bus or tram is left
+        val route = all.proposals.map { it.route }.first { r -> r.rides.last().lines[0].first.mode != io.github.ljlies.trasportami.transit.Mode.METRO }
+            .let { r -> io.github.ljlies.trasportami.routes.Route(r.start, r.legs.dropLastWhile { it is io.github.ljlies.trasportami.routes.Leg.Walk }) }
+        val last = route.rides.last()
+        val s = all.copy(to = io.github.ljlies.trasportami.routes.End.At(last.alight.name, last.alight.lat, last.alight.lon, last.alight.mode), proposals = listOf(io.github.ljlies.trasportami.routes.Proposal(route)))
+        val line = last.lines[0].first.short
+        io.github.ljlies.trasportami.ui.RoutesContent(s, alerts = io.github.ljlies.trasportami.ui.RouteAlerts(
+            alighting = io.github.ljlies.trasportami.nearby.Ride(1, (s.to as io.github.ljlies.trasportami.routes.End.At).name, line),
+        ))
+    }
 }

@@ -91,6 +91,51 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
             .map { it.first }
     }
 
+    /**
+     * What the search box finds: lines, stops, or one narrowed by the other. "14" is the line, and
+     * its stops nearest to [lat]/[lon]; "14 cantore" the stops of the 14 with that name. Stops whose
+     * own name matches come after them, as [search] gives them.
+     */
+    fun find(query: String, lat: Double?, lon: Double?, limit: Int = 40): Found {
+        val words = normalize(query).split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return Found(emptyList(), emptyList(), emptyMap())
+        val byName = lines.values.filter { it.short.isNotEmpty() }.groupBy { it.short.lowercase() }
+        val asked = words.filter { it in byName }.toSet()
+        // "linea 14": the word before a line's name isn't part of a stop's
+        val rest = words.filterIndexed { i, w -> w !in asked && !(w in LINE_WORDS && words.getOrNull(i + 1) in asked) }
+        val narrowed = LinkedHashMap<Stop, Set<String>>()
+        if (asked.isNotEmpty() && (rest.isNotEmpty() || (lat != null && lon != null))) {
+            val named = searchIndex.filter { (_, n) -> rest.all { n.contains(it) } }
+            val served = stopsOf(asked.flatMap { byName.getValue(it) })
+            val order = compareBy<Pair<Stop, String>>(
+                { (_, n) -> if (rest.isEmpty() || n.startsWith(rest.joinToString(" "))) 0 else 1 },
+                { (st, _) -> if (lat != null && lon != null) Geo.distance(lat, lon, st.lat, st.lon) else 0.0 },
+            )
+            for ((st, _) in named.filter { it.first.id in served }.sortedWith(order).take(if (rest.isEmpty()) NEAREST_OF_LINE else limit)) {
+                narrowed[st] = served.getValue(st.id)
+            }
+        }
+        val exact = asked.flatMap { byName.getValue(it) }
+        val starting = if (words.size > 1) emptyList() else lines.values.filter { it.short.startsWith(words[0], ignoreCase = true) }
+            .sortedWith(compareBy({ lineOrder(it.short) }, { it.short }))
+        return Found(
+            (exact + starting).filter(::hasStopOrder).distinctBy { it.short }.take(MAX_LINES),
+            (narrowed.keys + search(query, lat, lon, limit)).distinctBy { it.id }.take(limit),
+            narrowed.entries.associate { (st, l) -> st.id to l },
+        )
+    }
+
+    /** The stops these lines call at, the ones they end at included, and which of them do. */
+    private fun stopsOf(wanted: List<Line>): Map<Long, Set<String>> {
+        val short = wanted.associate { it.id to it.short }
+        val out = HashMap<Long, MutableSet<String>>()
+        db.rawQuery("SELECT DISTINCT stop, line FROM stop_lines WHERE line IN (${short.keys.joinToString(",")})", null).use { c ->
+            while (c.moveToNext()) out.getOrPut(c.getLong(0)) { mutableSetOf() } += short.getValue(c.getLong(1))
+        }
+        for (p in allPatterns) short[p.line.id]?.let { name -> for (s in p.stops) out.getOrPut(s) { mutableSetOf() } += name }
+        return out
+    }
+
     fun stop(id: Long): Stop? = db.rawQuery("SELECT id, source, code, name, lat, lon, mode FROM stops WHERE id = ?", arrayOf(id.toString())).use { c ->
         if (c.moveToNext()) Stop(c.getLong(0), Source.entries[c.getInt(1)], c.getString(2), c.getString(3), c.getDouble(4), c.getDouble(5), c.getInt(6))
         else null
@@ -105,6 +150,48 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
                 }
             }
         }
+
+    /** ATM's lines' sequences of stops, the metro's included. */
+    private val allPatterns: List<Pattern> by lazy {
+        db.rawQuery("SELECT line, headsign, trips, stops, hops FROM patterns", null).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val line = lines[c.getLong(0)] ?: continue
+                    val ids = c.getBlob(3)
+                    val stops = LongArray(ids.size / 2) { (ids[it * 2].toLong() and 0xff) or ((ids[it * 2 + 1].toLong() and 0xff) shl 8) }
+                    add(Pattern(line, c.getString(1), c.getInt(2), stops, c.getBlob(4).map { (it.toInt() and 0xff) * 5 }.toIntArray()))
+                }
+            }
+        }
+    }
+
+    private fun isSurface(line: Line) = line.mode == Mode.BUS || line.mode == Mode.TRAM
+
+    /** The bus and tram lines' ones, under each stop they reach (all but their first). */
+    private val surfacePatterns: Map<Long, List<Pattern>> by lazy {
+        buildMap<Long, MutableList<Pattern>> {
+            for (p in allPatterns) if (isSurface(p.line)) for (s in p.stops.drop(1).distinct()) getOrPut(s) { mutableListOf() } += p
+        }
+    }
+
+    /** The ways the bus or tram [short] runs, both directions, the most usual first; empty for other lines. */
+    fun patternsOf(short: String): List<Pattern> =
+        allPatterns.filter { isSurface(it.line) && it.line.short.equals(short, ignoreCase = true) }.sortedByDescending { it.trips }
+
+    /** The directions and branches to list the stops of [short] by, a metro line too; empty for trains. */
+    fun directionsOf(short: String): List<Pattern> =
+        LineStops.directions(allPatterns.filter { it.line.short.equals(short, ignoreCase = true) })
+
+    /** Whether the stops of [line] can be listed in order. */
+    fun hasStopOrder(line: Line): Boolean = line.source == Source.ATM && allPatterns.any { it.line.short == line.short }
+
+    /** How the bus or tram [short] gets to [stop], the most usual way first; empty if one can't get off there. */
+    fun patternsTo(stop: Long, short: String): List<Pattern> =
+        surfacePatterns[stop].orEmpty().filter { it.line.short.equals(short, ignoreCase = true) }.sortedByDescending { it.trips }
+
+    /** The bus and tram lines one can get off at [stop] from. */
+    fun linesReaching(stop: Stop): List<Line> =
+        surfacePatterns[stop.id].orEmpty().map { it.line }.distinctBy { it.short }.sortedBy { lineOrder(it.short) }
 
     /** ATM's line with this number ("19", "M2"), if there's one. */
     fun atmLine(short: String): Line? = lines.values.firstOrNull { it.source == Source.ATM && it.short.equals(short, ignoreCase = true) }
@@ -199,6 +286,72 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
         }.distinctBy { it.train to it.departureSec }
     }
 
+    /** Everything the search for routes needs, but the trains. */
+    val network: io.github.ljlies.trasportami.routes.Network by lazy {
+        val stops = db.rawQuery("SELECT id, source, code, name, lat, lon, mode FROM stops", null).use { c ->
+            buildList {
+                while (c.moveToNext()) add(
+                    Stop(c.getLong(0), Source.entries[c.getInt(1)], c.getString(2), c.getString(3), c.getDouble(4), c.getDouble(5), c.getInt(6)),
+                )
+            }
+        }
+        val index = stops.indices.associateBy { stops[it].id }
+        val runs = db.rawQuery("SELECT line, headsign, stops, hops, starts FROM patterns", null).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val ids = c.getBlob(2)
+                    val hops = c.getBlob(3)
+                    val at = IntArray(hops.size + 1)
+                    for (i in hops.indices) at[i + 1] = at[i] + (hops[i].toInt() and 0xff) * 5
+                    add(io.github.ljlies.trasportami.routes.Run(
+                        lines.getValue(c.getLong(0)), c.getString(1),
+                        IntArray(ids.size / 2) { index.getValue((ids[it * 2].toLong() and 0xff) or ((ids[it * 2 + 1].toLong() and 0xff) shl 8)) },
+                        at, c.getBlob(4),
+                    ))
+                }
+            }
+        }
+        io.github.ljlies.trasportami.routes.Network(stops, runs)
+    }
+
+    /**
+     * The trains running between [fromSec] and [toSec] of [date], with the stops around Milan each
+     * calls at in that time (seconds from its midnight; the day before's trains can run past it).
+     */
+    fun trainsRunning(date: LocalDate, fromSec: Int, toSec: Int): List<io.github.ljlies.trasportami.routes.Train> {
+        val start = meta["trenord_service_start"]?.let { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE) } ?: return emptyList()
+        val services = db.rawQuery("SELECT id, days FROM services", null).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0) to c.getBlob(1)) } }
+        val index = network.index
+        val out = mutableListOf<io.github.ljlies.trasportami.routes.Train>()
+        for (back in 0L..1L) {
+            val day = (date.toEpochDay() - back - start.toEpochDay()).toInt()
+            if (day < 0) continue
+            val running = services.filter { (_, d) -> day / 8 < d.size && (d[day / 8].toInt() shr (day % 8)) and 1 == 1 }.map { it.first }
+            if (running.isEmpty()) continue
+            val shift = (back * 86_400).toInt()
+            val which = "service IN (${running.joinToString(",")}) AND "
+            val range = arrayOf((fromSec + shift).toString(), (toSec + shift).toString())
+            data class Call(val stop: Int, val time: Int, val headsign: String?)
+            val calls = LinkedHashMap<Triple<Long, String, Long>, MutableList<Call>>()
+            for (sql in listOf(
+                "SELECT line, train, service, stop, dep, headsign FROM train_deps WHERE ${which}dep BETWEEN ? AND ?",
+                "SELECT line, train, service, stop, arr, NULL FROM train_ends WHERE ${which}arr BETWEEN ? AND ?",
+            )) db.rawQuery(sql, range).use { c ->
+                while (c.moveToNext()) calls.getOrPut(Triple(c.getLong(0), c.getString(1), c.getLong(2))) { mutableListOf() } +=
+                    Call(index[c.getLong(3)] ?: continue, c.getInt(4) - shift, c.getString(5))
+            }
+            for ((k, list) in calls) {
+                if (list.size < 2) continue
+                list.sortBy { it.time }
+                out += io.github.ljlies.trasportami.routes.Train(
+                    lines[k.first] ?: continue, list.firstNotNullOfOrNull { it.headsign } ?: "", k.second,
+                    IntArray(list.size) { list[it].stop }, IntArray(list.size) { list[it].time },
+                )
+            }
+        }
+        return out
+    }
+
     companion object {
         /** Lower case, no accents, punctuation as spaces: "P.ta Romana" -> "p ta romana". */
         /** Lines in a natural order: M1…M5, then by number (2 before 10), then the rest. */
@@ -217,6 +370,11 @@ class TransitDb private constructor(private val db: SQLiteDatabase) {
                 .lowercase()
                 .replace(Regex("[^a-z0-9]+"), " ")
                 .trim()
+
+        private val LINE_WORDS = setOf("linea", "line", "tram", "bus", "autobus", "filobus")
+        /** With just a line searched for, how many of its nearest stops to show. */
+        private const val NEAREST_OF_LINE = 6
+        private const val MAX_LINES = 6
 
         private const val ASSET = "transit.db"
         @Volatile private var instance: TransitDb? = null

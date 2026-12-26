@@ -36,5 +36,11 @@ data class StopLine(val line: Line, val headsign: String, val hourly: ByteArray?
     fun tripsAt(dayType: Int, hour: Int): Int = hourly?.let { it[dayType * 24 + hour].toInt() and 0xff } ?: 0
 }
 
+/**
+ * A sequence of stops one of ATM's lines runs through, last one included, with the typical
+ * [hops] (seconds) between each and the next. A line has several: directions, short runs, variants.
+ */
+class Pattern(val line: Line, val headsign: String, val trips: Int, val stops: LongArray, val hops: IntArray)
+
 /** A scheduled train departure (from the timetable, when no live board is available). */
 data class TrainDeparture(val line: Line, val departureSec: Int, val headsign: String, val train: String, val service: Long)
