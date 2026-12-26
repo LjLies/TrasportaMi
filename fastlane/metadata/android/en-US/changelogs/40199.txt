@@ -1,2 +1,3 @@
 • With the app open, only tickets are read: other cards, such as health cards, are left to the apps that use them
 • ATM notices: the Christmas tree is shown in colour, and the green circle as a tick
+• Diagnostics can be shared as a file or as text. For ticket scans you choose the tickets, and where you scanned them is left out unless you add it
