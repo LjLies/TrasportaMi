@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.printToString
@@ -31,6 +30,8 @@ import io.github.ljlies.trasportami.ui.ContributeContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import io.github.ljlies.trasportami.ui.DiagnosticsScreen
+import io.github.ljlies.trasportami.ui.ShareDiagnosticsScreen
+import io.github.ljlies.trasportami.ui.ShareScansScreen
 import io.github.ljlies.trasportami.ui.SettingsScreen
 import io.github.ljlies.trasportami.ui.TicketScaffold
 import io.github.ljlies.trasportami.ui.TrasportaMiTheme
@@ -515,19 +516,49 @@ class ScreenshotTest {
 
     @Test fun settings() = shoot("09-settings") { SettingsScreen({}, {}, {}) }
 
-    @Test fun diagnostics() = shoot("10-diagnostics") { DiagnosticsScreen {} }
+    @Test fun diagnostics() = diagnostics("en")
 
-    /** Choosing which tickets go in a file of scans, in Italian. */
-    @Test @Config(qualifiers = "it-w411dp-h1600dp-xhdpi")
-    fun diagnosticsScans() {
-        val store = TicketStore(RuntimeEnvironment.getApplication())
-        listOf("a_after_tapout", "used_after_topup", "mi1mi3_loaded_b").forEach { store.add(dump(it)) }
-        shoot("10b-diagnostics-scans-it") { DiagnosticsScreen {} }
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun diagnosticsItalian() = diagnostics("it")
+
+    @Test fun clearError() = clearError("en", "Clear")
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun clearErrorItalian() = clearError("it", "Cancella")
+
+    @Test fun shareDiagnostics() = shoot("10c-share-diagnostics-en") { ShareDiagnosticsScreen {} }
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun shareDiagnosticsItalian() = shoot("10c-share-diagnostics-it") { ShareDiagnosticsScreen {} }
+
+    @Test fun shareScans() = withScans { shoot("10d-share-scans-en") { ShareScansScreen {} } }
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun shareScansItalian() = withScans { shoot("10d-share-scans-it") { ShareScansScreen {} } }
+
+    /** Tickets read before, with one left out of what's shared. */
+    private fun withScans(block: () -> Unit) {
+        val app = RuntimeEnvironment.getApplication()
+        val names = listOf("a_after_tapout", "used_after_topup", "mi1mi3_loaded_b")
+        names.forEach { TicketStore(app).add(dump(it)) }
+        io.github.ljlies.trasportami.Settings(app).unsharedTickets = setOf(dump(names[1]).uidHex)
+        block()
+    }
+
+    private fun diagnostics(language: String) = withScans {
+        io.github.ljlies.trasportami.news.NewsJob.recordError(RuntimeEnvironment.getApplication(), Exception("Example").apply { stackTrace = emptyArray() })
+        shoot("10-diagnostics-$language") { DiagnosticsScreen(onShare = {}, onShareScans = {}, onBack = {}) }
+    }
+
+    private fun clearError(language: String, clear: String) {
+        diagnostics(language)
         compose.mainClock.autoAdvance = true
-        compose.onNodeWithText("Scegli i biglietti").performScrollTo().performClick()
+        compose.onNodeWithText(clear).performClick()
         compose.waitForIdle()
-        save(File(System.getProperty("screenshots")!!, "10c-diagnostics-tickets-it.png"))
-        store.clear()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        // The dialog is a window of its own
+        val bitmap = compose.onNode(androidx.compose.ui.test.isDialog()).captureToImage().asAndroidBitmap()
+        File(System.getProperty("screenshots")!!, "10b-clear-$language.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun about() = shoot("11-about") { AboutScreen {} }

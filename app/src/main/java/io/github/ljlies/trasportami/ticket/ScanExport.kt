@@ -22,6 +22,7 @@ object ScanExport {
         return JSONObject()
             .put("app", app)
             // Which phones can read the counters, for one, depends on the phone
+            .put("android", FileShare.android)
             .put("phone", FileShare.phone)
             .put("exportedAt", System.currentTimeMillis())
             .put("scans", JSONArray(scans.sortedBy { it.scannedAt }.map { scan ->
@@ -39,6 +40,6 @@ object ScanExport {
     fun shareIntent(context: Context, withLocation: Boolean, leftOut: Set<String>): Intent? {
         val scans = TicketStore(context).all().filter { it.uidHex !in leftOut }
         if (scans.isEmpty()) return null
-        return FileShare.intent(context, "scans", "json", "application/json", json(scans, withLocation = withLocation).toString(1))
+        return FileShare.file(context, "scans", "json", "application/json", json(scans, withLocation = withLocation).toString(1))
     }
 }

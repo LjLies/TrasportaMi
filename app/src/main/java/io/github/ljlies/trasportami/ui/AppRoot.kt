@@ -45,10 +45,10 @@ import io.github.ljlies.trasportami.nearby.NearbyViewModel
 import io.github.ljlies.trasportami.ticket.TicketViewModel
 
 enum class Screen {
-    MAIN, SETTINGS, DIAGNOSTICS, ABOUT;
+    MAIN, SETTINGS, DIAGNOSTICS, ABOUT, SHARE_DIAGNOSTICS, SHARE_SCANS;
 
     /** Where back leads from here */
-    val parent get() = when (this) { MAIN, SETTINGS -> MAIN; DIAGNOSTICS, ABOUT -> SETTINGS }
+    val parent get() = when (this) { MAIN, SETTINGS -> MAIN; DIAGNOSTICS, ABOUT -> SETTINGS; SHARE_DIAGNOSTICS, SHARE_SCANS -> DIAGNOSTICS }
 }
 enum class Tab { NEARBY, LINES, TICKET }
 
@@ -135,7 +135,13 @@ fun AppRoot(
                 onDiagnostics = { screen = Screen.DIAGNOSTICS },
                 onAbout = { screen = Screen.ABOUT },
             )
-            Screen.DIAGNOSTICS -> DiagnosticsScreen(onBack = ::back)
+            Screen.DIAGNOSTICS -> DiagnosticsScreen(
+                onShare = { screen = Screen.SHARE_DIAGNOSTICS },
+                onShareScans = { screen = Screen.SHARE_SCANS },
+                onBack = ::back,
+            )
+            Screen.SHARE_DIAGNOSTICS -> ShareDiagnosticsScreen(onBack = ::back)
+            Screen.SHARE_SCANS -> ShareScansScreen(onBack = ::back)
             Screen.ABOUT -> AboutScreen(onBack = ::back)
         }
     }

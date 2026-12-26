@@ -54,6 +54,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("share_scan_locations", false)
         set(v) = prefs.edit().putBoolean("share_scan_locations", v).apply()
 
+    /** Diagnostics: the report has the stop tested and the lines watched. */
+    var shareStopsAndLines: Boolean
+        get() = prefs.getBoolean("share_stops_lines", false)
+        set(v) = prefs.edit().putBoolean("share_stops_lines", v).apply()
+
     /** Diagnostics: tickets (by UID) the user leaves out of a file of scans. */
     var unsharedTickets: Set<String>
         get() = prefs.getStringSet("unshared_tickets", emptySet()) ?: emptySet()

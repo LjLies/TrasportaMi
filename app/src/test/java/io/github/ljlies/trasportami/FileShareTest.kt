@@ -39,23 +39,23 @@ class FileShareTest {
     fun sharesTheWholeTextAsAFile() {
         val context = RuntimeEnvironment.getApplication()
         val report = "Linea 1: deviazione così\n".repeat(20_000)
-        val send = FileShare.intent(context, "atm-notices", "txt", "text/plain", report)
+        val send = FileShare.file(context, "diagnostics", "txt", "text/plain", report)
             .getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
         assertEquals("text/plain", send.type)
         assertFalse(send.hasExtra(Intent.EXTRA_TEXT))
         val uri = send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!
-        assertTrue(uri.lastPathSegment!!.matches(Regex("trasportami-atm-notices-\\d{4}-\\d{2}-\\d{2}-\\d{6}\\.txt")))
+        assertTrue(uri.lastPathSegment!!.matches(Regex("trasportami-diagnostics-\\d{4}-\\d{2}-\\d{2}-\\d{6}\\.txt")))
         assertEquals(report, context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
     }
 
     @Test
     fun keepsSharedFilesForADay() {
         val context = RuntimeEnvironment.getApplication()
-        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
         val hour = 60 * 60 * 1000L
         val old = File(dir, "old.txt").apply { writeText("x"); setLastModified(System.currentTimeMillis() - 25 * hour) }
         val recent = File(dir, "recent.txt").apply { writeText("x"); setLastModified(System.currentTimeMillis() - 23 * hour) }
-        FileShare.intent(context, "scans", "json", "application/json", "{}")
+        FileShare.file(context, "scans", "json", "application/json", "{}")
         assertFalse(old.exists())
         assertTrue(recent.exists())
     }
