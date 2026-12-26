@@ -306,17 +306,31 @@
     <string name="diag_survey_title">ATM notices survey</string>
     <string name="diag_survey_desc">Asks GiroMilano about one stop at a time (about 60 stops, one every 4 seconds: about 5 minutes; the screen stays on) to see whether its line notices are the same as ATM\'s planned changes, and whether they also come in English. Stops early if ATM stops answering. Only in debug builds. Share the report with the developer.</string>
     <string name="diag_survey_run">Run the survey</string>
-    <string name="diag_survey_share">Share the report</string>
     <string name="diag_scans">Ticket scans</string>
     <plurals name="diag_scans_count">
         <item quantity="one">%1$d scan kept on this phone</item>
         <item quantity="other">%1$d scans kept on this phone</item>
     </plurals>
-    <string name="diag_scans_hint">Everything read from each ticket, including what the app doesn\'t show yet. Sharing them helps work out how tickets store bus and tram rides. The file contains the tickets\' serial numbers.</string>
-    <string name="diag_scans_share">Share the scans</string>
+    <string name="diag_scans_other">Other card %1$s</string>
     <string name="diag_scans_location">Include where each scan was made</string>
     <string name="diag_scans_location_warning">The file will show where you were each time you scanned a ticket (as far as the phone already knew). Only share it with someone you trust with that.</string>
     <string name="diag_clear">Clear</string>
+    <string name="share">Share</string>
+    <string name="share_file">As file</string>
+    <string name="share_text">As text</string>
+    <string name="share_diag_title">Share diagnostics</string>
+    <string name="share_diag_about">What Diagnostics shows: the last background news error and check, the emoji seen on ATM\'s board and the results of the tests. It also gives the app\'s version, the Android version and your phone\'s model.</string>
+    <string name="share_diag_stops">Include stops and lines</string>
+    <string name="share_diag_stops_desc">Adds the stop you tested, with its waits, and the lines you were travelling on or following at the last check. They can tell where you are or where you go.</string>
+    <string name="share_scans_title">Share ticket scans</string>
+    <string name="share_scans_about">Everything read from each ticket, including what the app doesn\'t show yet. Sharing the scans helps work out how tickets store bus and tram rides. The file has the tickets\' serial numbers, when you scanned them, the journeys on them (times, stations, lines and vehicles), the Android version and your phone\'s model.</string>
+    <string name="share_tickets_heading">Tickets</string>
+    <string name="diag_clear_title">Clear the last background news error?</string>
+    <string name="diag_clear_text">It can\'t be brought back.</string>
+    <plurals name="share_tickets">
+        <item quantity="one">Share %1$d ticket</item>
+        <item quantity="other">Share %1$d tickets</item>
+    </plurals>
     <string name="tab_lines">My lines</string>
     <string name="lines_search">Search lines</string>
     <string name="lines_search_hint">Line number or route</string>

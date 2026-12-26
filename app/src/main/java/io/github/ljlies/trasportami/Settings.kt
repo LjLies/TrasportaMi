@@ -49,6 +49,21 @@ class Settings(context: Context) {
         }
         set(v) = prefs.edit().putString("user_names", JSONObject(v).toString()).apply()
 
+    /** Diagnostics: a file of ticket scans says where each was made. */
+    var shareScanLocations: Boolean
+        get() = prefs.getBoolean("share_scan_locations", false)
+        set(v) = prefs.edit().putBoolean("share_scan_locations", v).apply()
+
+    /** Diagnostics: the report has the stop tested and the lines watched. */
+    var shareStopsAndLines: Boolean
+        get() = prefs.getBoolean("share_stops_lines", false)
+        set(v) = prefs.edit().putBoolean("share_stops_lines", v).apply()
+
+    /** Diagnostics: tickets (by UID) the user leaves out of a file of scans. */
+    var unsharedTickets: Set<String>
+        get() = prefs.getStringSet("unshared_tickets", emptySet()) ?: emptySet()
+        set(v) = prefs.edit().putStringSet("unshared_tickets", v).apply()
+
     /** Walking speed for "reachable on foot", km/h. */
     var walkingKmh: Float
         get() = prefs.getFloat("walking_kmh", 4.5f)

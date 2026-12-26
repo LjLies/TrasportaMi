@@ -37,7 +37,7 @@ Hold a Milan paper ticket to the phone (NFC) to see:
 - an **expiry reminder** a few minutes before the end (5–30, default 10) and an optional ongoing
   **countdown notification**.
 
-Holding a ticket to the phone opens the app even when it's closed. Scans stay on the phone (with where the phone was, if it already knew); Diagnostics can share them, raw, to help work out what tickets record.
+Holding a ticket to the phone opens the app even when it's closed. Scans stay on the phone (with where the phone was, if it already knew); Diagnostics (in Settings) can share them, raw, to help work out what tickets record. You choose which tickets go in the file, and whether it says where you scanned them.
 
 The ticket format isn't public. The decoding comes from reverse engineering of Milan paper
 tickets done for this project (the layout is also documented in the `milan-ultralight` branch of
