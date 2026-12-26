@@ -30,6 +30,8 @@ import io.github.ljlies.trasportami.ui.ContributeContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import io.github.ljlies.trasportami.ui.DiagnosticsScreen
+import io.github.ljlies.trasportami.ui.ShareDiagnosticsScreen
+import io.github.ljlies.trasportami.ui.ShareScansScreen
 import io.github.ljlies.trasportami.ui.SettingsScreen
 import io.github.ljlies.trasportami.ui.TicketScaffold
 import io.github.ljlies.trasportami.ui.TrasportaMiTheme
@@ -192,6 +194,7 @@ class ScreenshotTest {
         extraAlerts: List<io.github.ljlies.trasportami.realtime.AlertItem> = emptyList(), lat: Double = 45.4806, lon: Double = 9.1628): io.github.ljlies.trasportami.nearby.NearbyState {
         val app = RuntimeEnvironment.getApplication()
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(app)
+        // A Wednesday within the timetables in transit.db: before they start, no train is found
         val now = java.time.ZonedDateTime.of(2027, 1, 20, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Rome"))
         val homepage = homepageHtml ?: javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
         val report = io.github.ljlies.trasportami.realtime.MetroStatus.parseHomepage(homepage)!!
@@ -331,6 +334,15 @@ class ScreenshotTest {
             .replace(Regex("Messaggio\"> <td colspan=\"2\">.*?</td>", RegexOption.DOT_MATCHES_ALL), "Messaggio\"> <td colspan=\"2\"> </td>")
         io.github.ljlies.trasportami.ui.NearbyScaffold(nearbyState(false, html, "atm/alerts_strike.json"), true, 40f,
             androidx.compose.foundation.layout.WindowInsets(0), {}, {}, {}, { _, _ -> })
+    }
+
+    /** Marks not in the recorded boards: 🎄 in colour, 🟢 as a tick like ✅, an unknown one as "i". */
+    @Test fun boardMarks() = shoot("16b-board-marks") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
+            for (t in listOf("🎄Metro, bus e tram sono in servizio dalle 7 alle 19:30 circa.", "🟢 M3. La circolazione è regolare.",
+                "✅ Tram 1. La circolazione è regolare.", "🚧 Tram 4. È sostituito dal bus B4.", "🦄 Tram 5. Devia."))
+                io.github.ljlies.trasportami.ui.BoardNote(t, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+        }
     }
 
     /** The board's notices, as in its dialog: every mark an icon in the same style. */
@@ -553,7 +565,50 @@ class ScreenshotTest {
 
     @Test fun settings() = shoot("09-settings") { SettingsScreen({}, {}, {}) }
 
-    @Test fun diagnostics() = shoot("10-diagnostics") { DiagnosticsScreen {} }
+    @Test fun diagnostics() = diagnostics("en")
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun diagnosticsItalian() = diagnostics("it")
+
+    @Test fun clearError() = clearError("en", "Clear")
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun clearErrorItalian() = clearError("it", "Cancella")
+
+    @Test fun shareDiagnostics() = shoot("10c-share-diagnostics-en") { ShareDiagnosticsScreen {} }
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun shareDiagnosticsItalian() = shoot("10c-share-diagnostics-it") { ShareDiagnosticsScreen {} }
+
+    @Test fun shareScans() = withScans { shoot("10d-share-scans-en") { ShareScansScreen {} } }
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun shareScansItalian() = withScans { shoot("10d-share-scans-it") { ShareScansScreen {} } }
+
+    /** Tickets read before, with one left out of what's shared. */
+    private fun withScans(block: () -> Unit) {
+        val app = RuntimeEnvironment.getApplication()
+        val names = listOf("a_after_tapout", "used_after_topup", "mi1mi3_loaded_b")
+        names.forEach { TicketStore(app).add(dump(it)) }
+        io.github.ljlies.trasportami.Settings(app).unsharedTickets = setOf(dump(names[1]).uidHex)
+        block()
+    }
+
+    private fun diagnostics(language: String) = withScans {
+        io.github.ljlies.trasportami.news.NewsJob.recordError(RuntimeEnvironment.getApplication(), Exception("Example").apply { stackTrace = emptyArray() })
+        shoot("10-diagnostics-$language") { DiagnosticsScreen(onShare = {}, onShareScans = {}, onBack = {}) }
+    }
+
+    private fun clearError(language: String, clear: String) {
+        diagnostics(language)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText(clear).performClick()
+        compose.waitForIdle()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        // The dialog is a window of its own
+        val bitmap = compose.onNode(androidx.compose.ui.test.isDialog()).captureToImage().asAndroidBitmap()
+        File(System.getProperty("screenshots")!!, "10b-clear-$language.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     @Test fun about() = shoot("11-about") { AboutScreen {} }
 

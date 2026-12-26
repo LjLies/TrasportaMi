@@ -87,7 +87,6 @@ object NoticeSurvey {
 
     suspend fun run(context: Context, progress: (String) -> Unit): String {
         val out = StringBuilder()
-        out.appendLine("TrasportaMi ${BuildConfig.VERSION_NAME} · notice survey · ${java.time.LocalDateTime.now().withNano(0)}")
         progress("InfoTraffico")
         val itHtml = withContext(Dispatchers.IO) { get(INDEX_IT) }
         val enHtml = withContext(Dispatchers.IO) { get(INDEX_EN) }

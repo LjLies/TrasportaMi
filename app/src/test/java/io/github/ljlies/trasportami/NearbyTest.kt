@@ -292,6 +292,10 @@ class NearbyTest {
         assertEquals(2, imp.size)
         assertEquals("", io.github.ljlies.trasportami.realtime.AtmAlerts.leadingEmoji("x") ?: "")
         assertEquals("🅿️", io.github.ljlies.trasportami.realtime.AtmAlerts.leadingEmoji("🅿️ I parcheggi"))
+        // ATM may leave no space after the emoji
+        assertEquals("🎄", io.github.ljlies.trasportami.realtime.AtmAlerts.leadingEmoji("🎄Le linee metropolitane"))
+        for (e in listOf("🎄", "🟢", "✅", "🪧")) assertTrue(e, io.github.ljlies.trasportami.ui.hasBoardIcon(e))
+        assertFalse(io.github.ljlies.trasportami.ui.hasBoardIcon("🦄"))
         // Closed means not running; closing early or in part doesn't
         val ms = io.github.ljlies.trasportami.realtime.MetroStatus
         assertTrue(ms.closed("Chiusa")); assertTrue(ms.closed("Sospesa")); assertTrue(ms.closed("Closed"))
