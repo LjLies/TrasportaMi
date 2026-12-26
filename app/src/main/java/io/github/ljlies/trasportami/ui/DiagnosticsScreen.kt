@@ -190,12 +190,22 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             }
             survey?.let { report ->
                 SoftCard {
-                    OutlinedButton(onClick = {
-                        context.startActivity(android.content.Intent.createChooser(
-                            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(android.content.Intent.EXTRA_TEXT, report), null,
-                        ))
-                    }) { Text(stringResource(R.string.diag_survey_share)) }
+                    Text(stringResource(R.string.diag_survey_share), style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                context.startActivity(withContext(Dispatchers.IO) {
+                                    io.github.ljlies.trasportami.FileShare.intent(context, "atm-notices", "txt", "text/plain", report)
+                                })
+                            }
+                        }) { Text(stringResource(R.string.diag_share_file)) }
+                        OutlinedButton(onClick = {
+                            context.startActivity(android.content.Intent.createChooser(
+                                android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                    .putExtra(android.content.Intent.EXTRA_TEXT, report), null,
+                            ))
+                        }) { Text(stringResource(R.string.diag_share_text)) }
+                    }
                     Text(report, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }
             }

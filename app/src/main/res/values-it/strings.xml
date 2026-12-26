@@ -308,6 +308,8 @@
     <string name="diag_survey_desc">Chiede a GiroMilano una fermata alla volta (circa 60 fermate, una ogni 4 secondi: circa 5 minuti; lo schermo resta acceso) per vedere se gli avvisi delle linee sono gli stessi dei cambiamenti programmati di ATM, e se arrivano anche in inglese. Si ferma prima se ATM smette di rispondere. Solo nelle versioni di debug. Condividi il resoconto con lo sviluppatore.</string>
     <string name="diag_survey_run">Avvia l\'indagine</string>
     <string name="diag_survey_share">Condividi il resoconto</string>
+    <string name="diag_share_file">Come file</string>
+    <string name="diag_share_text">Come testo</string>
     <string name="diag_scans">Scansioni dei biglietti</string>
     <plurals name="diag_scans_count">
         <item quantity="one">%1$d scansione conservata sul telefono</item>
