@@ -18,9 +18,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,10 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.ljlies.trasportami.FileShare
@@ -50,7 +55,8 @@ import java.time.ZoneId
 
 /*
  * The screens that share something from Diagnostics. Their layout and words are the same in all
- * of LjL's apps: see "Sharing logs" in LjL-Droid's docs/app-guidelines.md before changing them.
+ * of LjL's apps, and come from docs/log-sharing/LogSharing.kt in LjL-Droid: see "Sharing logs" in
+ * its docs/app-guidelines.md before changing them.
  */
 
 /** The text report of what Diagnostics shows. */
@@ -93,19 +99,22 @@ fun ShareScansScreen(onBack: () -> Unit) {
             withLocation = it
             settings.shareScanLocations = it
         }
-        SectionTitle(stringResource(R.string.share_tickets_heading))
+        Text(
+            stringResource(R.string.share_tickets_heading),
+            Modifier.padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 4.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+        )
         for (t in tickets) ListItem(
-            checked = t.uidHex !in leftOut,
-            onCheckedChange = { on ->
-                leftOut = if (on) leftOut - t.uidHex else leftOut + t.uidHex
+            onClick = {
+                leftOut = if (t.uidHex in leftOut) leftOut - t.uidHex else leftOut + t.uidHex
                 settings.unsharedTickets = leftOut
             },
+            modifier = Modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(t.uidHex !in leftOut) },
             leadingContent = { Checkbox(checked = t.uidHex !in leftOut, onCheckedChange = null) },
             supportingContent = {
                 val read = Instant.ofEpochMilli(t.scannedAt).atZone(ZoneId.systemDefault())
                 Text(stringResource(R.string.read_at, whenText(read, Instant.now())))
             },
-            colors = itemColors(),
         ) {
             Text(
                 if (StibmTicket.isStibm(t)) stringResource(R.string.ticket_number, StibmTicket(t).printedNumber)
@@ -138,23 +147,23 @@ private fun ShareScreen(
     Scaffold(
         topBar = { BackTopBar(title, onBack) },
         bottomBar = {
-            Column(Modifier.navigationBarsPadding().fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                summary?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { share(file) }, enabled = enabled, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.share_file)) }
-                    if (text != null) FilledTonalButton(onClick = { share(text) }, enabled = enabled, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.share_text))
+            Surface {
+                Column(Modifier.navigationBarsPadding().fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    summary?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { share(file) }, enabled = enabled, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.share_file)) }
+                        if (text != null) FilledTonalButton(onClick = { share(text) }, enabled = enabled, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.share_text))
+                        }
                     }
                 }
             }
         },
     ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        // List items have side margins of their own: the rest is given the same ones
+        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
             Text(
-                about, modifier = Modifier.padding(horizontal = 16.dp),
+                about, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             choices()
@@ -165,16 +174,8 @@ private fun ShareScreen(
 /** A kind of private data to include: a tap anywhere on the row changes it. */
 @Composable
 private fun SwitchItem(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) = ListItem(
-    checked = checked, onCheckedChange = onChange,
+    onClick = { onChange(!checked) },
+    modifier = Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(checked) },
     supportingContent = { Text(desc) },
     trailingContent = { Switch(checked = checked, onCheckedChange = null) },
-    colors = itemColors(),
 ) { Text(title) }
-
-/** The same colours ticked or not: the switch or the checkbox says it. */
-@Composable
-private fun itemColors() = ListItemDefaults.colors(
-    containerColor = Color.Transparent, selectedContainerColor = Color.Transparent,
-    selectedContentColor = MaterialTheme.colorScheme.onSurface,
-    selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-)
