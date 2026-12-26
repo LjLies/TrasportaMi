@@ -28,8 +28,8 @@ android {
         applicationId = "io.github.ljlies.trasportami"
         minSdk = 26
         targetSdk = 35
-        versionCode = 50001
-        versionName = "0.5.0-beta1"
+        versionCode = 50002
+        versionName = "0.5.0-beta2"
         // Where station contributions are filed (prefilled GitHub issue)
         // Where station names are sent by email (an alias that forwards to the maintainer)
         buildConfigField("String", "REPORT_EMAIL", "\"trasportami@ljlies.anonaddy.com\"")
