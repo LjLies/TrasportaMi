@@ -47,10 +47,10 @@ import io.github.ljlies.trasportami.nearby.NearbyViewModel
 import io.github.ljlies.trasportami.ticket.TicketViewModel
 
 enum class Screen {
-    MAIN, SETTINGS, DIAGNOSTICS, ABOUT, LINE, ROUTES;
+    MAIN, SETTINGS, DIAGNOSTICS, ABOUT, SHARE_DIAGNOSTICS, SHARE_SCANS, LINE, ROUTES;
 
     /** Where back leads from here */
-    val parent get() = when (this) { MAIN, SETTINGS, LINE, ROUTES -> MAIN; DIAGNOSTICS, ABOUT -> SETTINGS }
+    val parent get() = when (this) { MAIN, SETTINGS, LINE, ROUTES -> MAIN; DIAGNOSTICS, ABOUT -> SETTINGS; SHARE_DIAGNOSTICS, SHARE_SCANS -> DIAGNOSTICS }
 }
 private val LINE_SAVER = androidx.compose.runtime.saveable.listSaver<LineRequest, Any>(
     save = { listOf(it.line, it.from ?: -1L, it.towards ?: -1L, it.aboard) },
@@ -185,7 +185,13 @@ fun AppRoot(
                 onDiagnostics = { screen = Screen.DIAGNOSTICS },
                 onAbout = { screen = Screen.ABOUT },
             )
-            Screen.DIAGNOSTICS -> DiagnosticsScreen(onBack = ::back)
+            Screen.DIAGNOSTICS -> DiagnosticsScreen(
+                onShare = { screen = Screen.SHARE_DIAGNOSTICS },
+                onShareScans = { screen = Screen.SHARE_SCANS },
+                onBack = ::back,
+            )
+            Screen.SHARE_DIAGNOSTICS -> ShareDiagnosticsScreen(onBack = ::back)
+            Screen.SHARE_SCANS -> ShareScansScreen(onBack = ::back)
             Screen.ABOUT -> AboutScreen(onBack = ::back)
             Screen.ROUTES -> if (routes != null) RoutesScreen(routes, onBack = ::back)
             Screen.LINE -> kept.SaveableStateProvider("line $linesOpened") {
