@@ -5,38 +5,50 @@ package io.github.ljlies.trasportami.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.ljlies.trasportami.R
+import io.github.ljlies.trasportami.Settings
 import io.github.ljlies.trasportami.diag.AtmProbe
+import io.github.ljlies.trasportami.ticket.ScanExport
+import io.github.ljlies.trasportami.ticket.StibmTicket
+import io.github.ljlies.trasportami.ticket.TicketStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
 
 /** Checks, from this phone, which way of reading ATM waiting times works. */
 @Composable
@@ -99,31 +111,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 Text(emoji.joinToString("  ") { if (hasBoardIcon(it)) it else "$it?" }, style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(R.string.diag_board_emoji_hint), style = MaterialTheme.typography.bodySmall)
             }
-            // The raw ticket scans, for research on tickets read with this app only
-            val scanCount = remember { io.github.ljlies.trasportami.ticket.TicketStore(context).all().size }
-            SoftCard {
-                Text(stringResource(R.string.diag_scans), style = MaterialTheme.typography.titleSmall)
-                Text(
-                    pluralStringResource(R.plurals.diag_scans_count, scanCount, scanCount),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(stringResource(R.string.diag_scans_hint), style = MaterialTheme.typography.bodySmall)
-                var withLocation by remember { mutableStateOf(true) }
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    androidx.compose.material3.Checkbox(checked = withLocation, onCheckedChange = { withLocation = it })
-                    Text(stringResource(R.string.diag_scans_location), style = MaterialTheme.typography.bodyMedium)
-                }
-                if (withLocation) Text(
-                    stringResource(R.string.diag_scans_location_warning), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                OutlinedButton(enabled = scanCount > 0, onClick = {
-                    scope.launch {
-                        val intent = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.ticket.ScanExport.shareIntent(context, withLocation) }
-                        intent?.let(context::startActivity)
-                    }
-                }) { Text(stringResource(R.string.diag_scans_share)) }
-            }
+            ScansCard()
             Text(
                 stringResource(R.string.atm_notice), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -177,7 +165,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     try {
                         survey = io.github.ljlies.trasportami.diag.NoticeSurvey.run(context) { surveyStep = it }
                     } catch (e: Exception) {
-                        survey = e.toString()
+                        survey = io.github.ljlies.trasportami.FileShare.header("notice survey") + "\n" + e
                     } finally {
                         surveying = false
                         view.keepScreenOn = false
@@ -210,6 +198,77 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** The raw ticket scans, for research on tickets read with this app only. */
+@Composable
+private fun ScansCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings = remember { Settings(context) }
+    // The scans of each ticket, the last one read first
+    val tickets = remember {
+        TicketStore(context).all().groupBy { it.uidHex }.values.sortedByDescending { scans -> scans.maxOf { it.scannedAt } }
+    }
+    var leftOut by remember { mutableStateOf(settings.unsharedTickets) }
+    var withLocation by remember { mutableStateOf(settings.shareScanLocations) }
+    var choosing by remember { mutableStateOf(false) }
+    val chosen = tickets.filter { it.first().uidHex !in leftOut }
+    val scanCount = tickets.sumOf { it.size }
+    SoftCard {
+        Text(stringResource(R.string.diag_scans), style = MaterialTheme.typography.titleSmall)
+        Text(pluralStringResource(R.plurals.diag_scans_count, scanCount, scanCount), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.diag_scans_hint), style = MaterialTheme.typography.bodySmall)
+        CheckRow(withLocation, { withLocation = it; settings.shareScanLocations = it }) {
+            Text(stringResource(R.string.diag_scans_location), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (withLocation) Text(
+            stringResource(R.string.diag_scans_location_warning), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        if (tickets.isNotEmpty()) {
+            Text(stringResource(R.string.diag_scans_chosen, chosen.size, tickets.size), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { choosing = !choosing }) {
+                Text(stringResource(if (choosing) R.string.diag_scans_choose_done else R.string.diag_scans_choose))
+            }
+        }
+        if (choosing) for (scans in tickets) {
+            val last = scans.maxBy { it.scannedAt }
+            CheckRow(last.uidHex !in leftOut, { on ->
+                leftOut = if (on) leftOut - last.uidHex else leftOut + last.uidHex
+                settings.unsharedTickets = leftOut
+            }) {
+                Text(
+                    if (StibmTicket.isStibm(last)) stringResource(R.string.ticket_number, StibmTicket(last).printedNumber)
+                    else stringResource(R.string.diag_scans_other, last.uidHex),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                val read = Instant.ofEpochMilli(last.scannedAt).atZone(ZoneId.systemDefault())
+                Text(
+                    stringResource(R.string.read_at, whenText(read, Instant.now())), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        OutlinedButton(enabled = chosen.isNotEmpty(), onClick = {
+            scope.launch {
+                val intent = withContext(Dispatchers.IO) { ScanExport.shareIntent(context, withLocation, leftOut) }
+                intent?.let(context::startActivity)
+            }
+        }) { Text(stringResource(R.string.diag_scans_share)) }
+    }
+}
+
+/** A checkbox with its text: a tap anywhere on the row changes it. */
+@Composable
+private fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, label: @Composable ColumnScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Column(content = label)
     }
 }
 

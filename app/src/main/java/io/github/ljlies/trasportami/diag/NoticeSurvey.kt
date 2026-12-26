@@ -5,6 +5,7 @@ package io.github.ljlies.trasportami.diag
 
 import android.content.Context
 import io.github.ljlies.trasportami.BuildConfig
+import io.github.ljlies.trasportami.FileShare
 import io.github.ljlies.trasportami.realtime.AtmAlerts
 import io.github.ljlies.trasportami.realtime.GiroMilano
 import io.github.ljlies.trasportami.transit.TransitDb
@@ -87,7 +88,7 @@ object NoticeSurvey {
 
     suspend fun run(context: Context, progress: (String) -> Unit): String {
         val out = StringBuilder()
-        out.appendLine("TrasportaMi ${BuildConfig.VERSION_NAME} · notice survey · ${java.time.LocalDateTime.now().withNano(0)}")
+        out.appendLine(FileShare.header("notice survey"))
         progress("InfoTraffico")
         val itHtml = withContext(Dispatchers.IO) { get(INDEX_IT) }
         val enHtml = withContext(Dispatchers.IO) { get(INDEX_EN) }

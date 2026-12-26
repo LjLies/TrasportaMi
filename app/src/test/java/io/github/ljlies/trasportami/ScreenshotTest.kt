@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.printToString
@@ -515,6 +516,19 @@ class ScreenshotTest {
     @Test fun settings() = shoot("09-settings") { SettingsScreen({}, {}, {}) }
 
     @Test fun diagnostics() = shoot("10-diagnostics") { DiagnosticsScreen {} }
+
+    /** Choosing which tickets go in a file of scans, in Italian. */
+    @Test @Config(qualifiers = "it-w411dp-h1600dp-xhdpi")
+    fun diagnosticsScans() {
+        val store = TicketStore(RuntimeEnvironment.getApplication())
+        listOf("a_after_tapout", "used_after_topup", "mi1mi3_loaded_b").forEach { store.add(dump(it)) }
+        shoot("10b-diagnostics-scans-it") { DiagnosticsScreen {} }
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Scegli i biglietti").performScrollTo().performClick()
+        compose.waitForIdle()
+        save(File(System.getProperty("screenshots")!!, "10c-diagnostics-tickets-it.png"))
+        store.clear()
+    }
 
     @Test fun about() = shoot("11-about") { AboutScreen {} }
 }

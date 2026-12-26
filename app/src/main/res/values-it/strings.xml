@@ -316,7 +316,11 @@
         <item quantity="many">%1$d scansioni conservate sul telefono</item>
         <item quantity="other">%1$d scansioni conservate sul telefono</item>
     </plurals>
-    <string name="diag_scans_hint">Tutto ciò che è stato letto da ogni biglietto, anche quello che l\'app ancora non mostra. Condividerle aiuta a capire come i biglietti registrano le corse su bus e tram. Il file contiene i numeri di serie dei biglietti.</string>
+    <string name="diag_scans_hint">Tutto ciò che è stato letto da ogni biglietto, anche quello che l\'app ancora non mostra. Condividerle aiuta a capire come i biglietti registrano le corse su bus e tram. Il file contiene i numeri di serie dei biglietti, quando li hai scansionati, i viaggi che riportano (orari, stazioni, linee e vetture) e il modello del telefono.</string>
+    <string name="diag_scans_chosen">Biglietti nel file: %1$d su %2$d</string>
+    <string name="diag_scans_choose">Scegli i biglietti</string>
+    <string name="diag_scans_choose_done">Chiudi l\'elenco</string>
+    <string name="diag_scans_other">Altra tessera %1$s</string>
     <string name="diag_scans_share">Condividi le scansioni</string>
     <string name="diag_scans_location">Includi dove è stata fatta ogni scansione</string>
     <string name="diag_scans_location_warning">Il file mostrerà dove eri ogni volta che hai scansionato un biglietto (per quanto il telefono lo sapesse già). Condividilo solo con qualcuno a cui affideresti questa informazione.</string>

@@ -314,7 +314,11 @@
         <item quantity="one">%1$d scan kept on this phone</item>
         <item quantity="other">%1$d scans kept on this phone</item>
     </plurals>
-    <string name="diag_scans_hint">Everything read from each ticket, including what the app doesn\'t show yet. Sharing them helps work out how tickets store bus and tram rides. The file contains the tickets\' serial numbers.</string>
+    <string name="diag_scans_hint">Everything read from each ticket, including what the app doesn\'t show yet. Sharing them helps work out how tickets store bus and tram rides. The file contains the tickets\' serial numbers, when you scanned them, the journeys on them (times, stations, lines and vehicles) and your phone\'s model.</string>
+    <string name="diag_scans_chosen">%1$d of %2$d tickets in the file</string>
+    <string name="diag_scans_choose">Choose tickets</string>
+    <string name="diag_scans_choose_done">Close the list</string>
+    <string name="diag_scans_other">Other card %1$s</string>
     <string name="diag_scans_share">Share the scans</string>
     <string name="diag_scans_location">Include where each scan was made</string>
     <string name="diag_scans_location_warning">The file will show where you were each time you scanned a ticket (as far as the phone already knew). Only share it with someone you trust with that.</string>

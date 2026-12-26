@@ -1,2 +1,3 @@
 • Con l'app aperta si leggono solo i biglietti: le altre tessere, come quella sanitaria, restano alle app che le usano
 • Avvisi ATM: l'albero di Natale compare a colori e il cerchio verde diventa un segno di spunta
+• Diagnostica: condividendo le scansioni dei biglietti puoi escluderne alcuni, e il luogo delle scansioni è incluso solo se lo aggiungi
