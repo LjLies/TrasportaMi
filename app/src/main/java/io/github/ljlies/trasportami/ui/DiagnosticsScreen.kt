@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.ljlies.trasportami.BuildConfig
 import io.github.ljlies.trasportami.R
-import io.github.ljlies.trasportami.Settings
 import io.github.ljlies.trasportami.diag.AtmProbe
 import io.github.ljlies.trasportami.diag.ProbeRun
 import io.github.ljlies.trasportami.news.NewsJob
@@ -108,7 +107,7 @@ fun DiagnosticsScreen(diag: DiagnosticsViewModel = viewModel(), onShare: () -> U
                     checking = true
                     scope.launch {
                         withContext(Dispatchers.IO) {
-                            Settings(context).newsSeen = emptySet()
+                            NewsJob.forgetTold(context)
                             NewsJob.check(context)
                         }
                         lastCheck = NewsJob.lastCheck(context)

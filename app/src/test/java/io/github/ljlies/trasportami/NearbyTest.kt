@@ -384,6 +384,13 @@ class NearbyTest {
         // One gone, nothing new
         job.showBoard(app, 4202, "news", null, listOf(item(2)), setOf("alert:1", "alert:2"))
         assertTrue(quiet())
+        // Dismissed, it stays so, until Diagnostics asks for everything again
+        nm.cancelAll()
+        job.showBoard(app, 4202, "news", null, listOf(item(2)), setOf("alert:2"))
+        assertTrue(nm.activeNotifications.isEmpty())
+        job.forgetTold(app)
+        job.showBoard(app, 4202, "news", null, listOf(item(2)), io.github.ljlies.trasportami.Settings(app).newsSeen)
+        assertFalse(quiet())
     }
 
     @Test

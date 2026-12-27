@@ -407,6 +407,15 @@ class NewsJob : JobService() {
             if (single.size > 1) notifySummary(context, single)
         }
 
+        /** Forgets what was told, so that the next check tells everything current again. */
+        fun forgetTold(context: Context) {
+            Settings(context).newsSeen = emptySet()
+            // The boards too: showBoard passes over one that's the same as it last showed
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().apply {
+                for (id in 4201..4204) remove("board_shown_$id")
+            }.apply()
+        }
+
         /**
          * The board's notices for the user, as one notification showing the board as it is now
          * (new ones first). Something new: it alerts. Only some gone: it's updated silently, if
