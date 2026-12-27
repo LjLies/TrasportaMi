@@ -118,7 +118,7 @@ object NewsCheck {
             val wanted = item.lines.any { it in mine } || m == "all" || (m == "board" && !item.isParking) ||
                 (m == "important" && item in metroNotices)
             if (!wanted) continue
-            out += NewsItem("alert:${item.key}", item.text, onWatched, intro = item.shortIntro, textUnderIntro = item.textUnderIntro)
+            out += NewsItem("alert:${item.key}", item.text, onWatched, intro = item.intro, textUnderIntro = item.textUnderIntro)
         }
         return out
     }
@@ -345,7 +345,14 @@ class NewsJob : JobService() {
             val wantsBoard = wantsAtm && (!quick || watched.any { !isTrain(it) })
             val board = if (wantsBoard) AtmAlerts.fetch(0) else null
             val trenord = if (wantsTrenord) io.github.ljlies.trasportami.realtime.TrenordNews.fetch(0, context.cacheDir) else null
-            board?.let { recordEmoji(context, it) }
+            board?.let {
+                recordEmoji(context, it)
+                try {
+                    io.github.ljlies.trasportami.diag.BoardLog(context).add(it, io.github.ljlies.trasportami.realtime.AppLanguage.english())
+                } catch (e: Exception) {
+                    recordError(context, e)
+                }
+            }
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(
                 "news_last",
                 "${java.time.LocalDateTime.now().withNano(0)}${if (quick) " (quick, ${watched.sorted().joinToString(" ")})" else ""}: " +

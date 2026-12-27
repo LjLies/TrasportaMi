@@ -55,7 +55,7 @@ import kotlinx.coroutines.withContext
 
 /** Checks, from this phone, which way of reading ATM waiting times works. */
 @Composable
-fun DiagnosticsScreen(diag: DiagnosticsViewModel = viewModel(), onShare: () -> Unit, onShareScans: () -> Unit, onBack: () -> Unit) {
+fun DiagnosticsScreen(diag: DiagnosticsViewModel = viewModel(), onShare: () -> Unit, onShareScans: () -> Unit, onShareBoards: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var newsError by remember { mutableStateOf(NewsJob.lastError(context)) }
@@ -121,7 +121,24 @@ fun DiagnosticsScreen(diag: DiagnosticsViewModel = viewModel(), onShare: () -> U
                 Text(emoji.joinToString("  ") { if (hasBoardIcon(it)) it else "$it?" }, style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(R.string.diag_board_emoji_hint), style = MaterialTheme.typography.bodySmall)
             }
-            // The raw ticket scans have a share screen of their own
+            // ATM's boards, kept raw by the background news checks, have a share screen of their own
+            val boardCount by androidx.compose.runtime.produceState(0, checking) {
+                value = withContext(Dispatchers.IO) { io.github.ljlies.trasportami.diag.BoardLog(context).count() }
+            }
+            SoftCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.diag_boards), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (boardCount == 0) stringResource(R.string.diag_nothing_yet)
+                            else pluralStringResource(R.plurals.diag_boards_count, boardCount, boardCount),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    ShareButton(boardCount > 0, onShareBoards)
+                }
+            }
+            // And so do the raw ticket scans
             val scanCount = remember { TicketStore(context).all().size }
             SoftCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {

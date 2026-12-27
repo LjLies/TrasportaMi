@@ -31,17 +31,6 @@ data class AlertItem(
     /** Stable key, to tell new items from ones already seen. */
     val key: String get() = original.hashCode().toUInt().toString(16)
 
-    /**
-     * The [intro] without its last sentence if that only leads to the list ("Stiamo cambiando il
-     * servizio di queste linee:"), for showing it over some of the list's items.
-     */
-    val shortIntro: String? get() {
-        val t = intro ?: return null
-        if (!t.endsWith(":")) return t
-        val end = t.lastIndexOf(". ")
-        return if (end > 0) t.substring(0, end + 1) else t
-    }
-
     /** The text for under its [intro]: without the emoji, when that's the intro's. */
     val textUnderIntro: String get() = if (intro != null) original else text
 
@@ -63,7 +52,8 @@ data class AlertItem(
     val metroLines: Set<String> get() = lines.filter { MetroStatus.isMetro(it) }.toSet()
 }
 
-data class AlertBoard(val id: Long, val title: String, val items: List<AlertItem>) {
+/** [html] is the text as it came, for [io.github.ljlies.trasportami.diag.BoardLog]. */
+data class AlertBoard(val id: Long, val title: String, val items: List<AlertItem>, val html: String = "") {
     fun forLine(line: String): List<AlertItem> = items.filter { it.lines.any { l -> l.equals(line, ignoreCase = true) } }
 
     /**
@@ -145,7 +135,7 @@ object AtmAlerts {
             lastListed = listed
             between = false
         }
-        AlertBoard(o.optLong("id"), GiroMilano.plain(o.optString("alert_title")), items.distinctBy { it.text })
+        AlertBoard(o.optLong("id"), GiroMilano.plain(o.optString("alert_title")), items.distinctBy { it.text }, html)
     } catch (e: Exception) {
         null
     }

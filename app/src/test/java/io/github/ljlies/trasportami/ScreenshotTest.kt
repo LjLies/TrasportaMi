@@ -603,6 +603,11 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
     fun shareScansItalian() = withScans { shoot("10d-share-scans-it") { ShareScansScreen {} } }
 
+    @Test fun shareBoards() = shoot("10e-share-boards-en") { io.github.ljlies.trasportami.ui.ShareBoardsScreen {} }
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun shareBoardsItalian() = shoot("10e-share-boards-it") { io.github.ljlies.trasportami.ui.ShareBoardsScreen {} }
+
     /** Tickets read before, with one left out of what's shared. */
     private fun withScans(block: () -> Unit) {
         val app = RuntimeEnvironment.getApplication()
@@ -614,7 +619,9 @@ class ScreenshotTest {
 
     private fun diagnostics(language: String) = withScans {
         io.github.ljlies.trasportami.news.NewsJob.recordError(RuntimeEnvironment.getApplication(), Exception("Example").apply { stackTrace = emptyArray() })
-        shoot("10-diagnostics-$language") { DiagnosticsScreen(onShare = {}, onShareScans = {}, onBack = {}) }
+        io.github.ljlies.trasportami.diag.BoardLog(RuntimeEnvironment.getApplication()).add(
+            io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText())!!, language == "en")
+        shoot("10-diagnostics-$language") { DiagnosticsScreen(onShare = {}, onShareScans = {}, onShareBoards = {}, onBack = {}) }
     }
 
     private fun clearError(language: String, clear: String) {

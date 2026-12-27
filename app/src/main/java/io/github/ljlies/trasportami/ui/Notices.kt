@@ -271,9 +271,8 @@ fun BoardNotices(board: io.github.ljlies.trasportami.realtime.AlertBoard, mine: 
         BoardHeading(stringResource(R.string.board_mine))
         var intro: String? = null
         for (i in yours) {
-            val short = i.shortIntro
-            if (short != null && short != intro) BoardLine(short, heading = true)
-            intro = short
+            if (i.intro != null && i.intro != intro) BoardLine(i.intro, heading = true)
+            intro = i.intro
             BoardItem(i)
         }
     }
