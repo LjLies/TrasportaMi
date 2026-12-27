@@ -104,9 +104,8 @@ object NewsCheck {
                 (metro?.message?.let { "\n$it" } ?: ""), onWatched, kind = NewsItem.Kind.METRO)
         }
         for (c in changes.orEmpty()) {
-            val onWatched = watched.any { c.concerns(it) }
             if (m == "off" && mine.none { c.concerns(it) }) continue
-            out += NewsItem(c.key, "📅 " + c.text, onWatched, c.url, NewsItem.Kind.CHANGE, c.title)
+            out += item(c, watched)
         }
         val metroNotices = board?.metro.orEmpty()
         for (item in board?.items.orEmpty()) {
@@ -122,6 +121,9 @@ object NewsCheck {
         }
         return out
     }
+
+    fun item(c: ServiceChange, watched: Set<String>) =
+        NewsItem(c.key, "📅 " + c.text, watched.any { c.concerns(it) }, c.url, NewsItem.Kind.CHANGE, c.title)
 
     /**
      * The [seen] keys whose source couldn't be read this time. The homepage can also come without
@@ -360,6 +362,10 @@ class NewsJob : JobService() {
             val wantsBoard = wantsAtm && (!quick || watched.any { !isTrain(it) })
             val board = if (wantsBoard) AtmAlerts.fetch(0) else null
             val trenord = if (wantsTrenord) io.github.ljlies.trasportami.realtime.TrenordNews.fetch(0, context.cacheDir) else null
+            // ATM's full list of planned changes now and then, for the user's lines only
+            val list = ChangeList(prefs)
+            val wantsList = !quick && mine.any { !isTrain(it) } && list.due(now)
+            val allChanges = if (wantsList) io.github.ljlies.trasportami.realtime.InfoTraffico.wholeIndex() else null
             board?.let {
                 recordEmoji(context, it)
                 try {
@@ -374,16 +380,19 @@ class NewsJob : JobService() {
                     (if (needsHome) "homepage ${AtmHomepage.lastOutcome}" else "homepage not needed") +
                     (home?.let { " (${it.metro?.lines?.size ?: 0} metro lines, ${it.changes.size} planned changes)" } ?: "") +
                     (if (wantsBoard) "; board ${AtmAlerts.lastOutcome}" + (board?.let { " (${it.items.size} notices)" } ?: "") else "") +
+                    (if (wantsList) "; change list ${allChanges?.let { "read (${it.size} changes)" } ?: "not read"}" else "") +
                     if (wantsTrenord) "; Trenord ${io.github.ljlies.trasportami.realtime.TrenordNews.lastOutcome}" +
                         (trenord?.let { " (${it.notices.size} notices)" } ?: "") else "",
             ).apply()
-            if (home == null && board == null && trenord == null) return
+            if (home == null && board == null && trenord == null && allChanges == null) return
             val milan = if (trenord != null) io.github.ljlies.trasportami.transit.TransitDb.get(context).trenordMilanLines else emptySet()
             // A quick check only speaks for the watched lines; the rest waits for the regular one
-            val items = ((if (home != null || board != null) NewsCheck.relevant(mode, watched, home?.metro, home?.changes, board, favorites) else emptyList()) +
+            val current = ((if (home != null || board != null) NewsCheck.relevant(mode, watched, home?.metro, home?.changes, board, favorites) else emptyList()) +
                 TrenordCheck.relevant(trainMode, watched, trenord, milan, favorites))
                 .filter { !quick || it.onWatchedLine }
-            val seen = s.newsSeen
+            val items = current + allChanges?.let { list.news(it, mine, current, now) }.orEmpty().map { NewsCheck.item(it, watched) }
+            val toldBefore = home?.changes.orEmpty().filter { list.told(it) }.map { it.key }.toSet()
+            val seen = s.newsSeen + toldBefore
             // Only current items are remembered, so a notice that comes back is told again.
             // A source that failed this time keeps its items, so they aren't told again later.
             val kept = if (quick) seen.toList() else NewsCheck.unread(seen, home, board, trenord)
@@ -422,6 +431,7 @@ class NewsJob : JobService() {
         /** Forgets what was told, so that the next check tells everything current again. */
         fun forgetTold(context: Context) {
             Settings(context).newsSeen = emptySet()
+            ChangeList(context.getSharedPreferences("settings", Context.MODE_PRIVATE)).forget()
             // The boards too: showBoard passes over one that's the same as it last showed
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().apply {
                 for (id in 4201..4204) remove("board_shown_$id")

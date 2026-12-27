@@ -408,6 +408,46 @@ class NearbyTest {
     }
 
     @Test
+    fun plannedChangesFromTheFullList() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("changes", 0)
+        // A new one each time, as after a reboot: all it knows is in the preferences
+        fun list() = io.github.ljlies.trasportami.news.ChangeList(prefs)
+        fun change(n: Int, title: String = "Tram $n: deviazione") = io.github.ljlies.trasportami.realtime.ServiceChange(
+            title, null, "https://www.atm.it/$n.aspx", io.github.ljlies.trasportami.realtime.AtmAlerts.linesIn(title.substringBefore(':')))
+        val hour = 3_600_000L
+        var now = 1_000 * hour
+        fun news(mine: Set<String>, vararg c: io.github.ljlies.trasportami.realtime.ServiceChange, told: List<io.github.ljlies.trasportami.news.NewsItem> = emptyList()) =
+            list().news(c.toList(), mine, told, now).map { it.url.substringAfterLast('/').substringBefore('.').toInt() }
+        // The first time, nothing is told
+        assertTrue(list().due(now))
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(4), change(5)))
+        assertFalse(list().due(now + 2 * hour)); assertTrue(list().due(now + 3 * hour))
+        // Then what's new, once, for the user's lines
+        now += 3 * hour
+        assertEquals(listOf(40), news(setOf("4"), change(4), change(5), change(7), change(40, "Tram 4 e 5: cambia percorso")))
+        now += 3 * hour
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(4), change(5), change(7), change(40, "Tram 4 e 5: cambia percorso")))
+        // Told from the list, not again from the homepage; one that wasn't is the homepage's to tell
+        assertTrue(list().told(change(40))); assertFalse(list().told(change(7)))
+        // A line starred later: what was there already isn't news
+        assertEquals(emptyList<Int>(), news(setOf("4", "7"), change(4), change(5), change(7)))
+        // Missing from one page, then back
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(5)))
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(4), change(5)))
+        // Already told from the homepage, with its shortened title and another address
+        val home = io.github.ljlies.trasportami.news.NewsCheck.item(change(90, "Tram 4 e 9: cambiano percorso durante..."), emptySet())
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(9, "Tram 4 e 9: cambiano percorso durante i lavori"), told = listOf(home)))
+        // Not read for weeks: a fresh start
+        now += 21 * 24 * hour
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(41, "Tram 4: altro")))
+        // Asked for from Diagnostics: all of them, once
+        list().forget()
+        assertTrue(list().due(now))
+        assertEquals(listOf(4, 41), news(setOf("4"), change(4), change(5), change(41, "Tram 4: altro")))
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(4), change(5), change(41, "Tram 4: altro")))
+    }
+
+    @Test
     fun aPageThatCantBeReadForgetsNothing() {
         val n = io.github.ljlies.trasportami.news.NewsCheck
         val seen = setOf("metro:M1::Rallentata", "change:x", "alert:y", "trenord:z")

@@ -111,7 +111,8 @@ Trenord's news.
 metro or for every line; Trenord's disruptions and strikes, or all its notices, for the lines
 calling in Milan (starred train lines get theirs wherever the trouble is). Checked every
 15 minutes or so (settable; Android may wait longer while the phone is idle), and every 2 minutes
-for the line of a journey in progress or of a followed departure.
+for the line of a journey in progress or of a followed departure. New planned changes to your own
+lines can take a few hours to be told.
 
 The walking pace adjusts itself from the walks to followed stops (optional), and the list keeps
 still while you scroll or have a line unfolded. Tapping a notification opens its stop.
