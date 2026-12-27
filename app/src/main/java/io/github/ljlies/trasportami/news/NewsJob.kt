@@ -123,6 +123,21 @@ object NewsCheck {
         return out
     }
 
+    /**
+     * The [seen] keys whose source couldn't be read this time. The homepage can also come without
+     * the status table or the planned changes in it (a maintenance page, say): ATM always lists
+     * some of both, so that isn't them being over.
+     */
+    fun unread(
+        seen: Set<String>,
+        home: io.github.ljlies.trasportami.realtime.AtmHomepageData?,
+        board: AlertBoard?,
+        trenord: io.github.ljlies.trasportami.realtime.TrenordReport?,
+    ): List<String> = seen.filter { k ->
+        (home?.metro == null && k.startsWith("metro:")) || (home?.changes.isNullOrEmpty() && k.startsWith("change:")) ||
+            (board == null && k.startsWith("alert:")) || (trenord == null && k.startsWith("trenord:"))
+    }
+
     /** The notices as one text, those of the same list together under its introduction. */
     fun text(items: List<NewsItem>): String = items.groupBy { it.intro ?: it.key }.values.joinToString("\n\n") { group ->
         (listOfNotNull(group.first().intro) + group.map { it.textUnderIntro }).joinToString("\n")
@@ -371,10 +386,7 @@ class NewsJob : JobService() {
             val seen = s.newsSeen
             // Only current items are remembered, so a notice that comes back is told again.
             // A source that failed this time keeps its items, so they aren't told again later.
-            val kept = if (quick) seen.toList() else seen.filter { k ->
-                (home == null && (k.startsWith("metro:") || k.startsWith("change:"))) || (board == null && k.startsWith("alert:")) ||
-                    (trenord == null && k.startsWith("trenord:"))
-            }
+            val kept = if (quick) seen.toList() else NewsCheck.unread(seen, home, board, trenord)
             s.newsSeen = items.map { it.key }.toSet() + kept
             val fresh = items.filter { it.key !in seen }
             // The board: one notification showing it as it is now (see showBoard)

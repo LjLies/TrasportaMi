@@ -408,6 +408,19 @@ class NearbyTest {
     }
 
     @Test
+    fun aPageThatCantBeReadForgetsNothing() {
+        val n = io.github.ljlies.trasportami.news.NewsCheck
+        val seen = setOf("metro:M1::Rallentata", "change:x", "alert:y", "trenord:z")
+        val page = io.github.ljlies.trasportami.realtime.AtmHomepage
+        val good = page.parse(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())
+        val board = io.github.ljlies.trasportami.realtime.AlertBoard(1, "", emptyList())
+        assertEquals(seen, n.unread(seen, null, null, null).toSet())
+        // The homepage answers, but with something else
+        assertEquals(setOf("metro:M1::Rallentata", "change:x", "trenord:z"), n.unread(seen, page.parse("<p>Sito in manutenzione</p>"), board, null).toSet())
+        assertEquals(setOf("trenord:z"), n.unread(seen, good, board, null).toSet())
+    }
+
+    @Test
     fun backgroundNewsSelection() {
         val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText())!!
         val html = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
