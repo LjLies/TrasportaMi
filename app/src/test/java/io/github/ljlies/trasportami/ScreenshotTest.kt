@@ -356,6 +356,24 @@ class ScreenshotTest {
         }
     }
 
+    /** The board's dialog, with ATM's introductions over their lists and over the user's lines. */
+    private fun boardIntroductions(file: String, dark: Boolean, mine: Set<String>) = shoot(file, dark) {
+        val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts_demonstration.json")!!.readText())!!
+        androidx.compose.material3.Surface(shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = androidx.compose.ui.Modifier.padding(24.dp)) {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                io.github.ljlies.trasportami.ui.BoardNotices(b, mine)
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "it-w411dp-h1500dp-xhdpi")
+    fun boardIntroductionsDark() = boardIntroductions("16c-board-introductions-dark", true, setOf("5", "4"))
+    @Test @Config(qualifiers = "it-w411dp-h1500dp-xhdpi")
+    fun boardIntroductionsNoLines() = boardIntroductions("16d-board-introductions", false, emptySet())
+
     private fun linesState(): io.github.ljlies.trasportami.ui.LinesState {
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
         val homepage = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()

@@ -12,6 +12,11 @@ import java.net.URL
  * B16). ATM starts most items with an emoji (🚦, 🚧, 🅿️); the items listed under a heading go
  * without, and get the heading's here, so each reads on its own. [section] is the heading ATM
  * writes as ":: Metropolitane" over a group of items, if any.
+ *
+ * ATM may introduce a list of lines with a paragraph ("C'è una manifestazione in zona … Stiamo
+ * cambiando il servizio di queste linee:"): that one [isIntro], and the list's items have its
+ * text as their [intro], since they say little without it. So do the paragraphs that follow the
+ * list ("Considerate maggiori tempi di viaggio…"), which are [closing].
  */
 data class AlertItem(
     val text: String,
@@ -19,9 +24,26 @@ data class AlertItem(
     val section: String? = null,
     /** The text as ATM wrote it, before an emoji was added: what [key] is made from. */
     val original: String = text,
+    val intro: String? = null,
+    val isIntro: Boolean = false,
+    val closing: Boolean = false,
 ) {
     /** Stable key, to tell new items from ones already seen. */
     val key: String get() = original.hashCode().toUInt().toString(16)
+
+    /**
+     * The [intro] without its last sentence if that only leads to the list ("Stiamo cambiando il
+     * servizio di queste linee:"), for showing it over some of the list's items.
+     */
+    val shortIntro: String? get() {
+        val t = intro ?: return null
+        if (!t.endsWith(":")) return t
+        val end = t.lastIndexOf(". ")
+        return if (end > 0) t.substring(0, end + 1) else t
+    }
+
+    /** The text for under its [intro]: without the emoji, when that's the intro's. */
+    val textUnderIntro: String get() = if (intro != null) original else text
 
     /** About car parks (full, closed…): ATM starts those with the blue P sign. */
     val isParking: Boolean get() {
@@ -61,6 +83,7 @@ object AtmAlerts {
     const val URL_EN = "https://alert.atm.it/en"
 
     private val BLOCK = Regex("""<(p|li)\b[^>]*>(.*?)</\1>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val LIST = Regex("""<[uo]l\b""", RegexOption.IGNORE_CASE)
     private val BOLD = Regex("""<strong[^>]*>(.*?)</strong>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
     private val LINE = Regex("""(?<![\p{L}\d'’])(M[1-5]|[A-Z]{0,2}\d{1,3}[A-Z]?)(?![\p{L}\d])""")
 
@@ -76,19 +99,30 @@ object AtmAlerts {
         val html = o.optString("alert_text")
         var section: String? = null
         var emoji: String? = null
-        val items = BLOCK.findAll(html).mapNotNull { m ->
+        var intro: String? = null
+        var end = 0
+        // Whether the last item was in a list, and whether something separates it from the next
+        var lastListed = false
+        var between = false
+        val items = mutableListOf<AlertItem>()
+        for (m in BLOCK.findAll(html)) {
             val inner = m.groupValues[2]
+            val listed = m.groupValues[1].equals("li", true)
+            val newList = listed && LIST.containsMatchIn(html.substring(end, m.range.first))
+            end = m.range.last + 1
             // A paragraph that only wraps a list is handled through its items
-            if (m.groupValues[1].equals("p", true) && inner.contains("<li", true)) return@mapNotNull null
+            if (!listed && inner.contains("<li", true)) continue
             val text = GiroMilano.plain(inner).trim { it.isWhitespace() || it == '\u00a0' }
-            if (text.isEmpty()) return@mapNotNull null
+            if (text.isEmpty()) continue
             // "---" separates groups of items
-            if (text.all { it == '-' || it.isWhitespace() || it == '\u00a0' }) { emoji = null; return@mapNotNull null }
+            if (text.all { it == '-' || it.isWhitespace() || it == '\u00a0' }) { emoji = null; intro = null; between = true; continue }
             // ":: Metropolitane" heads the items that follow
             if (text.startsWith("::")) {
                 section = text.removePrefix("::").trim().takeIf { it.isNotEmpty() }
                 emoji = null
-                return@mapNotNull null
+                intro = null
+                between = true
+                continue
             }
             val own = leadingEmoji(text)
             if (own != null) emoji = own
@@ -96,9 +130,22 @@ object AtmAlerts {
             // Without a bold lead-in, the first sentence names lines only if it starts with them
             // ("Tram 4.", "Linee 2 e 14.", not "Dopo l'1 sono in servizio…", after 1 am)
             val lead = boldLead(inner) ?: text.substringBefore(". ").takeIf { LEAD_START.containsMatchIn(it) } ?: ""
-            AlertItem(shown, linesIn(lead), section, text)
-        }.distinctBy { it.text }.toList()
-        AlertBoard(o.optLong("id"), GiroMilano.plain(o.optString("alert_title")), items)
+            val lines = linesIn(lead)
+            if (newList) {
+                // The paragraph right before a list introduces it, unless it's about a line itself
+                val before = items.lastOrNull()
+                if (!between && before != null && !lastListed && before.lines.isEmpty()) {
+                    intro = before.text
+                    items[items.lastIndex] = before.copy(intro = null, isIntro = true, closing = false)
+                } else if (!lastListed) intro = null
+            }
+            // After the list, a paragraph with its own emoji or lines is about something else
+            if (!listed && (own != null || lines.isNotEmpty())) intro = null
+            items += AlertItem(shown, lines, section, text, intro, closing = !listed && intro != null)
+            lastListed = listed
+            between = false
+        }
+        AlertBoard(o.optLong("id"), GiroMilano.plain(o.optString("alert_title")), items.distinctBy { it.text })
     } catch (e: Exception) {
         null
     }

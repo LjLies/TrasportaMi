@@ -241,25 +241,9 @@ fun BoardDialog(onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.diag_board)) },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val items = board?.items.orEmpty()
-                val yours = items.filter { i -> i.lines.any { it in mine } }
+                val b = board
                 when {
-                    items.isNotEmpty() -> {
-                        board?.title?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
-                        if (yours.isNotEmpty()) {
-                            BoardHeading(stringResource(R.string.board_mine))
-                            for (i in yours) BoardNote(i.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                        }
-                        // The rest in ATM's order, under ATM's headings
-                        val rest = items - yours.toSet()
-                        if (yours.isNotEmpty() && rest.firstOrNull()?.section == null && rest.isNotEmpty()) BoardHeading(stringResource(R.string.board_other))
-                        var section: String? = null
-                        for (i in rest) {
-                            if (i.section != null && i.section != section) BoardHeading(i.section)
-                            section = i.section
-                            BoardNote(i.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                        }
-                    }
+                    b != null && b.items.isNotEmpty() -> BoardNotices(b, mine)
                     loading -> CircularProgressIndicator(Modifier.size(24.dp))
                     board != null -> Text(stringResource(R.string.board_empty), style = MaterialTheme.typography.bodyMedium)
                     else -> Text(stringResource(R.string.notice_unavailable), style = MaterialTheme.typography.bodyMedium)
@@ -268,6 +252,56 @@ fun BoardDialog(onDismiss: () -> Unit) {
         },
     )
 }
+
+/**
+ * The board's notices, the ones about the lines in [mine] first. ATM's introduction to a list
+ * stays over its items, also over the user's.
+ */
+@Composable
+fun BoardNotices(board: io.github.ljlies.trasportami.realtime.AlertBoard, mine: Set<String>) {
+    val named = board.items.filter { i -> i.lines.any { it in mine } }
+    // Lists with nothing left but the user's lines: their closing paragraphs go there too
+    val whole = named.mapNotNull { it.intro }.toSet() -
+        (board.items - named.toSet()).filter { !it.closing }.mapNotNull { it.intro }.toSet()
+    val yours = board.items.filter { it in named || it.closing && it.intro in whole }
+    // The rest in ATM's order, under ATM's headings
+    val rest = board.items.filter { it !in yours && !(it.isIntro && it.text in whole) }
+    if (board.title.isNotBlank()) Text(board.title, style = MaterialTheme.typography.titleSmall)
+    if (yours.isNotEmpty()) {
+        BoardHeading(stringResource(R.string.board_mine))
+        var intro: String? = null
+        for (i in yours) {
+            val short = i.shortIntro
+            if (short != null && short != intro) BoardLine(short, heading = true)
+            intro = short
+            BoardItem(i)
+        }
+    }
+    if (yours.isNotEmpty() && rest.isNotEmpty() && rest.first().section == null) BoardHeading(stringResource(R.string.board_other))
+    var section: String? = null
+    for (i in rest) {
+        if (i.section != null && i.section != section) BoardHeading(i.section)
+        section = i.section
+        BoardItem(i)
+    }
+}
+
+/** A notice; one from an introduced list is under its introduction's text, without repeating its mark. */
+@Composable
+private fun BoardItem(i: io.github.ljlies.trasportami.realtime.AlertItem) {
+    if (i.intro == null || AtmAlerts.leadingEmoji(i.original) != null) BoardLine(i.text, if (i.intro == null) 0.dp else 22.dp, heading = i.isIntro)
+    else Text(
+        i.original, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 22.dp, top = 2.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun BoardLine(text: String, indent: androidx.compose.ui.unit.Dp = 0.dp, heading: Boolean = false) = BoardNote(
+    text, Modifier.padding(start = indent),
+    style = MaterialTheme.typography.bodyMedium.let { if (heading) it.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else it },
+    color = MaterialTheme.colorScheme.onSurface,
+)
 
 @Composable
 private fun BoardHeading(text: String) = Text(

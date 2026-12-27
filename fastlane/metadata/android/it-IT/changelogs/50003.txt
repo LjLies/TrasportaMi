@@ -1,0 +1,3 @@
+• Gli avvisi ATM sulle tue linee dicono anche il motivo, quando ATM lo scrive a parte (per esempio una manifestazione)
+• Nella bacheca avvisi ATM, le linee sono raggruppate sotto il loro motivo
+• Un nuovo avviso suona anche se la notifica precedente è ancora visibile

@@ -40,6 +40,9 @@ data class NewsItem(
     val kind: Kind = Kind.BOARD,
     /** The article's own title, for opening it in the app. */
     val title: String = "",
+    /** ATM's introduction to the list a board notice is in, and the notice as told under it. */
+    val intro: String? = null,
+    val textUnderIntro: String = text,
 ) {
     enum class Kind {
         METRO, CHANGE, BOARD,
@@ -107,15 +110,22 @@ object NewsCheck {
         }
         val metroNotices = board?.metro.orEmpty()
         for (item in board?.items.orEmpty()) {
+            // Told with the notices it introduces, never by itself
+            if (item.isIntro) continue
             val onWatched = item.lines.any { it in watched }
             // "Important" also has the board's notices on how the metro runs (closures often
             // come there before the status table has them)
             val wanted = item.lines.any { it in mine } || m == "all" || (m == "board" && !item.isParking) ||
                 (m == "important" && item in metroNotices)
             if (!wanted) continue
-            out += NewsItem("alert:${item.key}", item.text, onWatched)
+            out += NewsItem("alert:${item.key}", item.text, onWatched, intro = item.shortIntro, textUnderIntro = item.textUnderIntro)
         }
         return out
+    }
+
+    /** The notices as one text, those of the same list together under its introduction. */
+    fun text(items: List<NewsItem>): String = items.groupBy { it.intro ?: it.key }.values.joinToString("\n\n") { group ->
+        (listOfNotNull(group.first().intro) + group.map { it.textUnderIntro }).joinToString("\n")
     }
 }
 
@@ -395,7 +405,7 @@ class NewsJob : JobService() {
          * (new ones first). Something new: it alerts. Only some gone: it's updated silently, if
          * it's still showing (dismissed, it stays dismissed). Nothing left: it goes away.
          */
-        private fun showBoard(context: Context, id: Int, channel: String, title: String?, items: List<NewsItem>, seen: Set<String>, trains: Boolean = false) {
+        internal fun showBoard(context: Context, id: Int, channel: String, title: String?, items: List<NewsItem>, seen: Set<String>, trains: Boolean = false) {
             val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
             val shownKey = "board_shown_$id"
             val shown = prefs.getStringSet(shownKey, emptySet()) ?: emptySet()
@@ -506,14 +516,15 @@ class NewsJob : JobService() {
                     .putExtra(if (trains) MainActivity.EXTRA_TRENORD else MainActivity.EXTRA_BOARD, true),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            val text = items.joinToString("\n\n") { it.text }
+            val text = NewsCheck.text(items)
             val n = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification))
                 .setContentTitle(title)
                 .setContentText(items.first().text.lineSequence().first())
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text).setSummaryText(context.getString(if (trains) R.string.news_trenord_tap else R.string.news_board_tap)))
-                .setOnlyAlertOnce(true)
+                // Something new sounds even if the notification is still showing
+                .setOnlyAlertOnce(silent)
                 .setSilent(silent)
                 .setContentIntent(open)
                 .settingsAction(context)
