@@ -47,7 +47,7 @@ package io.github.ljlies.trasportami.ticket
 const val AREA_PAGES = 5
 const val SLOT_PAGES = 7
 
-class ProductSlot(val slot: Int, val raw: ByteArray) {
+class ProductSlot(val slot: Int, val raw: ByteArray, private val scannedAt: Long = 0) {
     val productCode: Int get() = raw[3].toInt() and 0xff
     val salePoint: Int get() = raw.bits(128, 16)
     val issueCounter: Int get() = raw.bits(56, 12)
@@ -55,10 +55,15 @@ class ProductSlot(val slot: Int, val raw: ByteArray) {
     /** Days of validity after the first; 11 bits, so the difference holds even if the end wraps. */
     private val validityDays: Int get() = (raw.bits(94, 11) - raw.bits(105, 11)) and 0x7ff
 
-    /** The day this was loaded; null if there are no dates or they don't make sense together. */
+    /**
+     * The day this was loaded; null if there are no dates, or they don't make sense together or
+     * with the scan. Not [issueCounter] alone, which is right only for a ticket that was empty:
+     * two top-ups on one day have different ones.
+     */
     val loadedOn: java.time.LocalDate?
         get() = StibmTicket.DAY_ZERO.plusDays((issueCounter + StibmTicket.JOURNEY_TODAY - raw.bits(94, 11)).toLong())
             .takeIf { validityDays in 1..MAX_VALIDITY_DAYS && !raw.copyOfRange(12, 16).isAllZero() }
+            ?.takeIf { scannedAt <= 0 || !it.isAfter(java.time.Instant.ofEpochMilli(scannedAt).atZone(MILAN).toLocalDate()) }
 
     /** The last day it can be used. */
     val validUntil: java.time.LocalDate? get() = loadedOn?.plusDays(validityDays.toLong())
@@ -148,8 +153,8 @@ class StibmTicket(val dump: TicketDump) {
         }
 
     val products: List<ProductSlot> = listOf(
-        ProductSlot(1, dump.range(10, SLOT_PAGES)),
-        ProductSlot(2, dump.range(17, SLOT_PAGES)),
+        ProductSlot(1, dump.range(10, SLOT_PAGES), dump.scannedAt),
+        ProductSlot(2, dump.range(17, SLOT_PAGES), dump.scannedAt),
     ).filter { !it.raw.isAllZero() }
 
     /**

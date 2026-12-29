@@ -398,6 +398,13 @@ class StibmTicketTest {
         // Topped up when empty: the numbering starts from the day
         assertEquals(listOf(LocalDate.of(2026, 11, 19) to LocalDate.of(2030, 11, 18)), dates("used_after_topup"))
         assertEquals(setOf(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 11)), dates("three_rides_after_topup").map { it.first }.toSet())
+        // The second top-up of one day: the base day alone would say the day after
+        val second = load("a_after_topup_mid_journey").products.single()
+        assertEquals(LocalDate.of(2026, 11, 28), StibmTicket.DAY_ZERO.plusDays(second.issueCounter.toLong()))
+        assertEquals(LocalDate.of(2026, 11, 27), second.loadedOn)
+        // A date after the scan is a misreading: not shown
+        val early = dump("used_after_topup").let { StibmTicket(TicketDump(it.pages, it.counters, it.scannedAt - 86_400_000L)) }
+        assertNull(early.products.single().loadedOn)
         // Not dates
         val d = dump("used_after_topup")
         val blank = StibmTicket(TicketDump(d.pages.mapIndexed { i, p -> if (i == 13 || i == 20) ByteArray(4) else p }, d.counters, d.scannedAt))
