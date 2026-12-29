@@ -390,8 +390,9 @@ class NewsJob : JobService() {
             val current = ((if (home != null || board != null) NewsCheck.relevant(mode, watched, home?.metro, home?.changes, board, favorites) else emptyList()) +
                 TrenordCheck.relevant(trainMode, watched, trenord, milan, favorites))
                 .filter { !quick || it.onWatchedLine }
-            val items = current + allChanges?.let { list.news(it, mine, current, now) }.orEmpty().map { NewsCheck.item(it, watched) }
             val toldBefore = home?.changes.orEmpty().filter { list.told(it) }.map { it.key }.toSet()
+            list.tell(current)
+            val items = current + allChanges?.let { list.news(it, mine, current, now) }.orEmpty().map { NewsCheck.item(it, watched) }
             val seen = s.newsSeen + toldBefore
             // Only current items are remembered, so a notice that comes back is told again.
             // A source that failed this time keeps its items, so they aren't told again later.

@@ -311,6 +311,14 @@ class NearbyTest {
     }
 
     @Test
+    fun datesAreNotLines() {
+        val lines = io.github.ljlies.trasportami.realtime.AtmAlerts::linesIn
+        for (d in listOf("Venerdì 1 gennaio.", "30 e 31 dicembre", "Friday 1 January.", "1° maggio")) assertEquals(d, emptySet<String>(), lines(d))
+        assertEquals(setOf("4"), lines("Tram 4, 7 gennaio"))
+        assertEquals(setOf("1", "19"), lines("Tram 1 e 19."))
+    }
+
+    @Test
     fun boardIntroductions() {
         val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts_demonstration.json")!!.readText())!!
         fun item(part: String) = b.items.first { it.text.contains(part) }
@@ -440,6 +448,10 @@ class NearbyTest {
         // Not read for weeks: a fresh start
         now += 21 * 24 * hour
         assertEquals(emptyList<Int>(), news(setOf("4"), change(41, "Tram 4: altro")))
+        // Told from the homepage, then gone from it: neither the homepage nor the list tells it again
+        list().tell(listOf(io.github.ljlies.trasportami.news.NewsCheck.item(change(42), emptySet())))
+        assertTrue(list().told(change(42)))
+        assertEquals(emptyList<Int>(), news(setOf("42"), change(42)))
         // Asked for from Diagnostics: all of them, once
         list().forget()
         assertTrue(list().due(now))

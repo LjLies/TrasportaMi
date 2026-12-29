@@ -77,11 +77,14 @@ object AtmAlerts {
     private val BOLD = Regex("""<strong[^>]*>(.*?)</strong>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
     private val LINE = Regex("""(?<![\p{L}\d'’])(M[1-5]|[A-Z]{0,2}\d{1,3}[A-Z]?)(?![\p{L}\d])""")
 
+    // "Venerdì 1 gennaio", "30 e 31 dicembre", "Friday 1 January": not tram 1
+    private val DATE = Regex("""\b\d{1,2}[°º]?(?:\s+(?:e|and)\s+\d{1,2})?\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|january|february|march|april|may|june|july|august|september|october|november|december)\b""", RegexOption.IGNORE_CASE)
+
     /**
      * The lines named at the start of a notice: in its bold lead-in when it has one, else its
      * first sentence ("Tram 4.", "Linee 2, 14, 19 e B16.", "Filobus 90/91.").
      */
-    fun linesIn(lead: String): Set<String> = LINE.findAll(lead).map { it.value.uppercase() }
+    fun linesIn(lead: String): Set<String> = LINE.findAll(DATE.replace(lead, " ")).map { it.value.uppercase() }
         .filter { it.any(Char::isDigit) }.toSet()
 
     fun parse(json: String): AlertBoard? = try {
