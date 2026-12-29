@@ -402,6 +402,10 @@ class StibmTicketTest {
         val second = load("a_after_topup_mid_journey").products.single()
         assertEquals(LocalDate.of(2026, 11, 28), StibmTicket.DAY_ZERO.plusDays(second.issueCounter.toLong()))
         assertEquals(LocalDate.of(2026, 11, 27), second.loadedOn)
+        // After several top-ups it falls behind instead: here two days early
+        val later = load("b_trip2_after_topup").products.single()
+        assertEquals(LocalDate.of(2026, 11, 29), StibmTicket.DAY_ZERO.plusDays(later.issueCounter.toLong()))
+        assertEquals(LocalDate.of(2026, 12, 1), later.loadedOn)
         // A date after the scan is a misreading: not shown
         val early = dump("used_after_topup").let { StibmTicket(TicketDump(it.pages, it.counters, it.scannedAt - 86_400_000L)) }
         assertNull(early.products.single().loadedOn)
