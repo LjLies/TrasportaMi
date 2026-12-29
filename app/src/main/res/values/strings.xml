@@ -62,6 +62,8 @@
     <string name="never_topped_up">Never topped up</string>
     <string name="loaded_at">Loaded at %1$s</string>
     <string name="loaded_at_unknown">Loaded at a machine not known yet (%1$s)</string>
+    <string name="product_expires">Expires %1$s</string>
+    <string name="product_expired">Expired %1$s</string>
 
     <!-- Taps -->
     <string name="taps_title">Last journey</string>

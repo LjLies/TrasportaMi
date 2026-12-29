@@ -20,6 +20,10 @@ package io.github.ljlies.trasportami.ticket
  *            bits 56-67    day number: days since 25 Aug 2022 when loaded on a ticket with
  *                          nothing left on it, otherwise the previous one + 1 (the ticket's
  *                          "base day", which tap records count from)
+ *            bits 94-104   validity start, the day it was really loaded: 0x7f2 - (day - bits 56-67),
+ *                          as in tap records
+ *            bits 105-115  validity end, the same way: 4 years less a day later on every sample.
+ *                          Both match what a validator showed
  *            bits 128-143  sale point / machine
  *   24-28  area A   } tap records; the reader picks the area. Current records use 3 pages:
  *   30-34  area B   }   bits 0-10  0x7f2 - (day of the journey's first tap-in - base day),
@@ -47,6 +51,22 @@ class ProductSlot(val slot: Int, val raw: ByteArray) {
     val productCode: Int get() = raw[3].toInt() and 0xff
     val salePoint: Int get() = raw.bits(128, 16)
     val issueCounter: Int get() = raw.bits(56, 12)
+
+    /** Days of validity after the first; 11 bits, so the difference holds even if the end wraps. */
+    private val validityDays: Int get() = (raw.bits(94, 11) - raw.bits(105, 11)) and 0x7ff
+
+    /** The day this was loaded; null if there are no dates or they don't make sense together. */
+    val loadedOn: java.time.LocalDate?
+        get() = StibmTicket.DAY_ZERO.plusDays((issueCounter + StibmTicket.JOURNEY_TODAY - raw.bits(94, 11)).toLong())
+            .takeIf { validityDays in 1..MAX_VALIDITY_DAYS && !raw.copyOfRange(12, 16).isAllZero() }
+
+    /** The last day it can be used. */
+    val validUntil: java.time.LocalDate? get() = loadedOn?.plusDays(validityDays.toLong())
+
+    private companion object {
+        /** Every sample has 1460 (4 years less a day); much more than that is a misreading. */
+        const val MAX_VALIDITY_DAYS = 5 * 366
+    }
 }
 
 /** [IN]: the journey's first tap-in (a ride is used); [OUT]: a tap-out; [REENTRY]: tapping in again within the journey. */
@@ -131,6 +151,14 @@ class StibmTicket(val dump: TicketDump) {
         ProductSlot(1, dump.range(10, SLOT_PAGES)),
         ProductSlot(2, dump.range(17, SLOT_PAGES)),
     ).filter { !it.raw.isAllZero() }
+
+    /**
+     * Whether [product] is known to have no rides left: none are left at all, or a later top-up
+     * started the numbering afresh, which only happens on an empty ticket. False when it can't
+     * be told.
+     */
+    fun isUsedUp(product: ProductSlot): Boolean =
+        unusedRides == 0 || products.any { it.issueCounter > product.issueCounter + 1 }
 
     val taps: List<TapRecord> = listOf(
         TapRecord('A', dump.range(24, AREA_PAGES), flagOf(29)),

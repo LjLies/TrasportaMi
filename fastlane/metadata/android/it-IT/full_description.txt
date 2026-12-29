@@ -10,7 +10,7 @@
 
 <b>Il tuo biglietto cartaceo</b>
 <ul>
-<li>Avvicina al telefono (NFC) un biglietto cartaceo ricaricabile di Milano per vedere il viaggio in corso con il conto alla rovescia, le corse ancora da usare, dove è stato caricato e le ultime validazioni.</li>
+<li>Avvicina al telefono (NFC) un biglietto cartaceo ricaricabile di Milano per vedere il viaggio in corso con il conto alla rovescia, le corse ancora da usare, dove e quando è stato caricato, quando scadono le corse non usate e le ultime validazioni.</li>
 <li>Un promemoria qualche minuto prima che il biglietto scada e, se vuoi, una notifica con il conto alla rovescia.</li>
 <li>Le stazioni che l'app non conosce ancora puoi indicarle tu, per condividerle con tutti.</li>
 </ul>

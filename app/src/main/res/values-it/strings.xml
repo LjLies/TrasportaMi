@@ -62,6 +62,8 @@
     <string name="never_topped_up">Mai ricaricato</string>
     <string name="loaded_at">Caricato a %1$s</string>
     <string name="loaded_at_unknown">Caricato a una macchinetta non ancora nota (%1$s)</string>
+    <string name="product_expires">Scadenza: %1$s</string>
+    <string name="product_expired">Scaduto: %1$s</string>
 
     <string name="taps_title">Ultimo viaggio</string>
     <string name="tap_in">Ingresso</string>

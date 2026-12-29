@@ -29,7 +29,8 @@ Hold a Milan paper ticket to the phone (NFC) to see:
   taps of the last journey (in/out, time, station, or the line and vehicle number on buses and
   trams);
 - **rides still to use** and how many times it was topped up (from the chip's counters, where the
-  phone can read them), and where each product was loaded;
+  phone can read them), where and when each product was loaded, and when it expires (4 years
+  later);
 - the ticket is shown while its journey is valid, and for 10 minutes after it expires with a red
   warning; otherwise the tab shows the scan prompt and the tickets read before;
 - **news for your line** during the journey: the metro and train lines of the stations you tapped

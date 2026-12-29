@@ -100,6 +100,7 @@ import io.github.ljlies.trasportami.R
 import io.github.ljlies.trasportami.Settings
 import io.github.ljlies.trasportami.ticket.CodeKind
 import io.github.ljlies.trasportami.ticket.JourneyTimes
+import io.github.ljlies.trasportami.ticket.MILAN
 import io.github.ljlies.trasportami.ticket.ReadError
 import io.github.ljlies.trasportami.ticket.StationNames
 import io.github.ljlies.trasportami.ticket.StibmTicket
@@ -275,7 +276,7 @@ fun TicketScaffold(
                         ?.let { item { ExpiredCard(it) } }
                     item { JourneyCard(state.journey, now, reminderOn, onReminder, ticket, state.names) }
                     state.lineNews?.let { n -> if (state.journey?.isActive(now) == true) item { LineNewsCard(n) } }
-                    item { RidesCard(ticket, state.names) }
+                    item { RidesCard(ticket, state.names, now) }
                     if (ticket.lastJourneyTaps.isNotEmpty()) item { TapsCard(ticket, state.journey, state.names) }
                     item { TicketFooter(ticket, now) }
                     item { ScanPrompt(big = false) }
@@ -339,6 +340,9 @@ fun ScanPrompt(big: Boolean) {
 }
 
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+/** Made on each use: it follows the app's language. */
+private val DATE: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 /** "18:46" on [now]'s day, otherwise with the date. */
 fun whenText(t: ZonedDateTime, now: Instant): String {
@@ -544,7 +548,7 @@ fun stationLabel(tap: TapRecord, names: StationNames?): String =
     names?.name(CodeKind.TAP, tap.stationCode) ?: stringResource(R.string.station_unknown, "%03x".format(tap.stationCode))
 
 @Composable
-private fun RidesCard(ticket: StibmTicket, names: StationNames?) {
+private fun RidesCard(ticket: StibmTicket, names: StationNames?, now: Instant) {
     SoftCard {
         val rides = ticket.unusedRides
         if (rides != null) {
@@ -577,10 +581,20 @@ private fun RidesCard(ticket: StibmTicket, names: StationNames?) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(
-                        names?.name(CodeKind.SALE, p.salePoint)?.let { stringResource(R.string.loaded_at, it) }
-                            ?: stringResource(R.string.loaded_at_unknown, "%04x".format(p.salePoint)),
+                        (names?.name(CodeKind.SALE, p.salePoint)?.let { stringResource(R.string.loaded_at, it) }
+                            ?: stringResource(R.string.loaded_at_unknown, "%04x".format(p.salePoint))) +
+                            (p.loadedOn?.let { ", " + DATE.format(it) } ?: ""),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // Of no interest once its rides are used
+                    p.validUntil?.takeIf { !ticket.isUsedUp(p) }?.let { until ->
+                        val expired = now.atZone(MILAN).toLocalDate().isAfter(until)
+                        Text(
+                            stringResource(if (expired) R.string.product_expired else R.string.product_expires, DATE.format(until)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
