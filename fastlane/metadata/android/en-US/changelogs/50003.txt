@@ -2,4 +2,4 @@
 • On ATM's notice board, lines are grouped under their reason
 • A new notice makes a sound even if the previous notification is still showing
 • News of all new planned changes to your lines
-• Diagnostics can share ATM's notice boards from the last 60 days, to check that the app shows them properly
+• Diagnostics can share ATM's notice boards from the last 60 days
