@@ -460,6 +460,14 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun oneRideLeft() = ticketScreen("06i-one-ride", ticketState("found_ticket_one_ride"), 0)
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun oneRideLeftItalian() = ticketScreen("06j-one-ride-it", ticketState("found_ticket_one_ride"), 0)
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun oneRideExpiredItalian() = ticketScreen("06k-one-ride-expired-it", ticketState("found_ticket_one_ride"), 4L * 366 * 1440)
+
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
     fun liveNotice() = shoot("14-live-notice-it") { io.github.ljlies.trasportami.ui.LiveNotice(androidx.compose.foundation.layout.WindowInsets(0), {}, {}) }
 

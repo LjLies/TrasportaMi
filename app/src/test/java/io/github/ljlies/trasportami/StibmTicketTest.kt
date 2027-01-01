@@ -391,6 +391,46 @@ class StibmTicketTest {
     }
 
     @Test
+    fun loadAndExpiryDates() {
+        fun dates(name: String) = load(name).products.map { it.loadedOn to it.validUntil }
+        // As a validator showed them, on a top-up that continued the numbering
+        assertEquals(listOf(LocalDate.of(2026, 12, 20) to LocalDate.of(2030, 12, 19)), dates("a_after_double_topup"))
+        // Topped up when empty: the numbering starts from the day
+        assertEquals(listOf(LocalDate.of(2026, 11, 19) to LocalDate.of(2030, 11, 18)), dates("used_after_topup"))
+        assertEquals(setOf(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 11)), dates("three_rides_after_topup").map { it.first }.toSet())
+        // The second top-up of one day: the base day alone would say the day after
+        val second = load("a_after_topup_mid_journey").products.single()
+        assertEquals(LocalDate.of(2026, 11, 28), StibmTicket.DAY_ZERO.plusDays(second.issueCounter.toLong()))
+        assertEquals(LocalDate.of(2026, 11, 27), second.loadedOn)
+        // After several top-ups it falls behind instead: here two days early
+        val later = load("b_trip2_after_topup").products.single()
+        assertEquals(LocalDate.of(2026, 11, 29), StibmTicket.DAY_ZERO.plusDays(later.issueCounter.toLong()))
+        assertEquals(LocalDate.of(2026, 12, 1), later.loadedOn)
+        // A date after the scan is a misreading: not shown
+        val early = dump("used_after_topup").let { StibmTicket(TicketDump(it.pages, it.counters, it.scannedAt - 86_400_000L)) }
+        assertNull(early.products.single().loadedOn)
+        // Not dates
+        val d = dump("used_after_topup")
+        val blank = StibmTicket(TicketDump(d.pages.mapIndexed { i, p -> if (i == 13 || i == 20) ByteArray(4) else p }, d.counters, d.scannedAt))
+        assertNull(blank.products.single().loadedOn)
+        assertNull(blank.products.single().validUntil)
+    }
+
+    @Test
+    fun usedUpProducts() {
+        // Topped up when empty, then never used: only the top-up has a ride
+        val t = load("found_ticket_one_ride")
+        assertEquals(1, t.unusedRides)
+        assertEquals(LocalDate.of(2026, 6, 17), t.journeyDate(t.lastTap!!))
+        assertEquals(
+            listOf(LocalDate.of(2026, 6, 19) to false, LocalDate.of(2026, 6, 17) to true),
+            t.products.map { it.loadedOn to t.isUsedUp(it) },
+        )
+        assertTrue(load("found_ticket").let { it.isUsedUp(it.products.single()) })
+        assertTrue(load("three_rides_after_topup").let { u -> u.products.none { u.isUsedUp(it) } })
+    }
+
+    @Test
     fun salePointsNamedByMachine() {
         val names = StationNames(StationNames.parseKnown(File("src/main/assets/stibm_codes.json").readText()), emptyMap())
         // Machines sharing the first three digits can be at different stations
