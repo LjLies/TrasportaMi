@@ -134,6 +134,11 @@ object InfoTraffico {
         return list
     }
 
+    /** Every article, asked now, or null if the page didn't come whole. */
+    fun wholeIndex(): List<ServiceChange>? =
+        get(INDEX_IT)?.takeIf { it.contains("</html>", ignoreCase = true) }?.let { parseIndex(it) }?.takeIf { it.isNotEmpty() }
+            ?.also { index = System.currentTimeMillis() to it }
+
     private val articles = ConcurrentHashMap<String, ArticleText>()
 
     /** An article's text (Italian [url]), in English if wanted and ATM has it; or null. */
