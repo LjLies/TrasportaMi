@@ -17,9 +17,12 @@ class TicketStore(private val file: File) {
     companion object {
         const val PER_TICKET = 100
         const val OVERALL = 1000
+
+        /** Left out of backups by name, in res/xml/backup_rules.xml and data_extraction_rules.xml. */
+        const val FILE = "scans.json"
     }
 
-    constructor(context: Context) : this(File(context.filesDir, "scans.json"))
+    constructor(context: Context) : this(File(context.filesDir, FILE))
 
     fun all(): List<TicketDump> = try {
         val a = JSONArray(file.readText())

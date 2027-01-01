@@ -1,0 +1,1 @@
+• Ticket scans are left out of Android's backup
