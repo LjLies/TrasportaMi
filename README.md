@@ -1,7 +1,7 @@
 # TrasportaMi
 
-Milan's public transport on your phone: the stops and stations around you with live waiting times
-and departures, and your paper ticket read over NFC.
+An open-source companion for Milan's public transport: the stops and stations around you with live
+waiting times and departures, and your paper ticket read over NFC.
 
 > Independent project: not affiliated with, endorsed by or connected to ATM, Trenord, the Comune
 > di Milano, AMAT or any other operator or authority. Service and product names are used only to
@@ -52,8 +52,9 @@ tickets done for this project (the layout is also documented in the `milan-ultra
 [LjLies/metrodroid](https://github.com/LjLies/metrodroid/tree/milan-ultralight)) and is
 **experimental**. Known limits:
 
-- The ticket doesn't fully record a journey's date, so the app shows it only where it can't be
-  wrong, and otherwise assumes the last 24 hours.
+- The ticket records a journey's date only in relation to its top-ups. The app can nearly always
+  work it out. When it can't, which can happen on phones that can't read the chip's counters, it
+  assumes the last 24 hours and says so.
 - The product type isn't decoded: the validity (Mi1–Mi3 90 min, +20 min per extra zone) is a
   setting.
 - Many stations and sale points aren't known yet, and show as codes.
