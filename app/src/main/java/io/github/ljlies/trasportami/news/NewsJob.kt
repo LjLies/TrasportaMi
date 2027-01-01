@@ -40,6 +40,9 @@ data class NewsItem(
     val kind: Kind = Kind.BOARD,
     /** The article's own title, for opening it in the app. */
     val title: String = "",
+    /** ATM's introduction to the list a board notice is in, and the notice as told under it. */
+    val intro: String? = null,
+    val textUnderIntro: String = text,
 ) {
     enum class Kind {
         METRO, CHANGE, BOARD,
@@ -101,21 +104,45 @@ object NewsCheck {
                 (metro?.message?.let { "\n$it" } ?: ""), onWatched, kind = NewsItem.Kind.METRO)
         }
         for (c in changes.orEmpty()) {
-            val onWatched = watched.any { c.concerns(it) }
             if (m == "off" && mine.none { c.concerns(it) }) continue
-            out += NewsItem(c.key, "📅 " + c.text, onWatched, c.url, NewsItem.Kind.CHANGE, c.title)
+            out += item(c, watched)
         }
         val metroNotices = board?.metro.orEmpty()
         for (item in board?.items.orEmpty()) {
+            // Told with the notices it introduces, never by itself
+            if (item.isIntro) continue
             val onWatched = item.lines.any { it in watched }
             // "Important" also has the board's notices on how the metro runs (closures often
             // come there before the status table has them)
             val wanted = item.lines.any { it in mine } || m == "all" || (m == "board" && !item.isParking) ||
                 (m == "important" && item in metroNotices)
             if (!wanted) continue
-            out += NewsItem("alert:${item.key}", item.text, onWatched)
+            out += NewsItem("alert:${item.key}", item.text, onWatched, intro = item.intro, textUnderIntro = item.textUnderIntro)
         }
         return out
+    }
+
+    fun item(c: ServiceChange, watched: Set<String>) =
+        NewsItem(c.key, "📅 " + c.text, watched.any { c.concerns(it) }, c.url, NewsItem.Kind.CHANGE, c.title)
+
+    /**
+     * The [seen] keys whose source couldn't be read this time. The homepage can also come without
+     * the status table or the planned changes in it (a maintenance page, say): ATM always lists
+     * some of both, so that isn't them being over.
+     */
+    fun unread(
+        seen: Set<String>,
+        home: io.github.ljlies.trasportami.realtime.AtmHomepageData?,
+        board: AlertBoard?,
+        trenord: io.github.ljlies.trasportami.realtime.TrenordReport?,
+    ): List<String> = seen.filter { k ->
+        (home?.metro == null && k.startsWith("metro:")) || (home?.changes.isNullOrEmpty() && k.startsWith("change:")) ||
+            (board == null && k.startsWith("alert:")) || (trenord == null && k.startsWith("trenord:"))
+    }
+
+    /** The notices as one text, those of the same list together under its introduction. */
+    fun text(items: List<NewsItem>): String = items.groupBy { it.intro ?: it.key }.values.joinToString("\n\n") { group ->
+        (listOfNotNull(group.first().intro) + group.map { it.textUnderIntro }).joinToString("\n")
     }
 }
 
@@ -335,29 +362,41 @@ class NewsJob : JobService() {
             val wantsBoard = wantsAtm && (!quick || watched.any { !isTrain(it) })
             val board = if (wantsBoard) AtmAlerts.fetch(0) else null
             val trenord = if (wantsTrenord) io.github.ljlies.trasportami.realtime.TrenordNews.fetch(0, context.cacheDir) else null
-            board?.let { recordEmoji(context, it) }
+            // ATM's full list of planned changes now and then, for the user's lines only
+            val list = ChangeList(prefs)
+            val wantsList = !quick && mine.any { !isTrain(it) } && list.due(now)
+            val allChanges = if (wantsList) io.github.ljlies.trasportami.realtime.InfoTraffico.wholeIndex() else null
+            board?.let {
+                recordEmoji(context, it)
+                try {
+                    io.github.ljlies.trasportami.diag.BoardLog(context).add(it, io.github.ljlies.trasportami.realtime.AppLanguage.english())
+                } catch (e: Exception) {
+                    recordError(context, e)
+                }
+            }
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(
                 "news_last",
                 "${java.time.LocalDateTime.now().withNano(0)}${if (quick) " (quick, ${watched.sorted().joinToString(" ")})" else ""}: " +
                     (if (needsHome) "homepage ${AtmHomepage.lastOutcome}" else "homepage not needed") +
                     (home?.let { " (${it.metro?.lines?.size ?: 0} metro lines, ${it.changes.size} planned changes)" } ?: "") +
                     (if (wantsBoard) "; board ${AtmAlerts.lastOutcome}" + (board?.let { " (${it.items.size} notices)" } ?: "") else "") +
+                    (if (wantsList) "; change list ${allChanges?.let { "read (${it.size} changes)" } ?: "not read"}" else "") +
                     if (wantsTrenord) "; Trenord ${io.github.ljlies.trasportami.realtime.TrenordNews.lastOutcome}" +
                         (trenord?.let { " (${it.notices.size} notices)" } ?: "") else "",
             ).apply()
-            if (home == null && board == null && trenord == null) return
+            if (home == null && board == null && trenord == null && allChanges == null) return
             val milan = if (trenord != null) io.github.ljlies.trasportami.transit.TransitDb.get(context).trenordMilanLines else emptySet()
             // A quick check only speaks for the watched lines; the rest waits for the regular one
-            val items = ((if (home != null || board != null) NewsCheck.relevant(mode, watched, home?.metro, home?.changes, board, favorites) else emptyList()) +
+            val current = ((if (home != null || board != null) NewsCheck.relevant(mode, watched, home?.metro, home?.changes, board, favorites) else emptyList()) +
                 TrenordCheck.relevant(trainMode, watched, trenord, milan, favorites))
                 .filter { !quick || it.onWatchedLine }
-            val seen = s.newsSeen
+            val toldBefore = home?.changes.orEmpty().filter { list.told(it) }.map { it.key }.toSet()
+            list.tell(current)
+            val items = current + allChanges?.let { list.news(it, mine, current, now) }.orEmpty().map { NewsCheck.item(it, watched) }
+            val seen = s.newsSeen + toldBefore
             // Only current items are remembered, so a notice that comes back is told again.
             // A source that failed this time keeps its items, so they aren't told again later.
-            val kept = if (quick) seen.toList() else seen.filter { k ->
-                (home == null && (k.startsWith("metro:") || k.startsWith("change:"))) || (board == null && k.startsWith("alert:")) ||
-                    (trenord == null && k.startsWith("trenord:"))
-            }
+            val kept = if (quick) seen.toList() else NewsCheck.unread(seen, home, board, trenord)
             s.newsSeen = items.map { it.key }.toSet() + kept
             val fresh = items.filter { it.key !in seen }
             // The board: one notification showing it as it is now (see showBoard)
@@ -390,12 +429,22 @@ class NewsJob : JobService() {
             if (single.size > 1) notifySummary(context, single)
         }
 
+        /** Forgets what was told, so that the next check tells everything current again. */
+        fun forgetTold(context: Context) {
+            Settings(context).newsSeen = emptySet()
+            ChangeList(context.getSharedPreferences("settings", Context.MODE_PRIVATE)).forget()
+            // The boards too: showBoard passes over one that's the same as it last showed
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().apply {
+                for (id in 4201..4204) remove("board_shown_$id")
+            }.apply()
+        }
+
         /**
          * The board's notices for the user, as one notification showing the board as it is now
          * (new ones first). Something new: it alerts. Only some gone: it's updated silently, if
          * it's still showing (dismissed, it stays dismissed). Nothing left: it goes away.
          */
-        private fun showBoard(context: Context, id: Int, channel: String, title: String?, items: List<NewsItem>, seen: Set<String>, trains: Boolean = false) {
+        internal fun showBoard(context: Context, id: Int, channel: String, title: String?, items: List<NewsItem>, seen: Set<String>, trains: Boolean = false) {
             val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
             val shownKey = "board_shown_$id"
             val shown = prefs.getStringSet(shownKey, emptySet()) ?: emptySet()
@@ -506,14 +555,15 @@ class NewsJob : JobService() {
                     .putExtra(if (trains) MainActivity.EXTRA_TRENORD else MainActivity.EXTRA_BOARD, true),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            val text = items.joinToString("\n\n") { it.text }
+            val text = NewsCheck.text(items)
             val n = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification))
                 .setContentTitle(title)
                 .setContentText(items.first().text.lineSequence().first())
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text).setSummaryText(context.getString(if (trains) R.string.news_trenord_tap else R.string.news_board_tap)))
-                .setOnlyAlertOnce(true)
+                // Something new sounds even if the notification is still showing
+                .setOnlyAlertOnce(silent)
                 .setSilent(silent)
                 .setContentIntent(open)
                 .settingsAction(context)

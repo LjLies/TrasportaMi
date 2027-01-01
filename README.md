@@ -116,7 +116,8 @@ Trenord's news.
 metro or for every line; Trenord's disruptions and strikes, or all its notices, for the lines
 calling in Milan (starred train lines get theirs wherever the trouble is). How often they're
 checked is a setting (Android may wait longer while the phone is idle), and the line of a journey
-in progress or of a followed departure is checked more often.
+in progress or of a followed departure is checked more often. New planned changes to your own
+lines can take a few hours to be told.
 
 The walking pace adjusts itself from the walks to followed stops (optional), and the list keeps
 still while you scroll or have a line unfolded. Tapping a notification opens its stop.
