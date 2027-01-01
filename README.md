@@ -1,10 +1,18 @@
 # TrasportaMi
 
-An open-source companion for Milan's public transport (Android, English and Italian).
+An open-source companion for Milan's public transport: the stops and stations around you with live
+waiting times and departures, and your paper ticket read over NFC.
 
 > Independent project: not affiliated with, endorsed by or connected to ATM, Trenord, the Comune
 > di Milano, AMAT or any other operator or authority. Service and product names are used only to
 > say what the app works with.
+
+<p>
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="24%" alt="Nearby stops by distance, with a metro line slowed at the top">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="24%" alt="A train line unfolded, with its next departures and Follow">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="24%" alt="A paper ticket: the journey in progress, with a countdown">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="24%" alt="Nearby stops by departure, in the dark theme">
+</p>
 
 ## Installing
 
@@ -44,15 +52,12 @@ tickets done for this project (the layout is also documented in the `milan-ultra
 [LjLies/metrodroid](https://github.com/LjLies/metrodroid/tree/milan-ultralight)) and is
 **experimental**. Known limits:
 
-- The ticket stores the time of day of the journey, and its date as a count of days from the
-  latest product loaded. The date has been checked on a few journeys, but not yet on a tap-in
-  while two rides were unused, so the app uses it only where it can't be off: when it agrees
-  with the last 24 hours, or is earlier. Otherwise it assumes the last 24 hours, and is certain
-  when an earlier scan of the same ticket (less than a day before) didn't have the journey yet.
+- The ticket records a journey's date only in relation to its top-ups. The app can nearly always
+  work it out. When it can't, which can happen on phones that can't read the chip's counters, it
+  assumes the last 24 hours and says so.
 - The product type isn't decoded: the validity (Mi1–Mi3 90 min, +20 min per extra zone) is a
   setting.
-- Station codes in tap records (ATM's 11-bit station numbers) and sale point codes in product records are known only
-  for a few places (`app/src/main/assets/stibm_codes.json`).
+- Many stations and sale points aren't known yet, and show as codes.
 
 **Unknown stations.** When a ticket shows a code the app doesn't know, it asks whether you know
 the place. You can keep the name on the phone only, or send it: **privately by email** to the
@@ -67,7 +72,7 @@ The stops and stations around you, with a small arrow turning with the phone (GP
 towards each one:
 
 - **sorted by distance**, as an endless list (more stops load as you scroll; live data is fetched
-  only for the stops on screen, refreshed every 30 s while they're visible),
+  only for the stops on screen, and kept up to date while they're visible),
 - or **by the earliest departure you can still reach on foot**: the stops within a quarter of an
   hour's walk (straight-line distance with a detour allowance, at your walking pace; no routing),
   each ranked by its first departure you'd make in time;
@@ -109,9 +114,9 @@ Trenord's news.
 
 **Background news** (Settings, optional), for ATM and Trenord separately: ATM's notices for the
 metro or for every line; Trenord's disruptions and strikes, or all its notices, for the lines
-calling in Milan (starred train lines get theirs wherever the trouble is). Checked every
-15 minutes or so (settable; Android may wait longer while the phone is idle), and every 2 minutes
-for the line of a journey in progress or of a followed departure. New planned changes to your own
+calling in Milan (starred train lines get theirs wherever the trouble is). How often they're
+checked is a setting (Android may wait longer while the phone is idle), and the line of a journey
+in progress or of a followed departure is checked more often. New planned changes to your own
 lines can take a few hours to be told.
 
 The walking pace adjusts itself from the walks to followed stops (optional), and the list keeps
@@ -142,7 +147,17 @@ the top of a stop's card, or **route** in a line's list of stops, finds the way 
 - The last places searched for stay on the phone, and aren't in its backups. Swipe one away to
   remove it.
 
-Everything works without Google Play Services (platform location and sensors only).
+## Good to know
+
+- **Permissions:** location, for the stops nearby and for following a departure (also while the
+  app isn't on screen, with a notification showing); NFC, for tickets; notifications and exact
+  alarms, for the reminders and countdowns; starting after a reboot, for background news.
+- **What is sent where:** your location stays on the phone. ATM's website (GiroMilano) is asked
+  for the waiting times of the stops on screen, ViaggiaTreno for the departures of the stations on
+  screen, and ATM's and Trenord's websites for line status and notices. Those sites see your IP
+  address and which stops you look at. Ticket scans stay on the phone unless you share them.
+- Waiting times and notices come from public websites that aren't official services for apps,
+  so they can be late, or stop working until the app is updated.
 
 ## Building
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Up to Android 11, where the same rules cover the cloud backup and copying to a new phone.
+     See data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="file" path="scans.json" />
+</full-backup-content>
