@@ -124,6 +124,16 @@ fun ShareScansScreen(onBack: () -> Unit) {
     }
 }
 
+/** ATM's notice boards as they came, to check how the app reads them. */
+@Composable
+fun ShareBoardsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    ShareScreen(
+        stringResource(R.string.share_boards_title), stringResource(R.string.share_boards_about), onBack,
+        file = { io.github.ljlies.trasportami.diag.BoardLog.shareIntent(context) },
+    ) {}
+}
+
 /**
  * [about] says what the file holds, [choices] follow it, and the buttons stay at the bottom, under
  * [summary]. Without [text], what's shared isn't meant to be read as text.

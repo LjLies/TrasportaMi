@@ -1,1 +1,6 @@
 • Paper tickets: the day each top-up was loaded, and when it expires
+• ATM's notices about your lines also give the reason, when ATM writes it separately (a demonstration, for example)
+• On ATM's notice board, lines are grouped under their reason
+• A new notice makes a sound even if the previous notification is still showing
+• News of all new planned changes to your lines
+• Diagnostics can share ATM's notice boards from the last 60 days

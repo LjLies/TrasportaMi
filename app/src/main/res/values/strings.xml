@@ -254,7 +254,7 @@
     <string name="news_on_your_line">On your line (%1$s)</string>
     <string name="settings_news">ATM news in the background</string>
     <string name="settings_news_desc">Checked every 15 minutes or so (Android may wait longer while the phone is idle). During a journey (from your ticket), or after you follow a departure (until about 45 minutes after it leaves), that line\'s board notices and metro status are checked every 2 minutes anyway.</string>
-    <string name="news_off">Only for the lines I\'m on</string>
+    <string name="news_off">Only for my lines</string>
     <string name="news_important">Important: metro disruptions and planned changes (strikes, diversions)</string>
     <string name="news_board">Also ATM\'s notice board, without car parks</string>
     <string name="news_all">Also ATM\'s whole notice board</string>
@@ -308,6 +308,14 @@
     <string name="diag_survey_title">ATM notices survey</string>
     <string name="diag_survey_desc">Asks GiroMilano about one stop at a time (about 60 stops, one every 4 seconds: about 5 minutes; the screen stays on) to see whether its line notices are the same as ATM\'s planned changes, and whether they also come in English. Stops early if ATM stops answering. Only in debug builds. Share the report with the developer.</string>
     <string name="diag_survey_run">Run the survey</string>
+    <string name="diag_nothing_yet">Nothing yet</string>
+    <string name="diag_boards">ATM\'s notice boards</string>
+    <plurals name="diag_boards_count">
+        <item quantity="one">%1$d kept, from the last 60 days</item>
+        <item quantity="other">%1$d kept, from the last 60 days</item>
+    </plurals>
+    <string name="share_boards_title">Share notice boards</string>
+    <string name="share_boards_about">ATM\'s notice boards from the last 60 days, as the background news checks read them. Sharing them helps check that the app shows the notices properly. The file has the public text of the notices and when the app read them, not your lines. It also has the app\'s version, the Android version and your phone\'s model.</string>
     <string name="diag_scans">Ticket scans</string>
     <plurals name="diag_scans_count">
         <item quantity="one">%1$d scan kept on this phone</item>

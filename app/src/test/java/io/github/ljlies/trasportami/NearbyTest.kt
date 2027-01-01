@@ -311,6 +311,97 @@ class NearbyTest {
     }
 
     @Test
+    fun datesAreNotLines() {
+        val lines = io.github.ljlies.trasportami.realtime.AtmAlerts::linesIn
+        for (d in listOf("Venerdì 1 gennaio.", "30 e 31 dicembre", "Friday 1 January.", "1° maggio")) assertEquals(d, emptySet<String>(), lines(d))
+        assertEquals(setOf("4"), lines("Tram 4, 7 gennaio"))
+        assertEquals(setOf("1", "19"), lines("Tram 1 e 19."))
+    }
+
+    @Test
+    fun boardIntroductions() {
+        val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts_demonstration.json")!!.readText())!!
+        fun item(part: String) = b.items.first { it.text.contains(part) }
+        assertEquals(2, b.items.count { it.isIntro })
+        val tram5 = item("Tram 5.")
+        assertTrue(item("Stiamo cambiando").isIntro)
+        assertEquals(item("Stiamo cambiando").text, tram5.intro)
+        // The paragraphs after the list go with it; the separator ends it
+        assertTrue(item("Considerate").closing); assertTrue(item("Percorso").closing)
+        assertNull(item("orario festivo").intro); assertFalse(item("orario festivo").isIntro)
+        assertEquals("🚧 Cantieri: queste linee sono deviate.", item("Tram 4.").intro)
+        // Told with the user's lines, once for each list, and never by itself
+        val n = io.github.ljlies.trasportami.news.NewsCheck
+        fun told(mode: String, vararg lines: String) = n.relevant(mode, emptySet(), null, null, b, lines.toSet())
+        assertEquals("⚠️ C’è una manifestazione in zona Stazione Centrale. Stiamo cambiando il servizio di queste linee:\nTram 5. Nelle due direzioni devia e salta le fermate tra viale Tunisia e Centrale Fs M2 M3", n.text(told("off", "5")))
+        assertEquals(1, Regex("manifestazione").findAll(n.text(told("off", "5", "60", "4"))).count())
+        assertTrue(told("important").isEmpty())
+        assertTrue(told("all").none { it.text.contains("Stiamo cambiando") })
+        assertEquals(1, Regex("Stiamo cambiando").findAll(n.text(told("all"))).count())
+        assertTrue(n.text(told("all")).contains("manifestazione"))
+        // A paragraph about a line doesn't introduce the list after it, nor does one past a separator
+        fun parse(html: String) = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(org.json.JSONObject().put("alert_text", html).toString())!!.items
+        assertTrue(parse("<p><strong>Tram 1.</strong> Devia.</p><ul><li>Tram 5. Devia</li></ul>").none { it.isIntro || it.intro != null })
+        assertTrue(parse("<p>Buone feste.</p><p>---</p><ul><li>Tram 5. Devia</li></ul>").none { it.isIntro || it.intro != null })
+        // Two lists in a row, each with its own
+        val two = parse("<p>Prima:</p><ul><li>Tram 1. Devia</li></ul><p>Seconda:</p><ul><li>Tram 5. Devia</li></ul>")
+        assertEquals(listOf(null, "ℹ️ Prima:", null, "ℹ️ Seconda:"), two.map { it.intro })
+        assertTrue(two.none { it.closing })
+    }
+
+    @Test
+    fun boardsKeptForDiagnostics() {
+        val file = java.io.File.createTempFile("boards", ".jsonl").apply { delete() }
+        val atm = io.github.ljlies.trasportami.realtime.AtmAlerts
+        fun board(n: Int) = atm.parse(org.json.JSONObject().put("id", n).put("alert_title", "Avviso $n").put("alert_text", "<p>Tram $n. Dèvia</p>").toString())!!
+        val day = 24 * 60 * 60 * 1000L
+        val log = io.github.ljlies.trasportami.diag.BoardLog(file)
+        fun ids() = log.json().getJSONArray("boards").let { a -> (0 until a.length()).map { a.getJSONObject(it).getInt("id") } }
+        assertEquals(0, log.count())
+        // The same board again isn't added; one that comes back is
+        log.add(board(1), false, day); log.add(board(1), false, day + 1); log.add(board(2), false, 2 * day); log.add(board(1), false, 3 * day)
+        assertEquals(listOf(1, 2, 1), ids())
+        // Kept as it came: the app reads the same notices from it
+        assertEquals(board(2).items, atm.parse(log.json().getJSONArray("boards").getJSONObject(1).toString())!!.items)
+        // A line cut short is passed over, and goes with the ones past 60 days
+        file.appendText("{\"seenAt\":\n")
+        assertEquals(listOf(1, 2, 1), ids())
+        log.add(board(3), false, 62 * day)
+        assertEquals(listOf(1, 3), ids())
+        // Within its size, keeping the latest
+        val small = io.github.ljlies.trasportami.diag.BoardLog(file, 2_000)
+        for (n in 4..60) small.add(board(n), false, 62 * day + n)
+        assertTrue(file.length() <= 2_000)
+        assertEquals(60, ids().last()); assertTrue(ids().size > 5)
+        file.delete()
+    }
+
+    @Test
+    fun newBoardNoticesSoundWhileTheOldAreShowing() {
+        val app = RuntimeEnvironment.getApplication()
+        val nm = app.getSystemService(android.app.NotificationManager::class.java)
+        val job = io.github.ljlies.trasportami.news.NewsJob
+        job.createChannels(app)
+        fun item(n: Int) = io.github.ljlies.trasportami.news.NewsItem("alert:$n", "Tram $n. Devia", false)
+        fun quiet(): Boolean = nm.activeNotifications.single { it.id == 4202 }.notification.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE != 0
+        job.showBoard(app, 4202, "news", null, listOf(item(1)), emptySet())
+        assertFalse(quiet())
+        // A second one while the first is still showing
+        job.showBoard(app, 4202, "news", null, listOf(item(1), item(2)), setOf("alert:1"))
+        assertFalse(quiet())
+        // One gone, nothing new
+        job.showBoard(app, 4202, "news", null, listOf(item(2)), setOf("alert:1", "alert:2"))
+        assertTrue(quiet())
+        // Dismissed, it stays so, until Diagnostics asks for everything again
+        nm.cancelAll()
+        job.showBoard(app, 4202, "news", null, listOf(item(2)), setOf("alert:2"))
+        assertTrue(nm.activeNotifications.isEmpty())
+        job.forgetTold(app)
+        job.showBoard(app, 4202, "news", null, listOf(item(2)), io.github.ljlies.trasportami.Settings(app).newsSeen)
+        assertFalse(quiet())
+    }
+
+    @Test
     fun plannedChangesFromTheHomepage() {
         val c = io.github.ljlies.trasportami.realtime.AtmHomepage.parseChanges(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())
         assertEquals(4, c.size)
@@ -322,6 +413,63 @@ class NearbyTest {
         assertTrue(c[2].lines.isEmpty()); assertTrue(c[2].isStrike); assertTrue(c[2].concerns("M3"))
         assertEquals("Sciopero generale nazionale venerdì 4 dicembre", c[2].title)
         assertTrue(c[3].lines.isEmpty()); assertFalse(c[3].concerns("19"))
+    }
+
+    @Test
+    fun plannedChangesFromTheFullList() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("changes", 0)
+        // A new one each time, as after a reboot: all it knows is in the preferences
+        fun list() = io.github.ljlies.trasportami.news.ChangeList(prefs)
+        fun change(n: Int, title: String = "Tram $n: deviazione") = io.github.ljlies.trasportami.realtime.ServiceChange(
+            title, null, "https://www.atm.it/$n.aspx", io.github.ljlies.trasportami.realtime.AtmAlerts.linesIn(title.substringBefore(':')))
+        val hour = 3_600_000L
+        var now = 1_000 * hour
+        fun news(mine: Set<String>, vararg c: io.github.ljlies.trasportami.realtime.ServiceChange, told: List<io.github.ljlies.trasportami.news.NewsItem> = emptyList()) =
+            list().news(c.toList(), mine, told, now).map { it.url.substringAfterLast('/').substringBefore('.').toInt() }
+        // The first time, nothing is told
+        assertTrue(list().due(now))
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(4), change(5)))
+        assertFalse(list().due(now + 2 * hour)); assertTrue(list().due(now + 3 * hour))
+        // Then what's new, once, for the user's lines
+        now += 3 * hour
+        assertEquals(listOf(40), news(setOf("4"), change(4), change(5), change(7), change(40, "Tram 4 e 5: cambia percorso")))
+        now += 3 * hour
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(4), change(5), change(7), change(40, "Tram 4 e 5: cambia percorso")))
+        // Told from the list, not again from the homepage; one that wasn't is the homepage's to tell
+        assertTrue(list().told(change(40))); assertFalse(list().told(change(7)))
+        // A line starred later: what was there already isn't news
+        assertEquals(emptyList<Int>(), news(setOf("4", "7"), change(4), change(5), change(7)))
+        // Missing from one page, then back
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(5)))
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(4), change(5)))
+        // Already told from the homepage, with its shortened title and another address
+        val home = io.github.ljlies.trasportami.news.NewsCheck.item(change(90, "Tram 4 e 9: cambiano percorso durante..."), emptySet())
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(9, "Tram 4 e 9: cambiano percorso durante i lavori"), told = listOf(home)))
+        // Not read for weeks: a fresh start
+        now += 21 * 24 * hour
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(41, "Tram 4: altro")))
+        // Told from the homepage, then gone from it: neither the homepage nor the list tells it again
+        list().tell(listOf(io.github.ljlies.trasportami.news.NewsCheck.item(change(42), emptySet())))
+        assertTrue(list().told(change(42)))
+        assertEquals(emptyList<Int>(), news(setOf("42"), change(42)))
+        // Asked for from Diagnostics: all of them, once
+        list().forget()
+        assertTrue(list().due(now))
+        assertEquals(listOf(4, 41), news(setOf("4"), change(4), change(5), change(41, "Tram 4: altro")))
+        assertEquals(emptyList<Int>(), news(setOf("4"), change(4), change(5), change(41, "Tram 4: altro")))
+    }
+
+    @Test
+    fun aPageThatCantBeReadForgetsNothing() {
+        val n = io.github.ljlies.trasportami.news.NewsCheck
+        val seen = setOf("metro:M1::Rallentata", "change:x", "alert:y", "trenord:z")
+        val page = io.github.ljlies.trasportami.realtime.AtmHomepage
+        val good = page.parse(javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText())
+        val board = io.github.ljlies.trasportami.realtime.AlertBoard(1, "", emptyList())
+        assertEquals(seen, n.unread(seen, null, null, null).toSet())
+        // The homepage answers, but with something else
+        assertEquals(setOf("metro:M1::Rallentata", "change:x", "trenord:z"), n.unread(seen, page.parse("<p>Sito in manutenzione</p>"), board, null).toSet())
+        assertEquals(setOf("trenord:z"), n.unread(seen, good, board, null).toSet())
     }
 
     @Test

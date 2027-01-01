@@ -356,6 +356,24 @@ class ScreenshotTest {
         }
     }
 
+    /** The board's dialog, with ATM's introductions over their lists and over the user's lines. */
+    private fun boardIntroductions(file: String, dark: Boolean, mine: Set<String>) = shoot(file, dark) {
+        val b = io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts_demonstration.json")!!.readText())!!
+        androidx.compose.material3.Surface(shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = androidx.compose.ui.Modifier.padding(24.dp)) {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                io.github.ljlies.trasportami.ui.BoardNotices(b, mine)
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "it-w411dp-h1500dp-xhdpi")
+    fun boardIntroductionsDark() = boardIntroductions("16c-board-introductions-dark", true, setOf("5", "4"))
+    @Test @Config(qualifiers = "it-w411dp-h1500dp-xhdpi")
+    fun boardIntroductionsNoLines() = boardIntroductions("16d-board-introductions", false, emptySet())
+
     private fun linesState(): io.github.ljlies.trasportami.ui.LinesState {
         val db = io.github.ljlies.trasportami.transit.TransitDb.get(RuntimeEnvironment.getApplication())
         val homepage = javaClass.classLoader!!.getResource("atm/homepage_status.html")!!.readText()
@@ -593,6 +611,11 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
     fun shareScansItalian() = withScans { shoot("10d-share-scans-it") { ShareScansScreen {} } }
 
+    @Test fun shareBoards() = shoot("10e-share-boards-en") { io.github.ljlies.trasportami.ui.ShareBoardsScreen {} }
+
+    @Test @Config(qualifiers = "it-w411dp-h891dp-xhdpi")
+    fun shareBoardsItalian() = shoot("10e-share-boards-it") { io.github.ljlies.trasportami.ui.ShareBoardsScreen {} }
+
     /** Tickets read before, with one left out of what's shared. */
     private fun withScans(block: () -> Unit) {
         val app = RuntimeEnvironment.getApplication()
@@ -604,7 +627,9 @@ class ScreenshotTest {
 
     private fun diagnostics(language: String) = withScans {
         io.github.ljlies.trasportami.news.NewsJob.recordError(RuntimeEnvironment.getApplication(), Exception("Example").apply { stackTrace = emptyArray() })
-        shoot("10-diagnostics-$language") { DiagnosticsScreen(onShare = {}, onShareScans = {}, onBack = {}) }
+        io.github.ljlies.trasportami.diag.BoardLog(RuntimeEnvironment.getApplication()).add(
+            io.github.ljlies.trasportami.realtime.AtmAlerts.parse(javaClass.classLoader!!.getResource("atm/alerts.json")!!.readText())!!, language == "en")
+        shoot("10-diagnostics-$language") { DiagnosticsScreen(onShare = {}, onShareScans = {}, onShareBoards = {}, onBack = {}) }
     }
 
     private fun clearError(language: String, clear: String) {
